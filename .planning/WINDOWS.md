@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 1
+open_count: 4
 waived_count: 0
 fixed_count: 0
-total_count: 1
-last_updated: 2026-11-27T13:38:22.441Z
+total_count: 4
+last_updated: 2026-11-27T13:50:15.897Z
 ---
 
 # Broken Windows Ledger
@@ -16,6 +16,9 @@ last_updated: 2026-11-27T13:38:22.441Z
 | id | phase | kind | file | line | description | status | reason | recorded_at | resolved_at |
 |----|-------|------|------|------|-------------|--------|--------|-------------|-------------|
 | 1 | 01 | unrun-verify | frontend/src/pages/SessionsPage.tsx |  | two-browser Sessions and Change password check not run; docker rebuild failed offline | open |  | 2026-11-27T13:38:22.441Z |  |
+| 2 | 01 | unrun-verify | frontend/src/pages/ForgotPasswordPage.tsx |  | Plan 01-10 human-check: click through Mailpit and the mailed reset link in a browser | open |  | 2026-11-27T13:50:15.752Z |  |
+| 3 | 01 | unrun-verify | frontend/src/pages/LoginPage.tsx |  | Plan 01-10 human-check: compare Sign in, Register and Forgot password with Appendix B wireframes | open |  | 2026-11-27T13:50:15.828Z |  |
+| 4 | 01 | unrun-verify | scripts/smoke.py |  | Plan 01-10 human-check: fresh-clone first-impression click-through in a real browser | open |  | 2026-11-27T13:50:15.897Z |  |
 
 ````json
 [
@@ -29,6 +32,45 @@ last_updated: 2026-11-27T13:38:22.441Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-27T13:38:22.441Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 2,
+    "kind": "unrun-verify",
+    "phase": "01",
+    "file": "frontend/src/pages/ForgotPasswordPage.tsx",
+    "line": null,
+    "description": "Plan 01-10 human-check: click through Mailpit and the mailed reset link in a browser",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-27T13:50:15.752Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 3,
+    "kind": "unrun-verify",
+    "phase": "01",
+    "file": "frontend/src/pages/LoginPage.tsx",
+    "line": null,
+    "description": "Plan 01-10 human-check: compare Sign in, Register and Forgot password with Appendix B wireframes",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-27T13:50:15.828Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 4,
+    "kind": "unrun-verify",
+    "phase": "01",
+    "file": "scripts/smoke.py",
+    "line": null,
+    "description": "Plan 01-10 human-check: fresh-clone first-impression click-through in a real browser",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-27T13:50:15.897Z",
     "resolved_at": null,
     "milestone": null
   }
