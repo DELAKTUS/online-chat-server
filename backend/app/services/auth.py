@@ -129,6 +129,7 @@ class AuthService:
         ip: str | None,
     ) -> PasswordResetRequested:
         email = obj_in.email.strip().lower()
+        enforce_limit(self.anonymous_limiter, f"reset-request|{ip}", "Too many reset requests")
         enforce_limit(self.reset_limiter, f"{ip}|{email}", "Too many reset requests")
         answer = PasswordResetRequested(inbox_url=settings.bundled_inbox_url)
         user = await user_repository.get_by_email(db, email=email)

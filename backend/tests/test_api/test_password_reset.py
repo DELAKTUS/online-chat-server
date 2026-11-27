@@ -139,6 +139,17 @@ async def test_reset_budget_is_per_client_ip_and_email(client, send_reset):
     assert other_email.status_code == 202
 
 
+async def test_reset_requests_are_limited_per_client_ip_across_emails(client, monkeypatch):
+    monkeypatch.setattr(auth_service, "anonymous_limiter", RateLimiter(2, 900))
+
+    statuses = [
+        (await client.post(REQUEST_URL, json={"email": f"nobody{n}@example.com"})).status_code
+        for n in range(3)
+    ]
+
+    assert statuses == [202, 202, 429]
+
+
 async def test_mail_outage_still_answers_202_and_logs_no_secret(client, user, send_reset, caplog):
     send_reset.side_effect = MailUnavailable
     caplog.set_level(logging.WARNING)
