@@ -1,3 +1,4 @@
+import psycopg
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +24,12 @@ class AuthService:
             await db.commit()
         except IntegrityError as exc:
             await db.rollback()
-            raise HTTPException(status_code=409, detail="Email or username already taken") from exc
+            if isinstance(exc.orig, psycopg.Error):
+                if exc.orig.diag.constraint_name == "uq_users_email":
+                    raise HTTPException(status_code=409, detail="Email already registered") from exc
+                if exc.orig.diag.constraint_name == "uq_users_username":
+                    raise HTTPException(status_code=409, detail="Username already taken") from exc
+            raise
         return user
 
 
