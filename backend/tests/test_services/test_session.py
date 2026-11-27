@@ -10,12 +10,9 @@ async def test_resolving_a_session_writes_nothing(signed_in_client, db):
     def record(conn, cursor, statement, parameters, context, executemany):
         statements.append(statement.lstrip().upper())
 
-    connection = db.bind.sync_connection
-    event.listen(connection, "before_cursor_execute", record)
-    try:
-        response = await signed_in_client.get("/api/v1/users/me")
-    finally:
-        event.remove(connection, "before_cursor_execute", record)
+    event.listen(db.bind.sync_connection, "before_cursor_execute", record)
+
+    response = await signed_in_client.get("/api/v1/users/me")
 
     assert response.status_code == 200
     assert any(statement.startswith("SELECT") for statement in statements)
