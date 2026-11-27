@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 from app.models.user import User
 
 REGISTER_URL = "/api/v1/auth/register"
+LOGIN_URL = "/api/v1/auth/login"
 BODY = {"email": "alice@example.com", "username": "alice", "password": "correct-horse-battery"}
 
 
@@ -74,3 +75,49 @@ async def test_register_reserved_username_is_refused(client):
 
     assert response.status_code == 422
     assert response.json()["detail"][0]["msg"] == "This username is reserved"
+
+
+LOGIN_BODY = {"email": BODY["email"], "password": BODY["password"]}
+
+
+async def test_login_keep_signed_in_sets_persistent_http_only_cookie(client, user):
+    response = await client.post(LOGIN_URL, json={**LOGIN_BODY, "keep_signed_in": True})
+
+    assert response.status_code == 200
+    cookie = response.headers["set-cookie"]
+    assert response.json()["username"] == "alice"
+    assert cookie.startswith("session=")
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Max-Age=2592000" in cookie
+
+
+async def test_login_without_keep_signed_in_defaults_to_persistent_cookie(client, user):
+    response = await client.post(LOGIN_URL, json=LOGIN_BODY)
+
+    assert response.status_code == 200
+    assert "Max-Age=2592000" in response.headers["set-cookie"]
+
+
+async def test_login_without_keep_signed_in_sets_session_cookie(client, user):
+    response = await client.post(LOGIN_URL, json={**LOGIN_BODY, "keep_signed_in": False})
+
+    assert response.status_code == 200
+    cookie = response.headers["set-cookie"].lower()
+    assert "max-age" not in cookie
+    assert "expires" not in cookie
+
+
+async def test_login_email_is_case_insensitive(client, user):
+    response = await client.post(LOGIN_URL, json={**LOGIN_BODY, "email": "ALICE@EXAMPLE.COM"})
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "alice"
+
+
+async def test_login_wrong_password_and_unknown_email_look_the_same(client, user):
+    wrong_password = await client.post(LOGIN_URL, json={**LOGIN_BODY, "password": "wrong-password"})
+    unknown_email = await client.post(LOGIN_URL, json={**LOGIN_BODY, "email": "nobody@example.com"})
+
+    assert wrong_password.status_code == unknown_email.status_code == 401
+    assert wrong_password.json() == unknown_email.json() == {"detail": "Invalid email or password"}

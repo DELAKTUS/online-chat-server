@@ -5,8 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 
 import app.models.models
+from app.core.security import password_hash
 from app.db.base import Base, get_db
 from app.main import app
+from app.repositories.user import user_repository
 
 
 @pytest.fixture(scope="session")
@@ -45,6 +47,20 @@ async def db(db_engine):
             app.dependency_overrides.pop(get_db, None)
             await session.close()
             await transaction.rollback()
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def user(db):
+    created = await user_repository.create(
+        db,
+        obj_in={
+            "email": "alice@example.com",
+            "username": "alice",
+            "password_hash": password_hash.hash("correct-horse-battery"),
+        },
+    )
+    await db.commit()
+    return created
 
 
 @pytest_asyncio.fixture(loop_scope="session")
