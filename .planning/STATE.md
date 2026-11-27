@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Realtime Room Chat
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-11-27T22:02:14.646Z"
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-11-27T22:03:26.507Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: bb5a30a9869d3cb8e6224285a331daa3ab370af5
+state_head: aa2719ad065d8e6f60f11889f026a4e9d8981920
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 33
-  completed_plans: 16
+  completed_plans: 17
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Realtime Room Chat) — EXECUTING
-Plan: 2 of 18
+Plan: 3 of 18
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -72,6 +72,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P15 | 4 min | 2 tasks | 12 files |
 | Phase 01 P10 | 5 min | 2 tasks | 9 files |
 | Phase 02 P02 | 2 min | 2 tasks | 14 files |
+| Phase 02 P01 | 6 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -106,6 +107,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Reset and forgot-password routes sit outside the guest-only guard so a signed-in user opening a mailed link still reaches the form
 - [Phase 02]: hub is a module-level singleton, not created in lifespan; uvicorn closes sockets with 1012 on shutdown
 - [Phase 02]: WebSocket handshake uses two short SessionLocal units of work (resolve, then membership read under the per-user lock)
+- [Phase 02]: Package approval: human answered Approved for radix-ui 1.8.1, react-virtuoso 4.18.24, zustand 5.1.0; plan 04 may run npm ci
+- [Phase 02]: D-08 confirmed by human: owner-id-column (rooms.owner_id NOT NULL plus composite FK to chat_members)
 
 ### Pending Todos
 
@@ -134,6 +137,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T22:02:14.614Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-11-27T22:03:26.477Z
+Stopped at: Completed 02-01-PLAN.md
 Resume file: None
