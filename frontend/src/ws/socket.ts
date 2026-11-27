@@ -34,7 +34,9 @@ function resyncOpenChats(queryClient: QueryClient) {
   for (const query of queryClient.getQueryCache().findAll({ queryKey: ["messages"] })) {
     const chatId = query.queryKey[1] as number;
     if (query.isActive()) {
-      resyncMessages(queryClient, chatId).catch(() => undefined);
+      resyncMessages(queryClient, chatId).catch(() =>
+        queryClient.resetQueries({ queryKey: messagesKey(chatId), exact: true }),
+      );
     } else {
       queryClient.removeQueries({ queryKey: messagesKey(chatId), exact: true });
     }

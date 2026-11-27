@@ -96,6 +96,35 @@ describe("startSocket", () => {
     ).toEqual([1, 2, 3]);
   });
 
+  it("resets a chat's messages to load from scratch when its resync fails", async () => {
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse({ detail: "down" }, 500));
+    queryClient.setQueryData<MessagesCache>(["messages", 1], {
+      items: [message(1), message(2)],
+      hasOlder: false,
+    });
+    const queryFn = vi.fn(
+      async (): Promise<MessagesCache> => ({
+        items: [message(5)],
+        hasOlder: false,
+      }),
+    );
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ["messages", 1],
+      queryFn,
+      staleTime: Number.POSITIVE_INFINITY,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    connected();
+    await vi.advanceTimersByTimeAsync(0);
+    unsubscribe();
+
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    expect(
+      queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => m.seq),
+    ).toEqual([5]);
+  });
+
   it("parses a frame and hands the event to the cache router", () => {
     const ws = connected();
     queryClient.setQueryData<MessagesCache>(["messages", 1], {
