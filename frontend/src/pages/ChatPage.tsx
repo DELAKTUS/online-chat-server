@@ -35,6 +35,7 @@ export default function ChatPage() {
   const inList = room !== undefined;
   const userId = me?.id;
   const revokedNotice = useChatStore((state) => state.revoked[chatId]);
+  const reconnecting = useChatStore((state) => state.status === "reconnecting");
 
   const messages = useQuery({
     queryKey: messagesKey(chatId),
@@ -112,6 +113,11 @@ export default function ChatPage() {
             meId={me.id}
             onRetry={retry}
           />
+          {reconnecting && (
+            <p role="status" className="border-t border-line bg-panel px-3 py-1 text-sm">
+              Reconnecting…
+            </p>
+          )}
           <Composer key={`composer-${chatId}`} onSend={send} />
         </>
       )}

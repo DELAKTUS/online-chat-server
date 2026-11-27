@@ -1,0 +1,177 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Message, MessagesCache } from "../chats/messages";
+import { useChatStore } from "../state/chatStore";
+import { FakeWebSocket } from "../test-setup";
+import { jsonResponse } from "../test-utils";
+import { startSocket, stopSocket } from "./socket";
+
+const message = (seq: number): Message => ({
+  chat_id: 1,
+  seq,
+  text: `m${seq}`,
+  created_at: "2026-11-27T09:00:00",
+  author_id: 2,
+  author: { id: 2, username: "bob" },
+  client_msg_id: null,
+});
+
+const realLocation = window.location;
+const assign = vi.fn();
+let queryClient: QueryClient;
+let meStatus: number;
+
+const requested = () =>
+  vi.mocked(fetch).mock.calls.map(([input]) => new URL((input as Request).url));
+const meChecks = () => requested().filter((url) => url.pathname === "/api/v1/users/me");
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  vi.stubGlobal("location", { origin: "http://localhost:3000", assign });
+  assign.mockReset();
+  meStatus = 200;
+  useChatStore.setState({ status: "connecting", pending: {}, revoked: {} });
+  queryClient = new QueryClient();
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const { pathname, searchParams } = new URL((input as Request).url);
+    if (pathname === "/api/v1/users/me") return jsonResponse({ detail: "x" }, meStatus);
+    if (pathname === "/api/v1/chats/1/messages" && searchParams.has("after_seq"))
+      return jsonResponse({ items: [message(3)], has_more: false }, 200);
+    throw new Error(`unexpected request ${pathname}`);
+  });
+});
+
+afterEach(() => {
+  stopSocket();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.stubGlobal("location", realLocation);
+});
+
+const connected = () => {
+  startSocket(queryClient, 1);
+  const ws = FakeWebSocket.instances[0];
+  ws.open();
+  return ws;
+};
+
+describe("startSocket", () => {
+  it("opens one socket to the page's own origin", () => {
+    startSocket(queryClient, 1);
+    startSocket(queryClient, 1);
+
+    expect(FakeWebSocket.instances.map((ws) => ws.url)).toEqual(["ws://localhost:3000/ws"]);
+  });
+
+  it("on open refreshes lists, resyncs observed chats and drops unobserved ones", async () => {
+    queryClient.setQueryData<MessagesCache>(["messages", 1], {
+      items: [message(1), message(2)],
+      hasOlder: false,
+    });
+    queryClient.setQueryData<MessagesCache>(["messages", 2], {
+      items: [message(1)],
+      hasOlder: false,
+    });
+    queryClient.setQueryData(["chat-list"], []);
+    queryClient.setQueryData(["members", 2], []);
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ["messages", 1],
+      queryFn: () => queryClient.getQueryData(["messages", 1]),
+      staleTime: Number.POSITIVE_INFINITY,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    connected();
+    await vi.advanceTimersByTimeAsync(0);
+    unsubscribe();
+
+    expect(useChatStore.getState().status).toBe("open");
+    expect(queryClient.getQueryState(["chat-list"])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(["members", 2])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryData(["messages", 2])).toBeUndefined();
+    expect(requested().map((url) => url.search)).toContain("?after_seq=2&limit=50");
+    expect(
+      queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => m.seq),
+    ).toEqual([1, 2, 3]);
+  });
+
+  it("parses a frame and hands the event to the cache router", () => {
+    const ws = connected();
+    queryClient.setQueryData<MessagesCache>(["messages", 1], {
+      items: [message(1)],
+      hasOlder: false,
+    });
+
+    ws.receive({ type: "message.created", message: message(2) });
+
+    expect(
+      queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => m.seq),
+    ).toEqual([1, 2]);
+  });
+
+  it("reconnects after a drop once /users/me answers", async () => {
+    connected().drop(1013);
+
+    expect(useChatStore.getState().status).toBe("reconnecting");
+    expect(meChecks()).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(meChecks()).toHaveLength(1);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
+  it("backs off exponentially while the server stays unreachable", async () => {
+    meStatus = 502;
+    connected().drop(1006);
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(meChecks()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(meChecks()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(meChecks()).toHaveLength(2);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("retries at once on the window online event", async () => {
+    connected().drop(1013);
+
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(meChecks()).toHaveLength(1);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
+  it("stops and loads the sign-in page when the session is gone (close 4401)", async () => {
+    connected().drop(4401);
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(assign).toHaveBeenCalledWith("/login?session=ended");
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("loads the sign-in page when /users/me answers 401 during a reconnect", async () => {
+    meStatus = 401;
+    connected().drop(1006);
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(assign).toHaveBeenCalledWith("/login?session=ended");
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("stopSocket closes with 1000 and no reconnect follows", async () => {
+    const ws = connected();
+
+    stopSocket();
+    ws.drop(1000);
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(ws.closeCode).toBe(1000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(meChecks()).toHaveLength(0);
+    expect(assign).not.toHaveBeenCalled();
+  });
+});

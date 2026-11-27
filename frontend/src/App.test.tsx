@@ -1,7 +1,9 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { FakeWebSocket } from "./test-setup";
 import { jsonResponse, renderAt } from "./test-utils";
+import { stopSocket } from "./ws/socket";
 
 const USER = { id: 1, email: "a@x.com", username: "alice" };
 
@@ -39,6 +41,7 @@ const alice = () => jsonResponse(USER, 200);
 
 describe("App routes", () => {
   beforeEach(() => localStorage.clear());
+  afterEach(stopSocket);
 
   it("sends a guest from / to the Sign in screen", async () => {
     answerMe(guest);
@@ -152,6 +155,24 @@ describe("App routes", () => {
 
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("opens one socket for the signed-in user and closes it before the logout request", async () => {
+    answerMe(alice);
+    const answer = vi.mocked(fetch).getMockImplementation() as typeof fetch;
+    let closeCodeAtLogout: number | undefined;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if ((input as Request).url.endsWith("/api/v1/auth/logout"))
+        closeCodeAtLogout = FakeWebSocket.instances[0].closeCode;
+      return answer(input, init);
+    });
+    renderAt(<App />, "/");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(closeCodeAtLogout).toBe(1000);
   });
 
   it("drops cached per-user data on sign out", async () => {

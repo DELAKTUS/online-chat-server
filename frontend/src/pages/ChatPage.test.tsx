@@ -84,7 +84,7 @@ const messageRequests = () =>
 
 beforeEach(() => {
   localStorage.clear();
-  useChatStore.setState({ pending: {}, revoked: {} });
+  useChatStore.setState({ pending: {}, revoked: {}, status: "connecting" });
   HTMLElement.prototype.scrollBy = vi.fn();
 });
 
@@ -217,6 +217,14 @@ describe("ChatPage", () => {
     renderChat(() => quiet, []);
 
     expect((await screen.findByTestId("landing")).textContent).toBe("You left #engineering-room");
+  });
+
+  it("shows a reconnecting bar above the composer while the socket is down", async () => {
+    useChatStore.setState({ status: "reconnecting" });
+    renderChat(() => quiet);
+
+    expect((await screen.findByRole("status")).textContent).toBe("Reconnecting…");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);
   });
 
   it("remembers the open chat for the user", async () => {

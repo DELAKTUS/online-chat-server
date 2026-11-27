@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
+import { useEffect } from "react";
 import { Link, Outlet, useMatch, useNavigate } from "react-router";
 import { client } from "../api/client";
 import { dropOtherUsersData, useMe } from "../auth/useMe";
+import { startSocket, stopSocket } from "../ws/socket";
 import RightPanel from "./RightPanel";
 import Sidebar from "./Sidebar";
 
@@ -11,8 +13,13 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const chatMatch = useMatch("/chats/:chatId");
+  const meId = me?.id;
+  useEffect(() => {
+    if (meId !== undefined) startSocket(queryClient, meId);
+  }, [queryClient, meId]);
   const signOut = useMutation({
     mutationFn: async () => {
+      stopSocket();
       const { error } = await client.POST("/api/v1/auth/logout");
       if (error) throw error;
     },
