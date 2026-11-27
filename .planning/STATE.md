@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Runnable Stack and Accounts
 status: executing
-stopped_at: Completed 01-14-PLAN.md
-last_updated: "2026-11-27T12:47:24.994Z"
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-11-27T12:51:22.073Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 01 execution started
-state_head: 0ea1fc14222a55a2c937863ba2620110a2a4e2f1
+state_head: ac7abb0e6524de5f121795fa32ce31c3ffa4f793
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Runnable Stack and Accounts) — EXECUTING
-Plan: 9 of 15
+Plan: 10 of 15
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 01 execution started
 
@@ -64,6 +64,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P03 | 3 min | 2 tasks | 13 files |
 | Phase 01 P04 | 2 min | 1 tasks | 12 files |
 | Phase 01 P14 | 2 min | 1 tasks | 11 files |
+| Phase 01 P05 | 4 min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,7 @@ Recent decisions affecting current work:
 - [Phase 01]: Special-use email relaxation lives in the app Email type only, no email_validator module state changed
 - [Phase 01]: Session cookie Max-Age and row expires_at both read SESSION_REMEMBER_DAYS; sessions store only the SHA-256 digest of the token
 - [Phase 01]: Resolving a session never writes: no activity time, no sliding expiry (D-05)
+- [Phase 01]: Shared useLogin hook and test-utils helpers extracted for two call sites each (K008)
 
 ### Pending Todos
 
@@ -106,6 +108,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T12:47:24.975Z
-Stopped at: Completed 01-14-PLAN.md
+Last session: 2026-11-27T12:51:22.055Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None

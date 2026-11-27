@@ -12,8 +12,8 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **AUTH-01**: User can register with an email, a password and a username; no email verification is required
 - [x] **AUTH-02**: Registration is refused when the email or the username is already taken (compared without regard to letter case)
 - [x] **AUTH-03**: A username is 3–32 characters from `a-z`, `0-9`, `.`, `_`, `-`, so that it also works as a Jabber address, and it cannot be changed after registration
-- [ ] **AUTH-04**: User can sign in with email and password
-- [ ] **AUTH-05**: User stays signed in after closing and reopening the browser; the sign-in form has a "Keep me signed in" checkbox, checked by default, and unchecking it ends the login when the browser closes
+- [x] **AUTH-04**: User can sign in with email and password
+- [x] **AUTH-05**: User stays signed in after closing and reopening the browser; the sign-in form has a "Keep me signed in" checkbox, checked by default, and unchecking it ends the login when the browser closes
 - [x] **AUTH-06**: User can sign out, which ends only the current browser session; sessions in other browsers stay signed in
 - [ ] **AUTH-07**: User can request a password reset by email and set a new password through the emailed link, which works once and expires
 - [ ] **AUTH-08**: Signed-in user can change their password after entering the current one
@@ -203,8 +203,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-01 | Phase 1 | Complete |
 | AUTH-02 | Phase 1 | Complete |
 | AUTH-03 | Phase 1 | Complete |
-| AUTH-04 | Phase 1 | Pending |
-| AUTH-05 | Phase 1 | Pending |
+| AUTH-04 | Phase 1 | Complete |
+| AUTH-05 | Phase 1 | Complete |
 | AUTH-06 | Phase 1 | Complete |
 | AUTH-07 | Phase 1 | Pending |
 | AUTH-08 | Phase 1 | Pending |
