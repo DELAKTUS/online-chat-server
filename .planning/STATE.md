@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 1
+current_phase: 01
 current_phase_name: Runnable Stack and Accounts
 status: executing
-stopped_at: Phase 1 context gathered
-last_updated: "2026-11-27T12:20:48.497Z"
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-11-27T12:29:23.102Z"
 last_activity: 2026-11-27
-last_activity_desc: Roadmap created
-state_head: dc036fadd9fd644ae16343328d8d187c5bb8e185
+last_activity_desc: Phase 01 execution started
+state_head: 132619ae7d49f3c748aee1744c6b667524318129
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 1: Runnable Stack and Accounts
+**Current focus:** Phase 01 — Runnable Stack and Accounts
 
 ## Current Position
 
-Phase: 1 (Runnable Stack and Accounts) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
+Phase: 01 (Runnable Stack and Accounts) — EXECUTING
+Plan: 2 of 15
 Status: Ready to execute
-Last activity: 2026-11-27 — Roadmap created
+Last activity: 2026-11-27 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -52,6 +52,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 6 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -63,6 +68,8 @@ Recent decisions affecting current work:
 - Roadmap: core sections 1–5 finish in Phases 1–8 before any Jabber work (Phases 9–10)
 - Roadmap: attachments (Phase 5) come before moderation (Phase 6), so room deletion, lost access and account deletion are checked with real files
 - Roadmap: the web-to-Jabber bridge is the last, time-boxed item of Phase 10; dropping it means the README states the supported level
+- [Phase 01]: python-multipart deferred to Phase 5; argon2-cffi arrives via pwdlib[argon2]; tsc --noEmit with one tsconfig
+- [Phase 01]: Phase 1 commits stay on gsd/phase-01-runnable-stack-and-accounts (user decision)
 
 ### Pending Todos
 
@@ -85,6 +92,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T10:35:52.418Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-runnable-stack-and-accounts/01-CONTEXT.md
+Last session: 2026-11-27T12:29:23.085Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: None
