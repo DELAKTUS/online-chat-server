@@ -21,5 +21,25 @@ class UserSessionRepository(BaseRepository[UserSession, BaseModel, BaseModel]):
         )
         return await db.scalar(stmt)
 
+    async def list_active_by_user(
+        self, db: AsyncSession, *, user_id: int, skip: int = 0, limit: int = 100
+    ) -> list[UserSession]:
+        stmt = (
+            select(UserSession)
+            .where(UserSession.user_id == user_id, UserSession.expires_at > func.now())
+            .order_by(UserSession.created_at.desc(), UserSession.id.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(await db.scalars(stmt))
+
+    async def count_active_by_user(self, db: AsyncSession, *, user_id: int) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(UserSession)
+            .where(UserSession.user_id == user_id, UserSession.expires_at > func.now())
+        )
+        return await db.scalar(stmt) or 0
+
 
 user_session_repository = UserSessionRepository()
