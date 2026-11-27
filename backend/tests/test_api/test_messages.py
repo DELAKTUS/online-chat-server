@@ -2,15 +2,16 @@ import uuid
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.models.message import Message
+from app.models.user import User
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.message import message_repository
 
-SEND_URL = "/api/v1/chats/{chat_id}/messages"
+MESSAGES_URL = "/api/v1/chats/{chat_id}/messages"
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -21,6 +22,26 @@ async def chat_id(db, user):
     )
     await db.commit()
     return chat.id
+
+
+async def seed(db, chat_id: int, author_id: int, count: int) -> None:
+    for _ in range(count):
+        seq = await chat_repository.next_seq(db, chat_id=chat_id)
+        await message_repository.create(
+            db,
+            obj_in={
+                "chat_id": chat_id,
+                "seq": seq,
+                "author_id": author_id,
+                "text": f"m{seq}",
+                "client_msg_id": uuid.uuid4(),
+            },
+        )
+    await db.commit()
+
+
+def seqs(response) -> list[int]:
+    return [item["seq"] for item in response.json()["items"]]
 
 
 def payload(text: str) -> dict[str, str]:
@@ -35,14 +56,14 @@ async def stored_count(db, chat_id: int) -> int:
 
 async def test_3072_bytes_of_emoji_are_accepted(signed_in_client, chat_id):
     response = await signed_in_client.post(
-        SEND_URL.format(chat_id=chat_id), json=payload("😀" * 768)
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("😀" * 768)
     )
     assert response.status_code == 201
 
 
 async def test_3073_bytes_are_refused(signed_in_client, chat_id):
     response = await signed_in_client.post(
-        SEND_URL.format(chat_id=chat_id), json=payload("a" + "😀" * 768)
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("a" + "😀" * 768)
     )
     assert response.status_code == 422
     assert response.json()["detail"][0]["msg"] == "Message is too long (max 3 KB)"
@@ -56,45 +77,47 @@ async def test_3073_bytes_are_refused(signed_in_client, chat_id):
     ],
 )
 async def test_blank_and_nul_text_are_refused(signed_in_client, chat_id, text, message):
-    response = await signed_in_client.post(SEND_URL.format(chat_id=chat_id), json=payload(text))
+    response = await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload(text))
     assert response.status_code == 422
     assert response.json()["detail"][0]["msg"] == message
 
 
 async def test_missing_client_msg_id_is_refused(signed_in_client, chat_id):
-    response = await signed_in_client.post(SEND_URL.format(chat_id=chat_id), json={"text": "hi"})
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json={"text": "hi"}
+    )
     assert response.status_code == 422
 
 
 async def test_text_is_stored_exactly_as_sent(db, signed_in_client, chat_id):
     text = "line one\nline two 👋"
-    response = await signed_in_client.post(SEND_URL.format(chat_id=chat_id), json=payload(text))
+    response = await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload(text))
     assert response.status_code == 201
     assert response.json()["text"] == text
     assert await db.scalar(select(Message.text).where(Message.chat_id == chat_id)) == text
 
 
 async def test_unknown_chat_answers_404(signed_in_client):
-    response = await signed_in_client.post(SEND_URL.format(chat_id=999999), json=payload("hi"))
+    response = await signed_in_client.post(MESSAGES_URL.format(chat_id=999999), json=payload("hi"))
     assert response.status_code == 404
     assert response.json()["detail"] == "Chat not found"
 
 
 async def test_non_member_answers_403(bob_client, chat_id):
-    response = await bob_client.post(SEND_URL.format(chat_id=chat_id), json=payload("hi"))
+    response = await bob_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload("hi"))
     assert response.status_code == 403
     assert response.json()["detail"] == "You are not a member of this chat"
 
 
 async def test_missing_cookie_answers_401(client, chat_id):
-    response = await client.post(SEND_URL.format(chat_id=chat_id), json=payload("hi"))
+    response = await client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload("hi"))
     assert response.status_code == 401
 
 
 async def test_repeated_client_msg_id_answers_409_with_one_row(db, signed_in_client, chat_id):
     body = payload("hi")
-    first = await signed_in_client.post(SEND_URL.format(chat_id=chat_id), json=body)
-    second = await signed_in_client.post(SEND_URL.format(chat_id=chat_id), json=body)
+    first = await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=body)
+    second = await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=body)
     assert first.status_code == 201
     assert second.status_code == 409
     assert second.json()["detail"] == "Message already sent"
@@ -102,7 +125,9 @@ async def test_repeated_client_msg_id_answers_409_with_one_row(db, signed_in_cli
 
 
 async def test_send_without_other_online_members_answers_201(signed_in_client, chat_id):
-    response = await signed_in_client.post(SEND_URL.format(chat_id=chat_id), json=payload("alone"))
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("alone")
+    )
     assert response.status_code == 201
 
 
@@ -119,3 +144,125 @@ async def test_database_refuses_text_over_3072_bytes(db, user, chat_id):
             },
         )
     assert raised.value.orig.diag.constraint_name == "ck_messages_text_size"
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def long_chat_id(db, user, chat_id):
+    await seed(db, chat_id, user.id, 120)
+    return chat_id
+
+
+async def test_newest_page_and_backward_paging_walk_the_whole_history(
+    signed_in_client, long_chat_id
+):
+    newest = await signed_in_client.get(MESSAGES_URL.format(chat_id=long_chat_id))
+    older = await signed_in_client.get(
+        MESSAGES_URL.format(chat_id=long_chat_id), params={"before_seq": 71}
+    )
+    oldest = await signed_in_client.get(
+        MESSAGES_URL.format(chat_id=long_chat_id), params={"before_seq": 21}
+    )
+
+    assert newest.status_code == 200
+    assert (seqs(newest), newest.json()["has_more"]) == (list(range(71, 121)), True)
+    assert (seqs(older), older.json()["has_more"]) == (list(range(21, 71)), True)
+    assert (seqs(oldest), oldest.json()["has_more"]) == (list(range(1, 21)), False)
+
+
+async def test_after_seq_pages_forward_in_ascending_order(signed_in_client, long_chat_id):
+    url = MESSAGES_URL.format(chat_id=long_chat_id)
+    tail = await signed_in_client.get(url, params={"after_seq": 100})
+    head = await signed_in_client.get(url, params={"after_seq": 0, "limit": 50})
+
+    assert (seqs(tail), tail.json()["has_more"]) == (list(range(101, 121)), False)
+    assert (seqs(head), head.json()["has_more"]) == (list(range(1, 51)), True)
+
+
+async def test_after_the_last_seq_the_page_is_empty(signed_in_client, long_chat_id):
+    response = await signed_in_client.get(
+        MESSAGES_URL.format(chat_id=long_chat_id), params={"after_seq": 120}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "has_more": False}
+
+
+async def test_both_cursors_answer_422(signed_in_client, chat_id):
+    response = await signed_in_client.get(
+        MESSAGES_URL.format(chat_id=chat_id), params={"before_seq": 5, "after_seq": 1}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Use before_seq or after_seq, not both"
+
+
+@pytest.mark.parametrize(
+    "params", [{"limit": 0}, {"limit": 101}, {"before_seq": 0}, {"after_seq": -1}]
+)
+async def test_out_of_range_params_answer_422(signed_in_client, chat_id, params):
+    response = await signed_in_client.get(MESSAGES_URL.format(chat_id=chat_id), params=params)
+
+    assert response.status_code == 422
+
+
+async def test_history_of_a_chat_the_caller_is_not_in_answers_403(bob_client, chat_id):
+    response = await bob_client.get(MESSAGES_URL.format(chat_id=chat_id))
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You are not a member of this chat"
+
+
+async def test_history_of_an_unknown_chat_answers_404(signed_in_client):
+    response = await signed_in_client.get(MESSAGES_URL.format(chat_id=999999))
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Chat not found"
+
+
+async def test_history_without_a_cookie_answers_401(client, chat_id):
+    assert (await client.get(MESSAGES_URL.format(chat_id=chat_id))).status_code == 401
+
+
+async def test_a_member_without_a_socket_reads_the_messages_it_missed_once(
+    db, bob, signed_in_client, bob_client, chat_id
+):
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "role": "member"}
+    )
+    await db.commit()
+    for text in ("one", "two", "three"):
+        await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload(text))
+
+    response = await bob_client.get(MESSAGES_URL.format(chat_id=chat_id))
+
+    assert [item["text"] for item in response.json()["items"]] == ["one", "two", "three"]
+
+
+async def test_a_late_joiner_reads_the_history_from_the_first_message(
+    db, user, bob, bob_client, chat_id
+):
+    await seed(db, chat_id, user.id, 5)
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "role": "member"}
+    )
+    await db.commit()
+
+    response = await bob_client.get(MESSAGES_URL.format(chat_id=chat_id))
+
+    assert seqs(response) == [1, 2, 3, 4, 5]
+
+
+async def test_a_message_keeps_its_text_when_its_author_is_deleted(
+    db, bob, signed_in_client, chat_id
+):
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "role": "member"}
+    )
+    await seed(db, chat_id, bob.id, 1)
+    await db.execute(delete(User).where(User.id == bob.id))
+    db.expire_all()
+
+    response = await signed_in_client.get(MESSAGES_URL.format(chat_id=chat_id))
+
+    item = response.json()["items"][0]
+    assert (item["text"], item["author_id"], item["author"]) == ("m1", None, None)
