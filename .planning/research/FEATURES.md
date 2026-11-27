@@ -251,8 +251,8 @@ These come from the source ambiguities plus gaps found in this research. Each af
 
 ## Sources
 
-- /Users/razmik.zakharyan/Desktop/Chat/.planning/reference/requirements-v4.txt (primary; HIGH confidence for everything marked "Spec")
-- /Users/razmik.zakharyan/Desktop/Chat/.planning/PROJECT.md (constraints, decisions; HIGH)
+- .planning/reference/requirements-v4.txt (primary; HIGH confidence for everything marked "Spec")
+- .planning/PROJECT.md (constraints, decisions; HIGH)
 - Domain conventions for classic web chat (IRC-style channels, early web chat, Slack/Discord moderation models, XMPP MUC affiliations): established practice, author knowledge; MEDIUM
 - Prosody component docs (https://prosody.im/doc/components, https://prosody.im/doc/modules/mod_component): external components via XEP-0114, port 5347; MEDIUM-HIGH
 - slixmpp `ComponentXMPP` (https://github.com/poezio/slixmpp/blob/master/slixmpp/componentxmpp.py) and release notes: component protocol support, no TLS on component links; MEDIUM-HIGH

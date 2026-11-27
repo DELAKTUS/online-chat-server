@@ -199,8 +199,8 @@ Phases with standard patterns (skip research-phase):
 ## Sources
 
 ### Primary (HIGH confidence)
-- `/Users/razmik.zakharyan/Desktop/Chat/.planning/reference/requirements-v4.txt`: spec sections 2.x, 3.x, 4.x, 7; wireframes.
-- `/Users/razmik.zakharyan/Desktop/Chat/.planning/PROJECT.md`: constraints (compose, 300 users, mail catcher default, local FS uploads, Jabber after core).
+- `.planning/reference/requirements-v4.txt`: spec sections 2.x, 3.x, 4.x, 7; wireframes.
+- `.planning/PROJECT.md`: constraints (compose, 300 users, mail catcher default, local FS uploads, Jabber after core).
 - PyPI, npm, Docker Hub, GHCR and GitHub release metadata, fetched 2026-11-27: versions, Python and Node engines, peer dependencies.
 
 ### Secondary (MEDIUM confidence)
