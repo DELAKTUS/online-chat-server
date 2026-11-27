@@ -75,7 +75,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Messaging
 
-- [ ] **MSG-01**: A room member can send a message of plain or multiline UTF-8 text with emoji, up to 3 KB
+- [x] **MSG-01**: A room member can send a message of plain or multiline UTF-8 text with emoji, up to 3 KB
 - [ ] **MSG-02**: A personal dialog works like a room with exactly two participants and the same message and attachment features, without admins
 - [ ] **MSG-03**: User can reply to a message; the reply shows the original message quoted, or a "message deleted" note when the original is gone
 - [ ] **MSG-04**: User can edit their own message; an edited message shows a gray "edited" mark
@@ -248,7 +248,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MOD-07 | Phase 6 | Pending |
 | MOD-08 | Phase 6 | Pending |
 | MOD-09 | Phase 6 | Pending |
-| MSG-01 | Phase 2 | Pending |
+| MSG-01 | Phase 2 | Complete |
 | MSG-02 | Phase 7 | Pending |
 | MSG-03 | Phase 3 | Pending |
 | MSG-04 | Phase 3 | Pending |

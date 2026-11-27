@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Realtime Room Chat
 status: executing
-stopped_at: Completed 02-14-PLAN.md
-last_updated: "2026-11-27T22:56:51.857Z"
+stopped_at: Completed 02-15-PLAN.md
+last_updated: "2026-11-27T23:02:23.933Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: f09e0a6fb7663642520b39f10ebc3532dd35ba89
+state_head: eedecb8ec6dcf31ad0eab3820769dfb062c26cd3
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 33
-  completed_plans: 31
+  completed_plans: 32
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Realtime Room Chat) — EXECUTING
-Plan: 17 of 18
+Plan: 18 of 18
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -87,6 +87,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P12 | 1 min | 1 tasks | 2 files |
 | Phase 02 P13 | 5 min | 2 tasks | 12 files |
 | Phase 02 P14 | 4 min | 2 tasks | 3 files |
+| Phase 02 P15 | 4 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -138,6 +139,7 @@ Recent decisions affecting current work:
 - [Phase 02]: Catalog next page uses skip + 50 while below total, not the response size
 - [Phase 02]: Message list firstItemIndex derived from oldest seq during render; sortedRooms shared by Sidebar and LandingRedirect
 - [Phase 02]: Plan 02-14: members and admins sorted on the client by one case-insensitive username comparator; leave confirmation stays inline in RightPanel until Phase 3 adds a second call site
+- [Phase 02]: client_msg_id is a v4 UUID from crypto.getRandomValues so sends work over plain http on a LAN address
 
 ### Pending Todos
 
@@ -166,6 +168,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T22:56:51.794Z
-Stopped at: Completed 02-14-PLAN.md
+Last session: 2026-11-27T23:02:23.868Z
+Stopped at: Completed 02-15-PLAN.md
 Resume file: None
