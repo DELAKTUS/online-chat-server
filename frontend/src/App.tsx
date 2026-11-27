@@ -4,7 +4,7 @@ import AppLayout from "./components/AppLayout";
 import GuestLayout from "./components/GuestLayout";
 import ChatPage from "./pages/ChatPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import HomePage from "./pages/HomePage";
+import LandingRedirect from "./pages/LandingRedirect";
 import LoginPage from "./pages/LoginPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -40,7 +40,7 @@ export default function App() {
       </Route>
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<LandingRedirect />} />
           <Route path="/chats/:chatId" element={<ChatPage />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/profile" element={<ProfilePage />} />

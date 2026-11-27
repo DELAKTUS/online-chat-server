@@ -1,15 +1,33 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { jsonResponse, renderAt } from "./test-utils";
 
 const USER = { id: 1, email: "a@x.com", username: "alice" };
 
-function answerMe(response: () => Response) {
+const chat = (chatId: number, name: string, visibility: "public" | "private") => ({
+  chat_id: chatId,
+  kind: "room",
+  room: {
+    chat_id: chatId,
+    name,
+    description: "",
+    visibility,
+    owner_id: 1,
+    owner: { id: 1, username: "alice" },
+  },
+});
+
+function answerMe(response: () => Response, chats: unknown[] = []) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { url, method } = input as Request;
-    if (url.endsWith("/api/v1/users/me")) return response();
-    if (url.endsWith("/api/v1/chats/")) return jsonResponse([], 200);
+    const { pathname } = new URL(url);
+    if (pathname === "/api/v1/users/me") return response();
+    if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
+    if (pathname === "/api/v1/rooms/")
+      return jsonResponse({ items: [], total: 0, page: 1, size: 0, pages: 1 }, 200);
+    if (/^\/api\/v1\/chats\/\d+\/messages$/.test(pathname))
+      return jsonResponse({ items: [], has_more: false }, 200);
     if (url.endsWith("/api/v1/auth/logout") && method === "POST")
       return new Response(null, { status: 204 });
     throw new Error(`unexpected request ${method} ${url}`);
@@ -20,6 +38,8 @@ const guest = () => jsonResponse({ detail: "Not authenticated" }, 401);
 const alice = () => jsonResponse(USER, 200);
 
 describe("App routes", () => {
+  beforeEach(() => localStorage.clear());
+
   it("sends a guest from / to the Sign in screen", async () => {
     answerMe(guest);
     renderAt(<App />, "/");
@@ -29,15 +49,49 @@ describe("App routes", () => {
   });
 
   it.each(["/login", "/register"])(
-    "sends a signed-in user from %s to the home screen",
+    "sends a signed-in user from %s through the landing to the catalog",
     async (path) => {
       answerMe(alice);
       renderAt(<App />, path);
 
-      expect(await screen.findByText("Signed in as alice")).toBeTruthy();
+      expect(await screen.findByRole("heading", { name: "Public Rooms" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
     },
   );
+
+  it("opens the stored last chat when it is still in the list", async () => {
+    localStorage.setItem("lastChat:1", "7");
+    answerMe(alice, [chat(5, "alpha", "public"), chat(7, "stored-room", "private")]);
+    renderAt(<App />, "/");
+
+    expect(await screen.findByRole("heading", { name: "# stored-room" })).toBeTruthy();
+  });
+
+  it("opens the first public room in sidebar order when the stored chat is gone", async () => {
+    localStorage.setItem("lastChat:1", "99");
+    answerMe(alice, [
+      chat(1, "zeta", "public"),
+      chat(2, "alpha", "public"),
+      chat(3, "core", "private"),
+    ]);
+    renderAt(<App />, "/");
+
+    expect(await screen.findByRole("heading", { name: "# alpha" })).toBeTruthy();
+  });
+
+  it("opens the only private room when there are no public rooms", async () => {
+    answerMe(alice, [chat(3, "core", "private")]);
+    renderAt(<App />, "/");
+
+    expect(await screen.findByRole("heading", { name: "# core" })).toBeTruthy();
+  });
+
+  it("opens the Public Rooms catalog when the user has no rooms", async () => {
+    answerMe(alice);
+    renderAt(<App />, "/");
+
+    expect(await screen.findByRole("heading", { name: "Public Rooms" })).toBeTruthy();
+  });
 
   it("lists the menu labels in order", async () => {
     answerMe(alice);
@@ -83,11 +137,11 @@ describe("App routes", () => {
     expect((await screen.findByRole("main")).textContent).toBe(text);
   });
 
-  it("sends the removed password path to the home screen", async () => {
+  it("sends the removed password path through the landing", async () => {
     answerMe(alice);
     renderAt(<App />, "/change-password");
 
-    expect(await screen.findByText("Signed in as alice")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Public Rooms" })).toBeTruthy();
   });
 
   it("signs out and returns to the Sign in screen", async () => {
@@ -97,7 +151,7 @@ describe("App routes", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
 
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
-    expect(screen.queryByText("Signed in as alice")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
 
   it("drops cached per-user data on sign out", async () => {

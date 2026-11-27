@@ -1,7 +1,7 @@
 import { Accordion } from "radix-ui";
 import { useEffect, useState } from "react";
 import { NavLink, useMatch } from "react-router";
-import { useChats } from "../chats/useChats";
+import { sortedRooms, useChats } from "../chats/useChats";
 import CreateRoomDialog from "./CreateRoomDialog";
 
 type Group = "public" | "private";
@@ -25,14 +25,7 @@ export default function Sidebar() {
 
   const needle = query.trim().toLowerCase();
   const rooms = (group: Group) =>
-    chats
-      .filter(
-        (chat) =>
-          chat.kind === "room" &&
-          chat.room.visibility === group &&
-          chat.room.name.toLowerCase().includes(needle),
-      )
-      .sort((a, b) => a.room.name.localeCompare(b.room.name, undefined, { sensitivity: "base" }));
+    sortedRooms(chats, group).filter((chat) => chat.room.name.toLowerCase().includes(needle));
   const shownOpen = needle
     ? GROUPS.filter(({ id }) => rooms(id).length > 0).map(({ id }) => id)
     : open;
