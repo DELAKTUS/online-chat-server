@@ -27,10 +27,10 @@ def test_stamp_exactly_one_window_old_no_longer_counts(clock):
     for _ in range(5):
         limiter.record("k")
 
-    clock[0] += 299.9
+    clock[0] += 299
     assert limiter.retry_after("k") > 0
 
-    clock[0] += 0.1
+    clock[0] += 1
     assert limiter.retry_after("k") == 0
 
 
@@ -44,6 +44,16 @@ def test_retry_after_rounds_up_to_whole_seconds(clock):
 
     clock[0] += 298.5
     assert limiter.retry_after("k") == 1
+
+
+def test_retry_after_waits_until_the_count_drops_below_the_limit(clock):
+    limiter = RateLimiter(2, 300)
+    for _ in range(3):
+        limiter.record("k")
+        clock[0] += 100
+    clock[0] -= 50
+
+    assert limiter.retry_after("k") == 150
 
 
 def test_clear_unblocks_only_that_key(clock):
