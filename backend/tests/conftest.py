@@ -5,10 +5,22 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 
 import app.models.models
+from app.core.config import settings
+from app.core.rate_limit import RateLimiter
 from app.core.security import password_hash
 from app.db.base import Base, get_db
 from app.main import app
 from app.repositories.user import user_repository
+from app.services.auth import auth_service
+
+
+@pytest.fixture(autouse=True)
+def fresh_login_limiter(monkeypatch):
+    monkeypatch.setattr(
+        auth_service,
+        "login_limiter",
+        RateLimiter(settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS),
+    )
 
 
 @pytest.fixture(scope="session")

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ua_parser import parse
 
 from app.core.config import settings
+from app.core.rate_limit import RateLimiter
 from app.core.security import DUMMY_HASH, hash_password, new_token, verify_password
 from app.models.user import User
 from app.repositories.user import user_repository
@@ -17,6 +18,11 @@ from app.schemas.user import UserCreate
 
 
 class AuthService:
+    def __init__(self) -> None:
+        self.login_limiter = RateLimiter(
+            settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS
+        )
+
     async def register(self, db: AsyncSession, *, obj_in: UserCreate) -> User:
         hashed = await hash_password(obj_in.password)
         try:
@@ -42,12 +48,23 @@ class AuthService:
     async def login(
         self, db: AsyncSession, *, obj_in: LoginRequest, user_agent: str | None, ip: str | None
     ) -> tuple[User, str]:
-        user = await user_repository.get_by_email(db, email=obj_in.email.strip().lower())
+        email = obj_in.email.strip().lower()
+        key = f"{ip}|{email}"
+        wait = self.login_limiter.retry_after(key)
+        if wait:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many sign-in attempts. Try again in {wait} seconds.",
+                headers={"Retry-After": str(wait)},
+            )
+        self.login_limiter.record(key)
+        user = await user_repository.get_by_email(db, email=email)
         password_ok = await verify_password(
             obj_in.password, user.password_hash if user else DUMMY_HASH
         )
         if user is None or not password_ok:
             raise HTTPException(status_code=401, detail="Invalid email or password")
+        self.login_limiter.clear(key)
         token, digest = new_token()
         parsed = parse(user_agent or "")
         if parsed.user_agent is None:

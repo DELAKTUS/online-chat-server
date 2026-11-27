@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     SESSION_REMEMBER_DAYS: int = 30
     SESSION_SHORT_HOURS: int = 24
     COOKIE_SECURE: bool = False
+    LOGIN_FAILURE_LIMIT: int = 5
+    LOGIN_FAILURE_WINDOW_SECONDS: int = 300
 
 
 settings = Settings()
