@@ -1,0 +1,53 @@
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from testcontainers.community.postgres import PostgresContainer
+
+import app.models.models
+from app.db.base import Base, get_db
+from app.main import app
+
+
+@pytest.fixture(scope="session")
+def database_url():
+    with PostgresContainer("postgres:18-alpine", driver="psycopg") as postgres:
+        yield postgres.get_connection_url()
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def db_engine(database_url):
+    engine = create_async_engine(database_url)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    yield engine
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def db(db_engine):
+    async with db_engine.connect() as connection:
+        transaction = await connection.begin()
+        session = AsyncSession(
+            bind=connection,
+            expire_on_commit=False,
+            autoflush=False,
+            join_transaction_mode="create_savepoint",
+        )
+
+        async def override_get_db():
+            yield session
+
+        app.dependency_overrides[get_db] = override_get_db
+        try:
+            yield session
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+            await session.close()
+            await transaction.rollback()
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def client(db):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+        yield http
