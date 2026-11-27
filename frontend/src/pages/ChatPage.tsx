@@ -34,6 +34,7 @@ export default function ChatPage() {
   const room = chats.data?.find((chat) => chat.chat_id === chatId)?.room;
   const inList = room !== undefined;
   const userId = me?.id;
+  const revokedNotice = useChatStore((state) => state.revoked[chatId]);
 
   const messages = useQuery({
     queryKey: messagesKey(chatId),
@@ -88,7 +89,7 @@ export default function ChatPage() {
       <Navigate
         to="/public-rooms"
         replace
-        state={{ notice: "You no longer have access to this room" }}
+        state={{ notice: revokedNotice ?? "You no longer have access to this room" }}
       />
     );
   }

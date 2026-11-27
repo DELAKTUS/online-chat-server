@@ -84,7 +84,7 @@ const messageRequests = () =>
 
 beforeEach(() => {
   localStorage.clear();
-  useChatStore.setState({ pending: {} });
+  useChatStore.setState({ pending: {}, revoked: {} });
   HTMLElement.prototype.scrollBy = vi.fn();
 });
 
@@ -210,6 +210,13 @@ describe("ChatPage", () => {
     expect((await screen.findByTestId("landing")).textContent).toBe(
       "You no longer have access to this room",
     );
+  });
+
+  it("lands with the recorded notice when the room was revoked by an event", async () => {
+    useChatStore.setState({ revoked: { 7: "You left #engineering-room" } });
+    renderChat(() => quiet, []);
+
+    expect((await screen.findByTestId("landing")).textContent).toBe("You left #engineering-room");
   });
 
   it("remembers the open chat for the user", async () => {

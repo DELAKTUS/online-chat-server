@@ -1,0 +1,120 @@
+import { QueryClient } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { components } from "../api/schema";
+import type { Message, MessagesCache } from "../chats/messages";
+import { useChatStore } from "../state/chatStore";
+import { handleServerEvent } from "./events";
+
+type Member = components["schemas"]["Member"];
+
+const message = (seq: number, clientMsgId: string | null = null): Message => ({
+  chat_id: 7,
+  seq,
+  text: `m${seq}`,
+  created_at: "2026-11-27T09:00:00",
+  author_id: 2,
+  author: { id: 2, username: "bob" },
+  client_msg_id: clientMsgId,
+});
+
+const member = (userId: number, username: string): Member => ({
+  chat_id: 7,
+  user_id: userId,
+  username,
+  role: "member",
+  joined_at: "2026-11-27T09:00:00",
+});
+
+const chat = (chatId: number, name: string) => ({
+  chat_id: chatId,
+  kind: "room",
+  room: {
+    chat_id: chatId,
+    name,
+    description: "",
+    visibility: "public",
+    owner_id: 1,
+    owner: { id: 1, username: "alice" },
+  },
+});
+
+const ME = 1;
+let queryClient: QueryClient;
+
+beforeEach(() => {
+  queryClient = new QueryClient();
+  useChatStore.setState({ pending: {}, revoked: {} });
+});
+
+describe("handleServerEvent", () => {
+  it("merges a message into a cached chat once and clears its pending row", () => {
+    queryClient.setQueryData<MessagesCache>(["messages", 7], {
+      items: [message(1)],
+      hasOlder: false,
+    });
+    useChatStore.setState({
+      pending: { 7: [{ client_msg_id: "c-1", text: "m2", status: "sending" }] },
+    });
+    const event = { type: "message.created", message: message(2, "c-1") } as const;
+
+    handleServerEvent(queryClient, event, ME);
+    handleServerEvent(queryClient, event, ME);
+
+    expect(
+      queryClient.getQueryData<MessagesCache>(["messages", 7])?.items.map((m) => m.seq),
+    ).toEqual([1, 2]);
+    expect(useChatStore.getState().pending[7]).toEqual([]);
+  });
+
+  it("creates nothing for an uncached chat", () => {
+    handleServerEvent(queryClient, { type: "message.created", message: message(1) }, ME);
+
+    expect(queryClient.getQueryData(["messages", 7])).toBeUndefined();
+  });
+
+  it("adds or replaces a member in a cached members list", () => {
+    queryClient.setQueryData(["members", 7], [member(2, "bob")]);
+
+    handleServerEvent(queryClient, { type: "member.joined", member: member(3, "carol") }, ME);
+    handleServerEvent(queryClient, { type: "member.joined", member: member(3, "carol") }, ME);
+
+    expect(queryClient.getQueryData<Member[]>(["members", 7])?.map((m) => m.username)).toEqual([
+      "bob",
+      "carol",
+    ]);
+    expect(queryClient.getQueryData(["members", 8])).toBeUndefined();
+  });
+
+  it("refreshes the chat list when the current user joins", () => {
+    queryClient.setQueryData(["chat-list"], []);
+
+    handleServerEvent(queryClient, { type: "member.joined", member: member(3, "carol") }, ME);
+    expect(queryClient.getQueryState(["chat-list"])?.isInvalidated).toBe(false);
+
+    handleServerEvent(queryClient, { type: "member.joined", member: member(ME, "alice") }, ME);
+    expect(queryClient.getQueryState(["chat-list"])?.isInvalidated).toBe(true);
+  });
+
+  it("removes a leaving member from the members list", () => {
+    queryClient.setQueryData(["members", 7], [member(2, "bob"), member(3, "carol")]);
+
+    handleServerEvent(queryClient, { type: "member.left", member: { chat_id: 7, user_id: 2 } }, ME);
+
+    expect(queryClient.getQueryData<Member[]>(["members", 7])?.map((m) => m.user_id)).toEqual([3]);
+  });
+
+  it("drops a revoked room everywhere and records the notice", () => {
+    queryClient.setQueryData(["chat-list"], [chat(7, "engineering-room"), chat(8, "other")]);
+    queryClient.setQueryData(["messages", 7], { items: [message(1)], hasOlder: false });
+    queryClient.setQueryData(["members", 7], [member(2, "bob")]);
+
+    handleServerEvent(queryClient, { type: "membership.revoked", membership: { chat_id: 7 } }, ME);
+
+    expect(useChatStore.getState().revoked[7]).toBe("You left #engineering-room");
+    expect(
+      queryClient.getQueryData<{ chat_id: number }[]>(["chat-list"])?.map((c) => c.chat_id),
+    ).toEqual([8]);
+    expect(queryClient.getQueryData(["messages", 7])).toBeUndefined();
+    expect(queryClient.getQueryData(["members", 7])).toBeUndefined();
+  });
+});

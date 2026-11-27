@@ -1,0 +1,43 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { components } from "../api/schema";
+import { mergeIntoCache, messagesKey } from "../chats/messages";
+import { useChatStore } from "../state/chatStore";
+
+type ServerEvent = components["schemas"]["ServerEvent"];
+type ChatList = components["schemas"]["ChatListItem"][];
+type Member = components["schemas"]["Member"];
+
+export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, userId: number) {
+  switch (event.type) {
+    case "message.created":
+      mergeIntoCache(queryClient, event.message.chat_id, [event.message]);
+      break;
+    case "member.joined": {
+      const { member } = event;
+      queryClient.setQueryData<Member[]>(
+        ["members", member.chat_id],
+        (old) => old && [...old.filter((m) => m.user_id !== member.user_id), member],
+      );
+      if (member.user_id === userId) queryClient.invalidateQueries({ queryKey: ["chat-list"] });
+      break;
+    }
+    case "member.left":
+      queryClient.setQueryData<Member[]>(["members", event.member.chat_id], (old) =>
+        old?.filter((m) => m.user_id !== event.member.user_id),
+      );
+      break;
+    case "membership.revoked": {
+      const chatId = event.membership.chat_id;
+      const name = queryClient
+        .getQueryData<ChatList>(["chat-list"])
+        ?.find((chat) => chat.chat_id === chatId)?.room.name;
+      if (name !== undefined) useChatStore.getState().setRevoked(chatId, `You left #${name}`);
+      queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
+        old?.filter((chat) => chat.chat_id !== chatId),
+      );
+      queryClient.removeQueries({ queryKey: messagesKey(chatId) });
+      queryClient.removeQueries({ queryKey: ["members", chatId] });
+      break;
+    }
+  }
+}

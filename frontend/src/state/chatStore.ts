@@ -7,6 +7,10 @@ export type PendingMessage = {
 };
 
 type ChatStore = {
+  status: "connecting" | "open" | "reconnecting";
+  setStatus: (status: ChatStore["status"]) => void;
+  revoked: Record<number, string>;
+  setRevoked: (chatId: number, notice: string) => void;
   pending: Record<number, PendingMessage[]>;
   addPending: (chatId: number, message: PendingMessage) => void;
   setPendingStatus: (chatId: number, clientMsgId: string, status: PendingMessage["status"]) => void;
@@ -14,6 +18,11 @@ type ChatStore = {
 };
 
 export const useChatStore = create<ChatStore>()((set) => ({
+  status: "connecting",
+  setStatus: (status) => set({ status }),
+  revoked: {},
+  setRevoked: (chatId, notice) =>
+    set((state) => ({ revoked: { ...state.revoked, [chatId]: notice } })),
   pending: {},
   addPending: (chatId, message) =>
     set((state) => ({
