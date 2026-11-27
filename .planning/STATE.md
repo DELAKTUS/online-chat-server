@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Runnable Stack and Accounts
 status: executing
-stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-11-27T13:38:23.633Z"
+stopped_at: Completed 01-09-PLAN.md
+last_updated: "2026-11-27T13:41:00.222Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 01 execution started
-state_head: 10d20dce9ea53b3b12f3c06e969162d0aab4836c
+state_head: a1ca5d4bcab7cba08e0b37959f88690b0c973cf7
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 12
+  completed_plans: 13
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Runnable Stack and Accounts) — EXECUTING
-Plan: 13 of 15
+Plan: 14 of 15
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 01 execution started
 
@@ -68,6 +68,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P06 | 3 min | 2 tasks | 12 files |
 | Phase 01 P07 | 3 min | 2 tasks | 7 files |
 | Phase 01 P08 | 41 min | 2 tasks | 8 files |
+| Phase 01 P09 | 8 min | 1 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,7 @@ Recent decisions affecting current work:
 - [Phase 01]: Password change leaves all session rows untouched; other browsers stay signed in
 - [Phase 01]: Sign-in limit is 5 failures per 300 s per (client IP, email); check before hashing, record before verify, clear on success
 - [Phase 01]: Sessions and Change password live as header links beside Sign out until the Phase 2 top menu
+- [Phase 01]: Mailpit UI served under /mailpit/ on the one published port; real SMTP is the same SMTP_* variables, no separate switch
 
 ### Pending Todos
 
@@ -115,6 +117,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T13:38:23.613Z
-Stopped at: Completed 01-08-PLAN.md
+Last session: 2026-11-27T13:41:00.198Z
+Stopped at: Completed 01-09-PLAN.md
 Resume file: None

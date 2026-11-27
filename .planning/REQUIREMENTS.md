@@ -129,7 +129,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 - [x] **DEPL-01**: `docker compose up` in the repository root builds and starts the whole application from a fresh clone with no other setup
 - [ ] **DEPL-02**: The project is published in a public GitHub repository
-- [ ] **DEPL-03**: Password reset mail arrives in a mail catcher inbox that a reviewer opens in the browser; real SMTP is used instead when its environment variables are set
+- [x] **DEPL-03**: Password reset mail arrives in a mail catcher inbox that a reviewer opens in the browser; real SMTP is used instead when its environment variables are set
 - [ ] **DEPL-04**: The README gives the run steps, the ports and the credentials a reviewer needs
 - [ ] **DEPL-05**: A documented command or environment flag creates demo data: demo users, a public room with 10,000 or more messages and a pending friend request; nothing is created by default
 
@@ -287,7 +287,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PERF-05 | Phase 8 | Pending |
 | DEPL-01 | Phase 1 | Complete |
 | DEPL-02 | Phase 8 | Pending |
-| DEPL-03 | Phase 1 | Pending |
+| DEPL-03 | Phase 1 | Complete |
 | DEPL-04 | Phase 8 | Pending |
 | DEPL-05 | Phase 8 | Pending |
 | XMPP-01 | Phase 9 | Pending |
