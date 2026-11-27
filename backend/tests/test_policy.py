@@ -37,10 +37,11 @@ async def test_readable_chat_ids_are_only_the_callers_chats(db, user, bob, share
     assert await policy.readable_chat_ids(db, user_id=user.id) == [shared_chat_id]
 
 
-async def make_room(db, owner_id: int, name: str) -> int:
+async def make_room(db, owner_id: int, name: str, visibility: str = "public") -> int:
     chat_id = await make_chat(db, owner_id)
     await room_repository.create(
-        db, obj_in={"chat_id": chat_id, "name": name, "visibility": "public", "owner_id": owner_id}
+        db,
+        obj_in={"chat_id": chat_id, "name": name, "visibility": visibility, "owner_id": owner_id},
     )
     await db.commit()
     return chat_id
@@ -63,3 +64,32 @@ async def test_banned_room_ids_are_the_callers_bans_among_the_given_chats(db, us
 
     assert await policy.banned_room_ids(db, user_id=bob.id, chat_ids=[banned, free]) == {banned}
     assert await policy.banned_room_ids(db, user_id=bob.id, chat_ids=[]) == set()
+
+
+async def test_join_refusal_is_none_for_a_public_room_without_a_ban(db, user, bob):
+    room = await room_repository.get(db, await make_room(db, user.id, "open"))
+
+    assert await policy.join_refusal(db, room=room, user_id=bob.id) is None
+
+
+async def test_join_refusal_names_a_private_room(db, user, bob):
+    room = await room_repository.get(db, await make_room(db, user.id, "secret", "private"))
+
+    assert (
+        await policy.join_refusal(db, room=room, user_id=bob.id)
+        == "This room can be joined only by invitation"
+    )
+
+
+async def test_join_refusal_names_a_ban_only_for_the_banned_user(db, user, bob):
+    chat_id = await make_room(db, user.id, "banned")
+    await room_ban_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "banned_by": user.id}
+    )
+    await db.commit()
+    room = await room_repository.get(db, chat_id)
+
+    assert (
+        await policy.join_refusal(db, room=room, user_id=bob.id) == "You are banned from this room"
+    )
+    assert await policy.join_refusal(db, room=room, user_id=user.id) is None
