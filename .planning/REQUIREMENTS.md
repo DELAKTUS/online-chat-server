@@ -52,9 +52,9 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 ### Chat Rooms
 
 - [x] **ROOM-01**: User can create a room with a unique name, a description and a visibility of public or private, and becomes its owner
-- [ ] **ROOM-02**: User can browse a catalog of public rooms showing each room's name, description and current number of members
-- [ ] **ROOM-03**: User can search the public room catalog by text
-- [ ] **ROOM-04**: User can join any public room unless they are banned from it
+- [x] **ROOM-02**: User can browse a catalog of public rooms showing each room's name, description and current number of members
+- [x] **ROOM-03**: User can search the public room catalog by text
+- [x] **ROOM-04**: User can join any public room unless they are banned from it
 - [ ] **ROOM-05**: A private room does not appear in the catalog and can be joined only through an invitation
 - [ ] **ROOM-06**: A room member can invite another user to a private room by username; the invited user sees the invitation and accepts or declines it
 - [ ] **ROOM-07**: User can leave a room they are a member of; the owner cannot leave their own room
@@ -231,9 +231,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FRND-08 | Phase 7 | Pending |
 | FRND-09 | Phase 7 | Pending |
 | ROOM-01 | Phase 2 | Complete |
-| ROOM-02 | Phase 2 | Pending |
-| ROOM-03 | Phase 2 | Pending |
-| ROOM-04 | Phase 2 | Pending |
+| ROOM-02 | Phase 2 | Complete |
+| ROOM-03 | Phase 2 | Complete |
+| ROOM-04 | Phase 2 | Complete |
 | ROOM-05 | Phase 6 | Pending |
 | ROOM-06 | Phase 6 | Pending |
 | ROOM-07 | Phase 2 | Pending |
