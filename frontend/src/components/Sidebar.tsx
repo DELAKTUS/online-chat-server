@@ -2,6 +2,7 @@ import { Accordion } from "radix-ui";
 import { useEffect, useState } from "react";
 import { NavLink, useMatch } from "react-router";
 import { useChats } from "../chats/useChats";
+import CreateRoomDialog from "./CreateRoomDialog";
 
 type Group = "public" | "private";
 
@@ -77,9 +78,7 @@ export default function Sidebar() {
       </Accordion.Root>
       <h2 className="text-sm font-semibold">CONTACTS</h2>
       <p className="text-sm">No contacts yet</p>
-      <button type="button" className="rounded-sm border border-accent px-3 py-1 text-accent">
-        Create room
-      </button>
+      <CreateRoomDialog />
     </nav>
   );
 }
