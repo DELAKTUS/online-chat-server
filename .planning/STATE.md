@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Realtime Room Chat
 status: executing
-stopped_at: Completed 02-12-PLAN.md
-last_updated: "2026-11-27T22:48:00.741Z"
+stopped_at: Completed 02-13-PLAN.md
+last_updated: "2026-11-27T22:53:28.628Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: 6b1548d4597ecc320998b628507cfeaaf780bc9a
+state_head: 3421f03fdc50c6f31956e6aa27855ccf34916c38
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 33
-  completed_plans: 29
+  completed_plans: 30
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Realtime Room Chat) — EXECUTING
-Plan: 15 of 18
+Plan: 16 of 18
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -85,6 +85,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P10 | 3 min | 2 tasks | 7 files |
 | Phase 02 P11 | 2 min | 2 tasks | 3 files |
 | Phase 02 P12 | 1 min | 1 tasks | 2 files |
+| Phase 02 P13 | 5 min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -134,6 +135,7 @@ Recent decisions affecting current work:
 - [Phase 02]: explain_plans.py seeds 10 rooms per user: at about 6,000 chat_members rows the planner correctly seq-scans a page holding the 1,000-member room
 - [Phase 02]: Created room is appended to the cached chat list only when the list is loaded, so a partial list is never marked fresh
 - [Phase 02]: Catalog next page uses skip + 50 while below total, not the response size
+- [Phase 02]: Message list firstItemIndex derived from oldest seq during render; sortedRooms shared by Sidebar and LandingRedirect
 
 ### Pending Todos
 
@@ -162,6 +164,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T22:48:00.680Z
-Stopped at: Completed 02-12-PLAN.md
+Last session: 2026-11-27T22:53:28.563Z
+Stopped at: Completed 02-13-PLAN.md
 Resume file: None

@@ -88,7 +88,7 @@ Plans:
   3. A multiline UTF-8 message with emoji, up to 3 KB, appears for the other online members within 3 seconds and in chronological order; a longer message is refused
   4. A member who was offline sees the messages sent meanwhile when they next open the application; after a dropped connection comes back the user sees every missed message exactly once; messages are still there after the stack is stopped and started again
   5. Logging out a session from the Sessions screen cuts that browser's access at once and closes its open chat connection
-**Plans:** 14/18 plans executed
+**Plans:** 15/18 plans executed
 
 Plans:
 **Wave 1**
@@ -122,7 +122,7 @@ Plans:
 - [x] 02-12-PLAN.md — Wave 8: Sessions screen [Log out] on every non-current session
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 02-13-PLAN.md — Wave 9: Chat page: classic message rows, Load older, after_seq catch-up, lost-access landing; landing on sign-in and /
+- [x] 02-13-PLAN.md — Wave 9: Chat page: classic message rows, Load older, after_seq catch-up, lost-access landing; landing on sign-in and /
 - [ ] 02-14-PLAN.md — Wave 9: Right panel: Room info, Owner, Admins, Members (N) virtualised; Leave room confirmation
 
 **Wave 10** *(blocked on Wave 9 completion)*
@@ -242,7 +242,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
-| 2. Realtime Room Chat | 14/18 | In Progress | - |
+| 2. Realtime Room Chat | 15/18 | In Progress | - |
 | 3. Message Actions and History | 0/TBD | Not started | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
 | 5. Attachments | 0/TBD | Not started | - |
