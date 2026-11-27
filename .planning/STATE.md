@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Runnable Stack and Accounts
 status: executing
-stopped_at: Completed 01-05-PLAN.md
-last_updated: "2026-11-27T12:51:22.073Z"
+stopped_at: Completed 01-06-PLAN.md
+last_updated: "2026-11-27T12:54:01.297Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 01 execution started
-state_head: ac7abb0e6524de5f121795fa32ce31c3ffa4f793
+state_head: 4e130c51df485cc17bbaa04ef713c9a4233b5732
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 9
+  completed_plans: 10
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Runnable Stack and Accounts) — EXECUTING
-Plan: 10 of 15
+Plan: 11 of 15
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 01 execution started
 
@@ -65,6 +65,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P04 | 2 min | 1 tasks | 12 files |
 | Phase 01 P14 | 2 min | 1 tasks | 11 files |
 | Phase 01 P05 | 4 min | 2 tasks | 14 files |
+| Phase 01 P06 | 3 min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Session cookie Max-Age and row expires_at both read SESSION_REMEMBER_DAYS; sessions store only the SHA-256 digest of the token
 - [Phase 01]: Resolving a session never writes: no activity time, no sliding expiry (D-05)
 - [Phase 01]: Shared useLogin hook and test-utils helpers extracted for two call sites each (K008)
+- [Phase 01]: Wrong current password on change-password answers 403, never 401, so the SPA does not sign the user out
+- [Phase 01]: Password change leaves all session rows untouched; other browsers stay signed in
 
 ### Pending Todos
 
@@ -108,6 +111,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T12:51:22.055Z
-Stopped at: Completed 01-05-PLAN.md
+Last session: 2026-11-27T12:54:01.276Z
+Stopped at: Completed 01-06-PLAN.md
 Resume file: None
