@@ -1,13 +1,17 @@
 from datetime import timedelta
 
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
 from app.core.security import token_digest
+from app.main import app
 from app.models.user import User
 from app.models.user_session import UserSession
 
 REGISTER_URL = "/api/v1/auth/register"
 LOGIN_URL = "/api/v1/auth/login"
+LOGOUT_URL = "/api/v1/auth/logout"
+ME_URL = "/api/v1/users/me"
 BODY = {"email": "alice@example.com", "username": "alice", "password": "correct-horse-battery"}
 
 
@@ -177,3 +181,23 @@ async def test_failed_login_creates_no_session(client, db, user):
     count = await db.scalar(select(func.count()).select_from(UserSession))
 
     assert count == 0
+
+
+async def test_logout_ends_only_the_current_session(signed_in_client, db, user):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as other:
+        await other.post(LOGIN_URL, json=LOGIN_BODY)
+
+        response = await signed_in_client.post(LOGOUT_URL)
+
+        remaining = await db.scalar(select(func.count()).select_from(UserSession))
+        assert response.status_code == 204
+        assert "Max-Age=0" in response.headers["set-cookie"]
+        assert remaining == 1
+        assert (await signed_in_client.get(ME_URL)).status_code == 401
+        assert (await other.get(ME_URL)).status_code == 200
+
+
+async def test_logout_without_cookie_is_refused(client):
+    response = await client.post(LOGOUT_URL)
+
+    assert response.status_code == 401

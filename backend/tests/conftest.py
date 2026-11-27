@@ -67,3 +67,13 @@ async def user(db):
 async def client(db):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
         yield http
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def signed_in_client(client, user):
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": user.email, "password": "correct-horse-battery", "keep_signed_in": True},
+    )
+    assert response.status_code == 200
+    return client
