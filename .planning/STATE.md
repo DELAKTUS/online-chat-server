@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Realtime Room Chat
 status: executing
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-11-27T22:03:26.507Z"
+stopped_at: Completed 02-17-PLAN.md
+last_updated: "2026-11-27T22:08:20.288Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: aa2719ad065d8e6f60f11889f026a4e9d8981920
+state_head: eabdc1e1ac183ebb7201e3d1805321df82926b05
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 33
-  completed_plans: 17
+  completed_plans: 18
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Realtime Room Chat) — EXECUTING
-Plan: 3 of 18
+Plan: 4 of 18
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -73,6 +73,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P10 | 5 min | 2 tasks | 9 files |
 | Phase 02 P02 | 2 min | 2 tasks | 14 files |
 | Phase 02 P01 | 6 min | 3 tasks | 2 files |
+| Phase 02 P17 | 4 min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,8 @@ Recent decisions affecting current work:
 - [Phase 02]: WebSocket handshake uses two short SessionLocal units of work (resolve, then membership read under the per-user lock)
 - [Phase 02]: Package approval: human answered Approved for radix-ui 1.8.1, react-virtuoso 4.18.24, zustand 5.1.0; plan 04 may run npm ci
 - [Phase 02]: D-08 confirmed by human: owner-id-column (rooms.owner_id NOT NULL plus composite FK to chat_members)
+- [Phase 02]: can_post delegates to can_read_chat for rooms; Phase 7 adds the dialog branch
+- [Phase 02]: Hub.publish and run_after_commit live with the event union they serialise; commit-then-publish is order-tested
 
 ### Pending Todos
 
@@ -137,6 +140,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T22:03:26.477Z
-Stopped at: Completed 02-01-PLAN.md
+Last session: 2026-11-27T22:08:20.223Z
+Stopped at: Completed 02-17-PLAN.md
 Resume file: None
