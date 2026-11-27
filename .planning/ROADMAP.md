@@ -35,19 +35,24 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User signs in with email and password; with "Keep me signed in" checked the login survives closing and reopening the browser, unchecked it ends when the browser closes; sign out ends only the current browser's session; a session is never logged out for inactivity; repeated wrong passwords are rate limited
   4. Forgot-password sends a link that the reviewer opens in the mail catcher inbox in the browser (real SMTP when its environment variables are set); the link sets a new password once, then expires, and signs out every session; repeated reset requests are rate limited; a signed-in user changes the password after entering the current one, and their other sessions stay signed in
   5. The Sessions screen lists the user's active sessions with browser and IP details, with the current session marked
-**Plans:** 10 plans
+**Plans:** 15 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Pin dependencies, resolve lockfiles without installing, human package-legitimacy gate
-- [ ] 01-02-PLAN.md — Tracer: register through the running compose stack (db, backend, nginx, SPA) + backend test scaffold
-- [ ] 01-03-PLAN.md — Registration rules: case-insensitive uniqueness, username charset and reserved names, special-use emails, Register screen checks
-- [ ] 01-04-PLAN.md — Server sign-in: session table, HttpOnly cookie with 30-day / 24-hour lifetimes, current_user, /users/me, sign out
-- [ ] 01-05-PLAN.md — SPA sign in, home, sign out, route guards, expired-login notice, sign-in after register
-- [ ] 01-06-PLAN.md — Sessions list API (current marked) and change-password API keeping other sessions
-- [ ] 01-07-PLAN.md — Rate limit failed sign-ins per (client IP, email)
-- [ ] 01-08-PLAN.md — Sessions and Change password screens
-- [ ] 01-09-PLAN.md — Password reset by mail: Mailpit behind nginx, SMTP switch, single-use 1-hour token, sessions ended, request limit
-- [ ] 01-10-PLAN.md — Forgot and Reset password screens, stdlib smoke script, clean-clone run
+- [ ] 01-01-PLAN.md — Wave 1: Pin dependencies, resolve lockfiles without installing, human package-legitimacy gate
+- [ ] 01-02-PLAN.md — Wave 2: Tracer: docker compose up builds the backend, migrates Postgres to the users table and serves the API
+- [ ] 01-11-PLAN.md — Wave 3: User model and repository, backend test scaffold, migration-drift and CHECK-constraint tests
+- [ ] 01-12-PLAN.md — Wave 4: POST /auth/register stores an Argon2id-hashed user
+- [ ] 01-13-PLAN.md — Wave 5: nginx and the SPA Register screen: register through the running stack
+- [ ] 01-03-PLAN.md — Wave 6: Registration rules: case-insensitive uniqueness, username charset and reserved names, special-use emails, Register screen checks
+- [ ] 01-04-PLAN.md — Wave 7: Server sign-in: session table, HttpOnly cookie with 30-day / 24-hour lifetimes
+- [ ] 01-14-PLAN.md — Wave 8: current_user, /users/me, sign out of the current session, no writes on read
+- [ ] 01-05-PLAN.md — Wave 9: SPA sign in, home, sign out, route guards, expired-login notice, sign-in after register
+- [ ] 01-06-PLAN.md — Wave 9: Sessions list API (current marked) and change-password API keeping other sessions
+- [ ] 01-07-PLAN.md — Wave 9: Rate limit failed sign-ins per (client IP, email)
+- [ ] 01-08-PLAN.md — Wave 10: Sessions and Change password screens
+- [ ] 01-09-PLAN.md — Wave 10: Mailpit behind nginx and the SMTP mail client (real SMTP through SMTP_* variables)
+- [ ] 01-15-PLAN.md — Wave 11: Password reset by mail: single-use 1-hour token, sessions ended, request limit, inbox link only while mail goes to Mailpit
+- [ ] 01-10-PLAN.md — Wave 12: Forgot and Reset password screens, stdlib smoke script, clean-clone run of a committed tree
 **UI hint**: yes
 
 ### Phase 2: Realtime Room Chat
