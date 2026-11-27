@@ -1,5 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BUNDLED_MAIL_HOST = "mailpit"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(case_sensitive=True, env_ignore_empty=True)
@@ -14,7 +16,8 @@ class Settings(BaseSettings):
     LOGIN_FAILURE_LIMIT: int = 5
     LOGIN_FAILURE_WINDOW_SECONDS: int = 300
     PUBLIC_URL: str = "http://localhost:8080"
-    SMTP_HOST: str = "mailpit"
+    SMTP_HOST: str = BUNDLED_MAIL_HOST
+    MAIL_INBOX_URL: str = "/mailpit/"
     SMTP_PORT: int = 1025
     SMTP_USERNAME: str | None = None
     SMTP_PASSWORD: str | None = None
@@ -28,6 +31,10 @@ class Settings(BaseSettings):
     ANONYMOUS_WRITE_LIMIT: int = 20
     ANONYMOUS_WRITE_WINDOW_SECONDS: int = 900
     PASSWORD_HASH_CONCURRENCY: int = 4
+
+    @property
+    def bundled_inbox_url(self) -> str | None:
+        return self.MAIL_INBOX_URL if self.SMTP_HOST == BUNDLED_MAIL_HOST else None
 
 
 settings = Settings()

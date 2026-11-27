@@ -66,6 +66,14 @@ async def test_unknown_email_gets_the_same_answer_without_row_or_mail(client, db
     send_reset.assert_not_awaited()
 
 
+async def test_inbox_url_follows_the_configured_setting(client, send_reset, monkeypatch):
+    monkeypatch.setattr(settings, "MAIL_INBOX_URL", "/inbox/")
+
+    response = await client.post(REQUEST_URL, json={"email": "nobody@example.com"})
+
+    assert response.json() == {"inbox_url": "/inbox/"}
+
+
 @pytest.mark.parametrize("email", ["alice@example.com", "nobody@example.com"])
 async def test_inbox_url_is_null_when_smtp_server_is_configured(
     client, user, send_reset, monkeypatch, email
