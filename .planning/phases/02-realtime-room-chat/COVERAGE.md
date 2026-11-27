@@ -1,0 +1,1 @@
+No external API integration: the phase builds the project's own REST endpoints and /ws WebSocket (rooms, messages, sessions) on FastAPI, Postgres and nginx; the detector matched the words "API" and "REST" in plan prose, and no third-party service, SDK or remote API is called.
