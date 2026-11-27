@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Realtime Room Chat
 status: executing
-stopped_at: Completed 02-17-PLAN.md
-last_updated: "2026-11-27T22:08:20.288Z"
+stopped_at: Completed 02-03-PLAN.md
+last_updated: "2026-11-27T22:12:36.169Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: eabdc1e1ac183ebb7201e3d1805321df82926b05
+state_head: 1c422af9c5b19d3f593d078f2774d842809f10fa
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 33
-  completed_plans: 18
+  completed_plans: 19
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Realtime Room Chat) — EXECUTING
-Plan: 4 of 18
+Plan: 5 of 18
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -74,6 +74,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P02 | 2 min | 2 tasks | 14 files |
 | Phase 02 P01 | 6 min | 3 tasks | 2 files |
 | Phase 02 P17 | 4 min | 3 tasks | 14 files |
+| Phase 02 P03 | 5 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -112,6 +113,7 @@ Recent decisions affecting current work:
 - [Phase 02]: D-08 confirmed by human: owner-id-column (rooms.owner_id NOT NULL plus composite FK to chat_members)
 - [Phase 02]: can_post delegates to can_read_chat for rooms; Phase 7 adds the dialog branch
 - [Phase 02]: Hub.publish and run_after_commit live with the event union they serialise; commit-then-publish is order-tested
+- [Phase 02]: close_user added beside close_session; Hub.unsubscribe is the single topic-leave path shared by unsubscribe_user and unregister
 
 ### Pending Todos
 
@@ -140,6 +142,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T22:08:20.223Z
-Stopped at: Completed 02-17-PLAN.md
+Last session: 2026-11-27T22:12:36.107Z
+Stopped at: Completed 02-03-PLAN.md
 Resume file: None

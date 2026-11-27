@@ -88,7 +88,7 @@ Plans:
   3. A multiline UTF-8 message with emoji, up to 3 KB, appears for the other online members within 3 seconds and in chronological order; a longer message is refused
   4. A member who was offline sees the messages sent meanwhile when they next open the application; after a dropped connection comes back the user sees every missed message exactly once; messages are still there after the stack is stopped and started again
   5. Logging out a session from the Sessions screen cuts that browser's access at once and closes its open chat connection
-**Plans:** 3/18 plans executed
+**Plans:** 4/18 plans executed
 
 Plans:
 **Wave 1**
@@ -99,7 +99,7 @@ Plans:
 - [x] 02-17-PLAN.md — Wave 2: Event union and hub publish; tracer part 2: a member's POST is committed and reaches another member's open WebSocket (send path); send refusals
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-03-PLAN.md — Wave 3: Hub membership and session operations, lost-access events, slow-consumer and handshake tests, nginx /ws and uvicorn pings
+- [x] 02-03-PLAN.md — Wave 3: Hub membership and session operations, lost-access events, slow-consumer and handshake tests, nginx /ws and uvicorn pings
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 02-04-PLAN.md — Wave 4: Top menu with Profile dropdown, Profile page, Private Rooms and Contacts placeholders, classic-look tokens
@@ -242,7 +242,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
-| 2. Realtime Room Chat | 3/18 | In Progress | - |
+| 2. Realtime Room Chat | 4/18 | In Progress | - |
 | 3. Message Actions and History | 0/TBD | Not started | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
 | 5. Attachments | 0/TBD | Not started | - |
