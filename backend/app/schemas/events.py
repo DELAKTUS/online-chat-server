@@ -2,12 +2,18 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
+from app.schemas.member import Member
 from app.schemas.message import Message
 
 
 class MessageCreated(BaseModel):
     type: Literal["message.created"] = "message.created"
     message: Message
+
+
+class MemberJoined(BaseModel):
+    type: Literal["member.joined"] = "member.joined"
+    member: Member
 
 
 class MemberRef(BaseModel):
@@ -30,6 +36,6 @@ class MembershipRevoked(BaseModel):
 
 
 ServerEvent = Annotated[
-    MessageCreated | MemberLeft | MembershipRevoked, Field(discriminator="type")
+    MessageCreated | MemberJoined | MemberLeft | MembershipRevoked, Field(discriminator="type")
 ]
 server_event_adapter: TypeAdapter[ServerEvent] = TypeAdapter(ServerEvent)
