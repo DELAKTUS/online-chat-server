@@ -1,12 +1,15 @@
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dependencies import current_session
 from app.core.config import settings
 from app.db.base import get_db
+from app.models.user_session import UserSession
 from app.schemas.auth import LoginRequest
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
 from app.services.auth import auth_service
+from app.services.session import session_service
 
 router = APIRouter()
 
@@ -38,3 +41,19 @@ async def login(
         secure=settings.COOKIE_SECURE,
     )
     return user
+
+
+@router.post("/logout", status_code=204, response_model=None)
+async def logout(
+    response: Response,
+    session: UserSession = Depends(current_session),
+    db: AsyncSession = Depends(get_db),
+):
+    await session_service.logout(db, session=session)
+    response.delete_cookie(
+        settings.SESSION_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=settings.COOKIE_SECURE,
+    )
