@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 2
+current_phase: 02
 current_phase_name: Realtime Room Chat
 status: executing
-stopped_at: Phases 2-10 context gathered and researched in parallel (advisor-answered); Phase 1 human verification still deferred (01-UAT.md)
-last_updated: "2026-11-27T21:52:02.569Z"
-last_activity: 2026-11-27
-last_activity_desc: Phase 01 execution started
-state_head: 0f5fb3e5098fae099a2cddd52ff5f2039bdba096
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-11-27T22:02:14.646Z"
+last_activity: 2026-11-28
+last_activity_desc: Phase 02 execution started
+state_head: bb5a30a9869d3cb8e6224285a331daa3ab370af5
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 33
-  completed_plans: 15
+  completed_plans: 16
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 01 — Runnable Stack and Accounts
+**Current focus:** Phase 02 — Realtime Room Chat
 
 ## Current Position
 
-Phase: 2 (Realtime Room Chat) — READY TO EXECUTE
-Plan: 15 of 15
+Phase: 02 (Realtime Room Chat) — EXECUTING
+Plan: 2 of 18
 Status: Ready to execute
-Last activity: 2026-11-27 — Phase 01 execution started
+Last activity: 2026-11-28 — Phase 02 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -71,6 +71,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P09 | 8 min | 1 tasks | 5 files |
 | Phase 01 P15 | 4 min | 2 tasks | 12 files |
 | Phase 01 P10 | 5 min | 2 tasks | 9 files |
+| Phase 02 P02 | 2 min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Reset confirm answers 404 for used, expired or unknown tokens
 - [Phase 01]: Forgot-password confirmation links the inbox only when the reset answer's inbox_url is a string
 - [Phase 01]: Reset and forgot-password routes sit outside the guest-only guard so a signed-in user opening a mailed link still reaches the form
+- [Phase 02]: hub is a module-level singleton, not created in lifespan; uvicorn closes sockets with 1012 on shutdown
+- [Phase 02]: WebSocket handshake uses two short SessionLocal units of work (resolve, then membership read under the per-user lock)
 
 ### Pending Todos
 
@@ -131,6 +134,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T18:17:48.858Z
-Stopped at: Phases 2-10 context gathered and researched in parallel (advisor-answered); Phase 1 human verification still deferred (01-UAT.md)
-Resume file: .planning/phases/02-realtime-room-chat/02-CONTEXT.md
+Last session: 2026-11-27T22:02:14.614Z
+Stopped at: Completed 02-02-PLAN.md
+Resume file: None

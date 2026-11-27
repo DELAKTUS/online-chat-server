@@ -88,12 +88,12 @@ Plans:
   3. A multiline UTF-8 message with emoji, up to 3 KB, appears for the other online members within 3 seconds and in chronological order; a longer message is refused
   4. A member who was offline sees the messages sent meanwhile when they next open the application; after a dropped connection comes back the user sees every missed message exactly once; messages are still there after the stack is stopped and started again
   5. Logging out a session from the Sessions screen cuts that browser's access at once and closes its open chat connection
-**Plans:** 18 plans
+**Plans:** 1/18 plans executed
 
 Plans:
 **Wave 1**
 - [ ] 02-01-PLAN.md — Wave 1: Pin radix-ui, react-virtuoso and zustand without installing; human package-legitimacy gate; D-08 ownership-storage decision
-- [ ] 02-02-PLAN.md — Wave 1: Tracer part 1: a signed-in user's socket opens through the /ws handshake and receives a queued frame (hub core, handshake); the server subscribes it to their chats (migration 0004, membership read, policy)
+- [x] 02-02-PLAN.md — Wave 1: Tracer part 1: a signed-in user's socket opens through the /ws handshake and receives a queued frame (hub core, handshake); the server subscribes it to their chats (migration 0004, membership read, policy)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02-17-PLAN.md — Wave 2: Event union and hub publish; tracer part 2: a member's POST is committed and reaches another member's open WebSocket (send path); send refusals
@@ -242,7 +242,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
-| 2. Realtime Room Chat | 0/18 | Planned | - |
+| 2. Realtime Room Chat | 1/18 | In Progress | - |
 | 3. Message Actions and History | 0/TBD | Not started | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
 | 5. Attachments | 0/TBD | Not started | - |
