@@ -1,14 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { Link, Outlet, useNavigate } from "react-router";
+import { Link, Outlet, useMatch, useNavigate } from "react-router";
 import { client } from "../api/client";
 import { dropOtherUsersData, useMe } from "../auth/useMe";
+import RightPanel from "./RightPanel";
 import Sidebar from "./Sidebar";
 
 export default function AppLayout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: me } = useMe();
+  const chatMatch = useMatch("/chats/:chatId");
   const signOut = useMutation({
     mutationFn: async () => {
       const { error } = await client.POST("/api/v1/auth/logout");
@@ -63,6 +65,7 @@ export default function AppLayout() {
         <div className="min-w-0 flex-1 overflow-auto">
           <Outlet />
         </div>
+        {chatMatch && <RightPanel chatId={Number(chatMatch.params.chatId)} />}
       </div>
     </div>
   );
