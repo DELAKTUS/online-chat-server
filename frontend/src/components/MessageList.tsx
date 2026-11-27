@@ -4,14 +4,16 @@ import { Virtuoso } from "react-virtuoso";
 import { errorMessage } from "../api/errors";
 import {
   fetchMessagePage,
+  type Message,
   type MessagesCache,
-  mergeMessages,
-  messagesKey,
+  mergeIntoCache,
   PAGE_SIZE,
 } from "../chats/messages";
+import { type PendingMessage, useChatStore } from "../state/chatStore";
 import MessageRow from "./MessageRow";
 
 const FIRST_INDEX = 1_000_000;
+const NO_PENDING: PendingMessage[] = [];
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 type ListContext = { loadOlder: (() => void) | null; pending: boolean; error: string | null };
@@ -33,13 +35,16 @@ export default function MessageList({
   chatId,
   cache,
   meId,
+  onRetry,
 }: {
   chatId: number;
   cache: MessagesCache;
   meId: number;
+  onRetry: (message: PendingMessage) => void;
 }) {
   const queryClient = useQueryClient();
   const { items, hasOlder } = cache;
+  const pending = useChatStore((state) => state.pending[chatId]) ?? NO_PENDING;
   const oldestSeq = items[0]?.seq;
 
   const [anchor, setAnchor] = useState({ seq: oldestSeq, firstIndex: FIRST_INDEX });
@@ -53,16 +58,13 @@ export default function MessageList({
   const loadOlder = useMutation({
     mutationFn: async (beforeSeq: number) => {
       const page = await fetchMessagePage(chatId, { before_seq: beforeSeq, limit: PAGE_SIZE });
-      queryClient.setQueryData<MessagesCache>(
-        messagesKey(chatId),
-        (old) => old && { items: mergeMessages(old.items, page.items), hasOlder: page.has_more },
-      );
+      mergeIntoCache(queryClient, chatId, page.items, page.has_more);
     },
   });
 
-  const rows = useMemo(
-    () =>
-      items.map((message, index) => ({
+  const rows = useMemo<{ message: Message | PendingMessage; day: string | null }[]>(
+    () => [
+      ...items.map((message, index) => ({
         message,
         day:
           index > 0 &&
@@ -71,7 +73,9 @@ export default function MessageList({
             ? DAY.format(new Date(message.created_at))
             : null,
       })),
-    [items],
+      ...pending.map((message) => ({ message, day: null })),
+    ],
+    [items, pending],
   );
 
   return (
@@ -87,12 +91,18 @@ export default function MessageList({
       initialTopMostItemIndex={{ index: "LAST", align: "end" }}
       followOutput="auto"
       alignToBottom
-      computeItemKey={(_, row) => row.message.seq}
+      computeItemKey={(_, { message }) =>
+        "seq" in message ? message.seq : `pending-${message.client_msg_id}`
+      }
       components={{ Header: LoadOlder }}
       itemContent={(_, { message, day }) => (
         <>
           {day && <p className="py-1 text-center text-sm">— {day} —</p>}
-          <MessageRow message={message} meId={meId} />
+          <MessageRow
+            message={message}
+            meId={meId}
+            onRetry={"seq" in message ? undefined : () => onRetry(message)}
+          />
         </>
       )}
     />

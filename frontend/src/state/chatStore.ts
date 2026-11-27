@@ -1,0 +1,40 @@
+import { create } from "zustand";
+
+export type PendingMessage = {
+  client_msg_id: string;
+  text: string;
+  status: "sending" | "failed";
+};
+
+type ChatStore = {
+  pending: Record<number, PendingMessage[]>;
+  addPending: (chatId: number, message: PendingMessage) => void;
+  setPendingStatus: (chatId: number, clientMsgId: string, status: PendingMessage["status"]) => void;
+  removePending: (chatId: number, clientMsgIds: string[]) => void;
+};
+
+export const useChatStore = create<ChatStore>()((set) => ({
+  pending: {},
+  addPending: (chatId, message) =>
+    set((state) => ({
+      pending: { ...state.pending, [chatId]: [...(state.pending[chatId] ?? []), message] },
+    })),
+  setPendingStatus: (chatId, clientMsgId, status) =>
+    set((state) => ({
+      pending: {
+        ...state.pending,
+        [chatId]: (state.pending[chatId] ?? []).map((message) =>
+          message.client_msg_id === clientMsgId ? { ...message, status } : message,
+        ),
+      },
+    })),
+  removePending: (chatId, clientMsgIds) =>
+    set((state) => ({
+      pending: {
+        ...state.pending,
+        [chatId]: (state.pending[chatId] ?? []).filter(
+          (message) => !clientMsgIds.includes(message.client_msg_id),
+        ),
+      },
+    })),
+}));

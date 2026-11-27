@@ -1,18 +1,30 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Navigate, useParams } from "react-router";
+import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
 import { useMe } from "../auth/useMe";
 import {
   fetchMessagePage,
   HttpError,
   type MessagesCache,
+  mergeIntoCache,
   messagesKey,
   PAGE_SIZE,
   resyncMessages,
 } from "../chats/messages";
 import { useChats } from "../chats/useChats";
+import Composer from "../components/Composer";
 import MessageList from "../components/MessageList";
+import { type PendingMessage, useChatStore } from "../state/chatStore";
+
+function newClientMsgId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export default function ChatPage() {
   const chatId = Number(useParams().chatId);
@@ -30,12 +42,39 @@ export default function ChatPage() {
     retry: false,
     queryFn: async () => {
       const page = await fetchMessagePage(chatId, { limit: PAGE_SIZE });
-      const newest: MessagesCache = { items: page.items, hasOlder: page.has_more };
+      const newest: MessagesCache = { items: [], hasOlder: page.has_more };
       queryClient.setQueryData(messagesKey(chatId), newest);
+      mergeIntoCache(queryClient, chatId, page.items);
       await resyncMessages(queryClient, chatId);
       return queryClient.getQueryData<MessagesCache>(messagesKey(chatId)) ?? newest;
     },
   });
+
+  async function post({ client_msg_id, text }: PendingMessage) {
+    const { setPendingStatus } = useChatStore.getState();
+    try {
+      const { data, response } = await client.POST("/api/v1/chats/{chat_id}/messages", {
+        params: { path: { chat_id: chatId } },
+        body: { text, client_msg_id },
+      });
+      if (data) mergeIntoCache(queryClient, chatId, [data]);
+      else if (response.status === 409) await resyncMessages(queryClient, chatId);
+      else setPendingStatus(chatId, client_msg_id, "failed");
+    } catch {
+      setPendingStatus(chatId, client_msg_id, "failed");
+    }
+  }
+
+  function send(text: string) {
+    const message: PendingMessage = { client_msg_id: newClientMsgId(), text, status: "sending" };
+    useChatStore.getState().addPending(chatId, message);
+    void post(message);
+  }
+
+  function retry(message: PendingMessage) {
+    useChatStore.getState().setPendingStatus(chatId, message.client_msg_id, "sending");
+    void post(message);
+  }
 
   useEffect(() => {
     if (userId !== undefined && inList) localStorage.setItem(`lastChat:${userId}`, String(chatId));
@@ -64,7 +103,16 @@ export default function ChatPage() {
       )}
       {messages.isError && <p className="px-3 py-2 text-red-600">{errorMessage(messages.error)}</p>}
       {messages.data && me && (
-        <MessageList key={chatId} chatId={chatId} cache={messages.data} meId={me.id} />
+        <>
+          <MessageList
+            key={chatId}
+            chatId={chatId}
+            cache={messages.data}
+            meId={me.id}
+            onRetry={retry}
+          />
+          <Composer key={`composer-${chatId}`} onSend={send} />
+        </>
       )}
     </div>
   );

@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type Message, mergeMessages } from "../chats/messages";
-import { jsonResponse, renderAt } from "../test-utils";
+import { type Message, mergeMessages, resyncMessages } from "../chats/messages";
+import { useChatStore } from "../state/chatStore";
+import { jsonResponse, renderAt, sentRequest } from "../test-utils";
 import ChatPage from "./ChatPage";
 
 const ME = { id: 1, email: "a@x.com", username: "alice" };
@@ -40,13 +41,22 @@ function Landing() {
 
 type Page = { items: unknown[]; has_more: boolean };
 
-function renderChat(pages: (query: URLSearchParams) => Page | Response, chats: unknown[] = [CHAT]) {
+type Post = (request: Request) => Response | Promise<Response>;
+
+function renderChat(
+  pages: (query: URLSearchParams) => Page | Response,
+  chats: unknown[] = [CHAT],
+  post: Post = () => {
+    throw new Error("unexpected POST");
+  },
+) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { url } = input as Request;
     const { pathname, searchParams } = new URL(url);
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
     if (pathname === "/api/v1/chats/7/messages") {
+      if ((input as Request).method === "POST") return post(input as Request);
       const result = pages(searchParams);
       return result instanceof Response ? result : jsonResponse(result, 200);
     }
@@ -74,6 +84,7 @@ const messageRequests = () =>
 
 beforeEach(() => {
   localStorage.clear();
+  useChatStore.setState({ pending: {} });
   HTMLElement.prototype.scrollBy = vi.fn();
 });
 
@@ -206,6 +217,175 @@ describe("ChatPage", () => {
 
     await screen.findByRole("heading", { name: "# engineering-room" });
     expect(localStorage.getItem("lastChat:1")).toBe("7");
+  });
+});
+
+describe("ChatPage sending", () => {
+  const stored = (seq: number, text: string, clientMsgId: string) => ({
+    ...message(seq, text, at("09:30"), "alice"),
+    client_msg_id: clientMsgId,
+  });
+  const compose = (text: string) => {
+    const field = screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line");
+    fireEvent.change(field, { target: { value: text } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    return field;
+  };
+  const posts = () =>
+    Promise.all(
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input], index) => ({ method: (input as Request).method, index }))
+        .filter(({ method }) => method === "POST")
+        .map(({ index }) => sentRequest(index)),
+    );
+  const lostPost: Post = () => {
+    throw new TypeError("Failed to fetch");
+  };
+
+  it("shows the message at once as sending after the confirmed rows and replaces it on the 201", async () => {
+    let answer: (response: Response) => void = () => {};
+    renderChat(
+      (query) =>
+        query.has("after_seq")
+          ? quiet
+          : { items: [message(1, "first", at("09:05"))], has_more: false },
+      [CHAT],
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    await rowOf(/first/);
+
+    compose("hello");
+
+    const pendingRow = await rowOf(/hello/);
+    expect(pendingRow.textContent).toBe("You: hellosending");
+    expect((await screen.findByText("sending")).className).toContain("text-gray-500");
+    expect(
+      (await rowOf(/first/)).compareDocumentPosition(pendingRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const [{ url, body }] = await posts();
+    expect(new URL(url).pathname).toBe("/api/v1/chats/7/messages");
+    expect(body.text).toBe("hello");
+    expect(body.client_msg_id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+
+    answer(jsonResponse(stored(2, "hello", body.client_msg_id), 201));
+
+    await waitFor(() => expect(screen.queryByText("sending")).toBeNull());
+    expect(screen.getAllByText(/hello/)).toHaveLength(1);
+    expect((await timeOf("[09:30]")).parentElement?.textContent).toBe("[09:30] You: hello");
+  });
+
+  it("keeps two pending rows with the same text apart", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const answers: ((response: Response) => void)[] = [];
+    renderChat(
+      () => quiet,
+      [CHAT],
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    await screen.findByRole("heading", { name: "# engineering-room" });
+
+    compose("same");
+    compose("same");
+    await waitFor(() => expect(screen.getAllByText("sending")).toHaveLength(2));
+    const [first] = await posts();
+    answers[0](jsonResponse(stored(1, "same", first.body.client_msg_id), 201));
+
+    await waitFor(() => expect(screen.getAllByText("sending")).toHaveLength(1));
+    expect(screen.getAllByText(/same/)).toHaveLength(2);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("marks a failed send Not sent and Retry resends the same client_msg_id", async () => {
+    let attempt = 0;
+    renderChat(
+      () => quiet,
+      [CHAT],
+      async (request) => {
+        attempt += 1;
+        if (attempt === 1) throw new TypeError("Failed to fetch");
+        const { client_msg_id } = await request.clone().json();
+        return jsonResponse(stored(1, "hello", client_msg_id), 201);
+      },
+    );
+    await screen.findByRole("heading", { name: "# engineering-room" });
+
+    compose("hello");
+
+    expect((await screen.findByText("Not sent")).className).toContain("text-red-600");
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    expect(await timeOf("[09:30]")).toBeTruthy();
+    expect(screen.queryByText("Not sent")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getAllByText(/hello/)).toHaveLength(1);
+    const [firstTry, retry] = await posts();
+    expect(retry.body).toEqual(firstTry.body);
+  });
+
+  it("resyncs after a 409 on retry and the stored message replaces the pending row", async () => {
+    let sentId = "";
+    let attempt = 0;
+    renderChat(
+      (query) =>
+        query.get("after_seq") === "0" && sentId
+          ? { items: [stored(1, "hello", sentId)], has_more: false }
+          : quiet,
+      [CHAT],
+      async (request) => {
+        attempt += 1;
+        sentId = (await request.clone().json()).client_msg_id;
+        if (attempt === 1) throw new TypeError("Failed to fetch");
+        return jsonResponse({ detail: "Message already sent" }, 409);
+      },
+    );
+    await screen.findByRole("heading", { name: "# engineering-room" });
+    compose("hello");
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    expect(await timeOf("[09:30]")).toBeTruthy();
+    expect(screen.queryByText("Not sent")).toBeNull();
+    expect(screen.queryByText("sending")).toBeNull();
+    expect(screen.getAllByText(/hello/)).toHaveLength(1);
+    expect(messageRequests().some((url) => url.searchParams.get("after_seq") === "0")).toBe(true);
+  });
+
+  it("drops a pending row when any resync page carries its client_msg_id", async () => {
+    let sentId = "";
+    const queryClient = renderChat(
+      (query) =>
+        query.get("after_seq") === "0" && sentId
+          ? { items: [stored(1, "hello", sentId)], has_more: false }
+          : quiet,
+      [CHAT],
+      async (request) => {
+        sentId = (await request.clone().json()).client_msg_id;
+        return lostPost(request);
+      },
+    );
+    await screen.findByRole("heading", { name: "# engineering-room" });
+    compose("hello");
+    await screen.findByText("Not sent");
+
+    await act(() => resyncMessages(queryClient, 7));
+
+    expect(await timeOf("[09:30]")).toBeTruthy();
+    expect(screen.queryByText("Not sent")).toBeNull();
+    expect(screen.getAllByText(/hello/)).toHaveLength(1);
+    expect(useChatStore.getState().pending[7]).toEqual([]);
+  });
+
+  it("puts the composer under the list, outside the scrolling area", async () => {
+    renderChat(() => ({ items: [message(1, "first", at("09:05"))], has_more: false }));
+
+    const row = await rowOf(/first/);
+    const field = screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line");
+
+    expect(row.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.closest("[data-virtuoso-scroller]")?.contains(field)).toBe(false);
   });
 });
 

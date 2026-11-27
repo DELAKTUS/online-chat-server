@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { client } from "../api/client";
 import type { components } from "../api/schema";
+import { useChatStore } from "../state/chatStore";
 
 export type Message = components["schemas"]["Message"];
 export type MessagesCache = { items: Message[]; hasOlder: boolean };
@@ -24,6 +25,22 @@ export function mergeMessages(items: Message[], incoming: Message[]) {
   return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
 }
 
+export function mergeIntoCache(
+  queryClient: QueryClient,
+  chatId: number,
+  items: Message[],
+  hasOlder?: boolean,
+) {
+  queryClient.setQueryData<MessagesCache>(
+    messagesKey(chatId),
+    (old) => old && { items: mergeMessages(old.items, items), hasOlder: hasOlder ?? old.hasOlder },
+  );
+  useChatStore.getState().removePending(
+    chatId,
+    items.flatMap((message) => message.client_msg_id ?? []),
+  );
+}
+
 export async function fetchMessagePage(
   chatId: number,
   query: { before_seq?: number; after_seq?: number; limit?: number },
@@ -44,10 +61,7 @@ export async function resyncMessages(queryClient: QueryClient, chatId: number) {
       after_seq: cache.items.at(-1)?.seq ?? 0,
       limit: PAGE_SIZE,
     });
-    queryClient.setQueryData<MessagesCache>(
-      messagesKey(chatId),
-      (old) => old && { ...old, items: mergeMessages(old.items, page.items) },
-    );
+    mergeIntoCache(queryClient, chatId, page.items);
     hasMore = page.has_more && page.items.length > 0;
   }
 }
