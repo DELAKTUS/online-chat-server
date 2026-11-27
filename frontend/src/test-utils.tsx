@@ -12,17 +12,15 @@ export function jsonResponse(body: unknown, status: number) {
 }
 
 export function renderAt(ui: ReactElement, path = "/") {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-        })
-      }
-    >
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 export async function sentRequest(call: number) {

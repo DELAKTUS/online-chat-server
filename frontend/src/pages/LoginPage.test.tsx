@@ -46,6 +46,17 @@ describe("LoginPage", () => {
     });
   });
 
+  it("drops cached per-user data when a user signs in", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(USER, 200));
+    const queryClient = renderAt(<LoginPage />, "/login");
+    queryClient.setQueryData(["sessions"], { items: [] });
+
+    fillAndSubmit();
+
+    await waitFor(() => expect(queryClient.getQueryData(["me"])).toEqual(USER));
+    expect(queryClient.getQueryData(["sessions"])).toBeUndefined();
+  });
+
   it("sends keep_signed_in false when the box is unchecked", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(USER, 200));
     renderPage();

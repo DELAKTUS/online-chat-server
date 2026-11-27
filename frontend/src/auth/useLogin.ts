@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { client } from "../api/client";
 import type { components } from "../api/schema";
+import { dropOtherUsersData } from "./useMe";
 
 export function useLogin() {
   const queryClient = useQueryClient();
@@ -13,6 +14,7 @@ export function useLogin() {
       return data;
     },
     onSuccess: (user) => {
+      dropOtherUsersData(queryClient);
       queryClient.setQueryData(["me"], user);
       navigate("/");
     },

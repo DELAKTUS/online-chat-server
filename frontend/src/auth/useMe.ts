@@ -1,5 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { client } from "../api/client";
+
+export function dropOtherUsersData(queryClient: QueryClient) {
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" });
+}
 
 export function useMe() {
   return useQuery({

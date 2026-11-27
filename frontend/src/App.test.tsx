@@ -47,4 +47,15 @@ describe("App routes", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByText("Signed in as alice")).toBeNull();
   });
+
+  it("drops cached per-user data on sign out", async () => {
+    answerMe(alice);
+    const queryClient = renderAt(<App />, "/");
+    queryClient.setQueryData(["sessions"], { items: [] });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(queryClient.getQueryData(["sessions"])).toBeUndefined();
+  });
 });

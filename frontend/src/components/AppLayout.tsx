@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "react-router";
 import { client } from "../api/client";
+import { dropOtherUsersData } from "../auth/useMe";
 
 export default function AppLayout() {
   const queryClient = useQueryClient();
@@ -11,6 +12,7 @@ export default function AppLayout() {
       if (error) throw error;
     },
     onSuccess: () => {
+      dropOtherUsersData(queryClient);
       queryClient.setQueryData(["me"], null);
       navigate("/login");
     },
