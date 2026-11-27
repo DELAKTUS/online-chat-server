@@ -1,7 +1,9 @@
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import token_digest
 from app.models.user_session import UserSession
+from app.realtime.hub import hub, run_after_commit
 from app.repositories.user_session import user_session_repository
 
 
@@ -21,8 +23,22 @@ class SessionService:
         return items, total
 
     async def logout(self, db: AsyncSession, *, session: UserSession) -> None:
-        await user_session_repository.remove(db, id=session.id)
+        session_id = session.id
+        await user_session_repository.remove(db, id=session_id)
         await db.commit()
+
+        async def after_commit() -> None:
+            hub.close_session(session_id, 4401)
+
+        await run_after_commit(after_commit)
+
+    async def end_session(self, db: AsyncSession, *, session_id: int, user_id: int) -> None:
+        session = await user_session_repository.get_for_user(
+            db, session_id=session_id, user_id=user_id
+        )
+        if session is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        await self.logout(db, session=session)
 
 
 session_service = SessionService()

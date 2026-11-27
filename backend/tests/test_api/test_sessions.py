@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from sqlalchemy import func
 
+from app.realtime.hub import hub
 from app.repositories.user import user_repository
 from app.repositories.user_session import user_session_repository
 
@@ -82,3 +83,78 @@ async def test_list_pages_by_offset(signed_in_client, other_client):
     body = response.json()
     assert (body["size"], body["page"], body["pages"], body["total"]) == (1, 2, 2, 2)
     assert body["items"][0]["is_current"] is True
+
+
+async def open_socket(ws_connect, client):
+    socket = await ws_connect(client.cookies["session"])
+    assert (await socket.recv())["type"] == "websocket.accept"
+    return socket
+
+
+async def session_ids(client) -> tuple[int, int]:
+    items = (await client.get(SESSIONS_URL)).json()["items"]
+    current = next(item["id"] for item in items if item["is_current"])
+    other = next(item["id"] for item in items if not item["is_current"])
+    return current, other
+
+
+async def test_deleting_another_session_closes_only_its_sockets(
+    signed_in_client, other_client, ws_connect
+):
+    mine = await open_socket(ws_connect, signed_in_client)
+    theirs = await open_socket(ws_connect, other_client)
+    current_id, other_id = await session_ids(signed_in_client)
+
+    response = await signed_in_client.delete(f"{SESSIONS_URL}{other_id}")
+
+    assert response.status_code == 204
+    closed = await theirs.recv()
+    assert (closed["type"], closed["code"]) == ("websocket.close", 4401)
+    ids = [item["id"] for item in (await signed_in_client.get(SESSIONS_URL)).json()["items"]]
+    assert ids == [current_id]
+    (connection,) = hub.sessions[current_id]
+    connection.queue.put_nowait('{"probe": 1}')
+    assert (await mine.recv())["text"] == '{"probe": 1}'
+    await mine.disconnect()
+    await theirs.disconnect()
+
+
+async def test_deleting_the_current_session_signs_it_out_and_closes_its_sockets(
+    signed_in_client, other_client, ws_connect
+):
+    mine = await open_socket(ws_connect, signed_in_client)
+    current_id, _ = await session_ids(signed_in_client)
+
+    response = await signed_in_client.delete(f"{SESSIONS_URL}{current_id}")
+
+    assert response.status_code == 204
+    assert (await mine.recv())["code"] == 4401
+    assert (await signed_in_client.get(SESSIONS_URL)).status_code == 401
+    await mine.disconnect()
+
+
+async def test_deleting_another_users_session_is_a_404_and_closes_nothing(
+    signed_in_client, bob_client, ws_connect
+):
+    bobs = await open_socket(ws_connect, bob_client)
+    bob_session_id = (await bob_client.get(SESSIONS_URL)).json()["items"][0]["id"]
+
+    response = await signed_in_client.delete(f"{SESSIONS_URL}{bob_session_id}")
+
+    assert response.status_code == 404
+    (connection,) = hub.sessions[bob_session_id]
+    assert not connection.closing
+    assert len((await bob_client.get(SESSIONS_URL)).json()["items"]) == 1
+    await bobs.disconnect()
+
+
+async def test_deleting_an_unknown_session_is_a_404(signed_in_client):
+    response = await signed_in_client.delete(f"{SESSIONS_URL}999999")
+
+    assert response.status_code == 404
+
+
+async def test_deleting_a_session_without_cookie_is_refused(client):
+    response = await client.delete(f"{SESSIONS_URL}1")
+
+    assert response.status_code == 401

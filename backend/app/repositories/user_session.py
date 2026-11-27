@@ -21,6 +21,14 @@ class UserSessionRepository(BaseRepository[UserSession, BaseModel, BaseModel]):
         )
         return await db.scalar(stmt)
 
+    async def get_for_user(
+        self, db: AsyncSession, *, session_id: int, user_id: int
+    ) -> UserSession | None:
+        stmt = select(UserSession).where(
+            UserSession.id == session_id, UserSession.user_id == user_id
+        )
+        return await db.scalar(stmt)
+
     async def list_active_by_user(
         self, db: AsyncSession, *, user_id: int, skip: int = 0, limit: int = 100
     ) -> list[UserSession]:

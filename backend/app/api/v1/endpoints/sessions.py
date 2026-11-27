@@ -30,3 +30,12 @@ async def list_my_sessions(
     return PaginatedResponse(
         items=items, total=total, page=skip // limit + 1, size=len(items), pages=pages
     )
+
+
+@router.delete("/{session_id}", status_code=204, response_model=None)
+async def delete_my_session(
+    session_id: int,
+    user: User = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await session_service.end_session(db, session_id=session_id, user_id=user.id)

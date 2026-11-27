@@ -24,7 +24,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     token = websocket.cookies.get(settings.SESSION_COOKIE_NAME)
     async with SessionLocal() as db:
         session = await session_service.resolve(db, token=token) if token else None
-    if session is None:
+    if session is None or token is None:
         await websocket.close()
         return
     connection = Connection(websocket, user_id=session.user_id, session_id=session.id)
@@ -32,6 +32,9 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         async with hub.user_locks[connection.user_id]:
             hub.register(connection)
             async with SessionLocal() as db:
+                if await session_service.resolve(db, token=token) is None:
+                    await websocket.close()
+                    return
                 for chat_id in await policy.readable_chat_ids(db, user_id=connection.user_id):
                     hub.subscribe(connection, f"chat:{chat_id}")
         await websocket.accept()

@@ -189,6 +189,41 @@ async def refused(socket) -> bool:
     return (await socket.recv())["type"] == "websocket.close"
 
 
+async def test_session_deleted_through_the_api_cannot_reconnect(
+    signed_in_client, other_client, ws_connect
+):
+    cookie = other_client.cookies["session"]
+    socket = await ws_connect(cookie)
+    assert (await socket.recv())["type"] == "websocket.accept"
+    items = (await signed_in_client.get("/api/v1/sessions/")).json()["items"]
+    other_id = next(item["id"] for item in items if not item["is_current"])
+
+    assert (await signed_in_client.delete(f"/api/v1/sessions/{other_id}")).status_code == 204
+
+    assert (await socket.recv())["code"] == 4401
+    assert await refused(await ws_connect(cookie))
+    await socket.disconnect()
+
+
+async def test_logout_committing_between_lookup_and_register_leaves_no_open_socket(
+    db, bob_client, ws_connect, monkeypatch
+):
+    resolve = ws_module.session_service.resolve
+    calls: list[int] = []
+
+    async def resolve_then_logout(db, *, token):
+        session = await resolve(db, token=token)
+        if not calls:
+            await ws_module.session_service.logout(db, session=session)
+        calls.append(1)
+        return session
+
+    monkeypatch.setattr(ws_module.session_service, "resolve", resolve_then_logout)
+
+    assert await refused(await ws_connect(bob_client.cookies["session"]))
+    assert hub.sessions == {}
+
+
 async def test_foreign_origin_is_refused_before_accept(bob_client, ws_connect):
     socket = await ws_connect(bob_client.cookies["session"], origin="http://evil.test")
 
