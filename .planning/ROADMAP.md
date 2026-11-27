@@ -38,20 +38,43 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans:** 15 plans
 
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md — Wave 1: Pin dependencies, resolve lockfiles without installing, human package-legitimacy gate
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Wave 2: Tracer: docker compose up builds the backend, migrates Postgres to the users table and serves the API
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-11-PLAN.md — Wave 3: User model and repository, backend test scaffold, migration-drift and CHECK-constraint tests
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-12-PLAN.md — Wave 4: POST /auth/register stores an Argon2id-hashed user
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 01-13-PLAN.md — Wave 5: nginx and the SPA Register screen: register through the running stack
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 01-03-PLAN.md — Wave 6: Registration rules: case-insensitive uniqueness, username charset and reserved names, special-use emails, Register screen checks
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 01-04-PLAN.md — Wave 7: Server sign-in: session table, HttpOnly cookie with 30-day / 24-hour lifetimes
+
+**Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 01-14-PLAN.md — Wave 8: current_user, /users/me, sign out of the current session, no writes on read
+
+**Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 01-05-PLAN.md — Wave 9: SPA sign in, home, sign out, route guards, expired-login notice, sign-in after register
 - [ ] 01-06-PLAN.md — Wave 9: Sessions list API (current marked) and change-password API keeping other sessions
 - [ ] 01-07-PLAN.md — Wave 9: Rate limit failed sign-ins per (client IP, email)
+
+**Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 01-08-PLAN.md — Wave 10: Sessions and Change password screens
 - [ ] 01-09-PLAN.md — Wave 10: Mailpit behind nginx and the SMTP mail client (real SMTP through SMTP_* variables)
+
+**Wave 11** *(blocked on Wave 10 completion)*
 - [ ] 01-15-PLAN.md — Wave 11: Password reset by mail: single-use 1-hour token, sessions ended, request limit, inbox link only while mail goes to Mailpit
+
+**Wave 12** *(blocked on Wave 11 completion)*
 - [ ] 01-10-PLAN.md — Wave 12: Forgot and Reset password screens, stdlib smoke script, clean-clone run of a committed tree
 **UI hint**: yes
 
