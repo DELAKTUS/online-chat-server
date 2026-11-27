@@ -80,11 +80,11 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [ ] **MSG-03**: User can reply to a message; the reply shows the original message quoted, or a "message deleted" note when the original is gone
 - [ ] **MSG-04**: User can edit their own message; an edited message shows a gray "edited" mark
 - [ ] **MSG-05**: User can delete their own message
-- [ ] **MSG-06**: Messages are stored persistently and shown in chronological order
+- [x] **MSG-06**: Messages are stored persistently and shown in chronological order
 - [ ] **MSG-07**: User can scroll back through old history, which loads as they scroll, and it stays usable in a chat with 10,000 or more messages
-- [ ] **MSG-08**: Messages sent while a user was offline are shown when the user next opens the application
+- [x] **MSG-08**: Messages sent while a user was offline are shown when the user next opens the application
 - [ ] **MSG-09**: A sent message reaches online recipients within 3 seconds
-- [ ] **MSG-10**: After a lost connection is restored, the user sees every message sent in the meantime, each exactly once
+- [x] **MSG-10**: After a lost connection is restored, the user sees every message sent in the meantime, each exactly once
 - [ ] **MSG-11**: User sees when another participant of the open chat is typing
 
 ### Attachments
@@ -109,7 +109,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 ### User Interface
 
 - [x] **UI-01**: Sign in, register and forgot-password screens follow the wireframes, including the confirm-password field on registration
-- [ ] **UI-02**: The main screen has a top menu (Public Rooms, Private Rooms, Contacts, Sessions, Profile, Sign out), the rooms and contacts list on the left, messages in the centre, the message input at the bottom and the room members panel on the right
+- [x] **UI-02**: The main screen has a top menu (Public Rooms, Private Rooms, Contacts, Sessions, Profile, Sign out), the rooms and contacts list on the left, messages in the centre, the message input at the bottom and the room members panel on the right
 - [ ] **UI-03**: After the user enters a room, the room list compacts accordion-style
 - [ ] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
 - [ ] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
@@ -253,11 +253,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MSG-03 | Phase 3 | Pending |
 | MSG-04 | Phase 3 | Pending |
 | MSG-05 | Phase 3 | Pending |
-| MSG-06 | Phase 2 | Pending |
+| MSG-06 | Phase 2 | Complete |
 | MSG-07 | Phase 3 | Pending |
-| MSG-08 | Phase 2 | Pending |
+| MSG-08 | Phase 2 | Complete |
 | MSG-09 | Phase 2 | Pending |
-| MSG-10 | Phase 2 | Pending |
+| MSG-10 | Phase 2 | Complete |
 | MSG-11 | Phase 3 | Pending |
 | ATT-01 | Phase 5 | Pending |
 | ATT-02 | Phase 5 | Pending |
@@ -273,7 +273,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NOTF-03 | Phase 4 | Pending |
 | NOTF-04 | Phase 4 | Pending |
 | UI-01 | Phase 1 | Complete |
-| UI-02 | Phase 2 | Pending |
+| UI-02 | Phase 2 | Complete |
 | UI-03 | Phase 2 | Pending |
 | UI-04 | Phase 4 | Pending |
 | UI-05 | Phase 3 | Pending |
