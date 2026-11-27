@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Runnable Stack and Accounts
 status: executing
-stopped_at: Completed 01-13-PLAN.md
-last_updated: "2026-11-27T12:38:39.278Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-11-27T12:42:54.453Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 01 execution started
-state_head: 8aa18c85a8c6a34b97522b6f56f17309aa20e192
+state_head: b111cc51b357fc77fd27e99350d6a2b7a7fe825d
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Runnable Stack and Accounts) — EXECUTING
-Plan: 6 of 15
+Plan: 7 of 15
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 01 execution started
 
@@ -61,6 +61,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P11 | 3 min | 2 tasks | 12 files |
 | Phase 01 P12 | 2 min | 1 tasks | 13 files |
 | Phase 01 P13 | 2 min | 1 tasks | 13 files |
+| Phase 01 P03 | 3 min | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,7 @@ Recent decisions affecting current work:
 - [Phase 01]: Phase 1 repositories bind pydantic.BaseModel for both schema type parameters and receive dicts; no empty UserUpdate class (K001)
 - [Phase 01]: Register answers one generic 409 for a taken email or username; plan 03 splits it by constraint name
 - [Phase 01]: Host port is WEB_PORT default 8080; web is the only published port; nginx overwrites X-Forwarded-For with remote_addr
+- [Phase 01]: Special-use email relaxation lives in the app Email type only, no email_validator module state changed
 
 ### Pending Todos
 
@@ -100,6 +102,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T12:38:39.260Z
-Stopped at: Completed 01-13-PLAN.md
+Last session: 2026-11-27T12:42:54.436Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None

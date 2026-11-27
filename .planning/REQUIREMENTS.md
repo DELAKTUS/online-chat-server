@@ -10,14 +10,14 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 ### Accounts and Authentication
 
 - [x] **AUTH-01**: User can register with an email, a password and a username; no email verification is required
-- [ ] **AUTH-02**: Registration is refused when the email or the username is already taken (compared without regard to letter case)
-- [ ] **AUTH-03**: A username is 3–32 characters from `a-z`, `0-9`, `.`, `_`, `-`, so that it also works as a Jabber address, and it cannot be changed after registration
+- [x] **AUTH-02**: Registration is refused when the email or the username is already taken (compared without regard to letter case)
+- [x] **AUTH-03**: A username is 3–32 characters from `a-z`, `0-9`, `.`, `_`, `-`, so that it also works as a Jabber address, and it cannot be changed after registration
 - [ ] **AUTH-04**: User can sign in with email and password
 - [ ] **AUTH-05**: User stays signed in after closing and reopening the browser; the sign-in form has a "Keep me signed in" checkbox, checked by default, and unchecking it ends the login when the browser closes
 - [ ] **AUTH-06**: User can sign out, which ends only the current browser session; sessions in other browsers stay signed in
 - [ ] **AUTH-07**: User can request a password reset by email and set a new password through the emailed link, which works once and expires
 - [ ] **AUTH-08**: Signed-in user can change their password after entering the current one
-- [ ] **AUTH-09**: Passwords are stored only in hashed form
+- [x] **AUTH-09**: Passwords are stored only in hashed form
 - [ ] **AUTH-10**: User can delete their account: the account is removed, every room they own is deleted with all its messages, files and images, and their membership in other rooms is removed
 - [ ] **AUTH-11**: After an account is deleted, that user's messages in other users' rooms and in personal dialogs remain and show the author as "deleted user"
 - [ ] **AUTH-12**: Repeated failed sign-in attempts and repeated password reset requests are rate limited
@@ -201,14 +201,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | AUTH-01 | Phase 1 | Complete |
-| AUTH-02 | Phase 1 | Pending |
-| AUTH-03 | Phase 1 | Pending |
+| AUTH-02 | Phase 1 | Complete |
+| AUTH-03 | Phase 1 | Complete |
 | AUTH-04 | Phase 1 | Pending |
 | AUTH-05 | Phase 1 | Pending |
 | AUTH-06 | Phase 1 | Pending |
 | AUTH-07 | Phase 1 | Pending |
 | AUTH-08 | Phase 1 | Pending |
-| AUTH-09 | Phase 1 | Pending |
+| AUTH-09 | Phase 1 | Complete |
 | AUTH-10 | Phase 8 | Pending |
 | AUTH-11 | Phase 8 | Pending |
 | AUTH-12 | Phase 1 | Pending |
