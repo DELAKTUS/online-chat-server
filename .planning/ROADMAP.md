@@ -1,0 +1,172 @@
+# Roadmap: Online Chat Server
+
+## Overview
+
+The build starts from a stack that a reviewer brings up with `docker compose up` and the accounts every later feature needs. Next come realtime chat in public rooms and the message features on top of it: presence, unread markers, attachments, private rooms with moderation, and friends with personal dialogs. Release readiness closes the core: account deletion, demo data, the README, capacity and consistency checks. Jabber comes last, in the order the project set: client access on one ejabberd server, then federation, the load test, the site-admin screens and a time-boxed web-to-Jabber bridge.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Runnable Stack and Accounts** - Fresh clone starts with `docker compose up`; users register, sign in, reset passwords and see their sessions
+- [ ] **Phase 2: Realtime Room Chat** - Classic chat layout; create, find, join and leave public rooms; messages arrive live and persist
+- [ ] **Phase 3: Message Actions and History** - Reply, edit, delete, typing indicator, infinite history and scroll that never jumps
+- [ ] **Phase 4: Presence and Unread Indicators** - Online, AFK and offline across tabs; unread markers and tab-title count
+- [ ] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access
+- [ ] **Phase 6: Private Rooms and Moderation** - Invitations, room settings, admin roles, bans, room deletion and the Manage room dialog
+- [ ] **Phase 7: Friends, User Bans and Personal Dialogs** - Friend requests, contacts with presence, one-to-one dialogs, user-to-user bans
+- [ ] **Phase 8: Account Deletion and Release Readiness** - Account deletion, public repo and README, demo data, capacity and consistency checks
+- [ ] **Phase 9: Jabber Client Access** - ejabberd container; Jabber login with web credentials, one-to-one chat, public rooms as MUC
+- [ ] **Phase 10: Federation, Load Test, Admin Screens and Bridge** - Two federated servers, 50+ client load test, site-admin dashboards, time-boxed web-to-Jabber bridge
+
+## Phase Details
+
+### Phase 1: Runnable Stack and Accounts
+**Goal**: A reviewer runs `docker compose up` on a fresh clone and can register, sign in and out, reset a password through the mail catcher, change a password and see their active sessions
+**Depends on**: Nothing (first phase)
+**Requirements**: DEPL-01, DEPL-03, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, AUTH-07, AUTH-08, AUTH-09, AUTH-12, SESS-01, SESS-03, SESS-04, UI-01
+**Success Criteria** (what must be TRUE):
+  1. On a fresh clone with no `.env` file, `docker compose up` in the repository root builds and starts the application, and the sign-in page opens in the browser
+  2. Sign in, register and forgot-password screens follow the wireframes, including the confirm-password field on registration; user registers with an email, a password and a 3–32 character username from `a-z`, `0-9`, `.`, `_`, `-`; a taken email or username is refused in any letter case, the username cannot be changed later, and the database holds only a password hash
+  3. User signs in with email and password; with "Keep me signed in" checked the login survives closing and reopening the browser, unchecked it ends when the browser closes; sign out ends only the current browser's session; a session is never logged out for inactivity; repeated wrong passwords are rate limited
+  4. Forgot-password sends a link that the reviewer opens in the mail catcher inbox in the browser (real SMTP when its environment variables are set); the link sets a new password once, then expires, and signs out every session; repeated reset requests are rate limited; a signed-in user changes the password after entering the current one, and their other sessions stay signed in
+  5. The Sessions screen lists the user's active sessions with browser and IP details, with the current session marked
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 2: Realtime Room Chat
+**Goal**: Signed-in users create and join public rooms and talk in real time in the classic chat layout; messages persist and reach every member after offline periods, reconnects and restarts
+**Depends on**: Phase 1
+**Requirements**: ROOM-01, ROOM-02, ROOM-03, ROOM-04, ROOM-07, MSG-01, MSG-06, MSG-08, MSG-09, MSG-10, PERF-04, UI-02, UI-03, UI-08, SESS-02
+**Success Criteria** (what must be TRUE):
+  1. The main screen looks like a classic web chat: a top menu (Public Rooms, Private Rooms, Contacts, Sessions, Profile, Sign out), the rooms and contacts list on the left that compacts accordion-style after entering a room, messages in the centre, the message input at the bottom and the members panel on the right
+  2. User creates a room with a unique name, a description and a visibility and becomes its owner; other users find public rooms in the catalog with name, description and member count, search it by text, join and leave; the owner cannot leave their own room
+  3. A multiline UTF-8 message with emoji, up to 3 KB, appears for the other online members within 3 seconds and in chronological order; a longer message is refused
+  4. A member who was offline sees the messages sent meanwhile when they next open the application; after a dropped connection comes back the user sees every missed message exactly once; messages are still there after the stack is stopped and started again
+  5. Logging out a session from the Sessions screen cuts that browser's access at once and closes its open chat connection
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 3: Message Actions and History
+**Goal**: Users reply to, edit and delete messages, see who is typing, and read back through long history without the chat jumping
+**Depends on**: Phase 2
+**Requirements**: MSG-03, MSG-04, MSG-05, MSG-07, MSG-11, UI-05
+**Success Criteria** (what must be TRUE):
+  1. User replies to a message and the reply shows the original quoted; when the original is deleted, the reply shows a "message deleted" note
+  2. User edits their own message and everyone sees the new text with a gray "edited" mark; user deletes their own message and it disappears for everyone
+  3. Scrolling up loads older history as the user scrolls, and a room with 10,000 or more messages stays usable
+  4. A new message scrolls the chat only when the user is already at the bottom; while the user reads older messages the chat never moves
+  5. User sees when another participant of the open chat is typing
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 4: Presence and Unread Indicators
+**Goal**: Users see who is online, AFK or offline, correctly across several tabs, and which rooms hold unread messages
+**Depends on**: Phase 3
+**Requirements**: PRES-01, PRES-02, PRES-03, PRES-04, PRES-05, UI-04, NOTF-01, NOTF-03, NOTF-04
+**Success Criteria** (what must be TRUE):
+  1. The right panel shows the room's visibility, owner, admins and members, each marked online, AFK or offline
+  2. With two tabs open, a user shows online while either tab is in use, AFK only after more than 1 minute without interaction in every tab, and offline only after all tabs are closed
+  3. Another user sees each presence change within 2 seconds
+  4. A room with unread messages shows an unread indicator next to its name that clears when the user opens the room, and the browser tab title shows the number of unread messages
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 5: Attachments
+**Goal**: Users share images and files in rooms by button, paste or drag-and-drop from a complete message input, within the size limits, visible only to current members
+**Depends on**: Phase 3
+**Requirements**: ATT-01, ATT-02, ATT-03, ATT-04, ATT-05, ATT-06, ATT-07, ATT-08, ATT-09, UI-06
+**Success Criteria** (what must be TRUE):
+  1. User attaches an image or a file of any type with the upload button, by pasting it into the message input or by dragging it onto the chat; the original file name is kept and an optional comment can be added
+  2. Images show inside the message; other files show as a card with name and comment and download instead of opening in the browser
+  3. A file over 20 MB or an image over 3 MB is refused with a clear message
+  4. Only current room members can view or download an attachment; after the uploader leaves the room, the file stays for the others but the uploader can no longer see, download or manage it; files survive a restart
+  5. The message input offers multiline text, an emoji picker, file attaching and a "replying to" chip that can be cancelled
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 6: Private Rooms and Moderation
+**Goal**: Room owners and admins run their rooms from menus and the Manage room dialog: private rooms by invitation, settings, admin rights, bans and room deletion, with lost access taking effect everywhere at once
+**Depends on**: Phase 5
+**Requirements**: ROOM-05, ROOM-06, ROOM-08, ROOM-09, MOD-01, MOD-02, MOD-03, MOD-04, MOD-05, MOD-06, MOD-07, MOD-08, MOD-09, UI-07
+**Success Criteria** (what must be TRUE):
+  1. A private room does not appear in the catalog; a member invites a user by username, and the invited user sees the invitation and accepts or declines it
+  2. Admin actions open from menus into modal dialogs, with a "Manage room" dialog holding the tabs Members, Admins, Banned users, Invitations and Settings; there the owner changes name, description and visibility (a room made private keeps its members) and deletes the room, which removes its messages, files and images for good
+  3. An admin gives admin rights to a member and removes them from another admin, but never from the owner, who stays an admin
+  4. An admin deletes any message in the room, removes or bans a member who then cannot rejoin, views the banned users with who banned each one and when, and takes a user off the ban list
+  5. A user who is removed or banned loses the room's messages, files and images at once in the interface, through direct requests and on already open connections
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 7: Friends, User Bans and Personal Dialogs
+**Goal**: Users build a friend list and chat one to one with friends, and a user-to-user ban blocks all contact and freezes the shared history
+**Depends on**: Phase 4, Phase 6
+**Requirements**: FRND-01, FRND-02, FRND-03, FRND-04, FRND-05, FRND-06, FRND-07, FRND-08, FRND-09, MSG-02, NOTF-02
+**Success Criteria** (what must be TRUE):
+  1. User sends a friend request, with optional text, to a username or from a room's member list; the recipient accepts or declines, and only acceptance makes them friends
+  2. The contacts list in the sidebar shows each friend with online, AFK or offline status and an unread indicator for unread personal messages; user removes a friend from it
+  3. Friends exchange personal messages in a two-person dialog with the same message and attachment features as a room and no admins; a dialog attachment is reachable only by its two participants
+  4. After a user bans another, their friendship ends, the banned user can no longer send them personal messages, friend requests or room invitations, and their existing dialog stays visible to both but read-only
+  5. User lifts a ban they placed
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 8: Account Deletion and Release Readiness
+**Goal**: The core is ready for reviewers: they clone the public repository, follow the README, load demo data and click through a system that holds at the stated scale; users can delete their accounts
+**Depends on**: Phase 7
+**Requirements**: AUTH-10, AUTH-11, DEPL-02, DEPL-04, DEPL-05, PERF-01, PERF-02, PERF-03, PERF-05
+**Success Criteria** (what must be TRUE):
+  1. User deletes their account from the Profile page: the account is gone, every room they owned is deleted with its messages, files and images, they leave all other rooms, and their messages in other rooms and dialogs remain under "deleted user"
+  2. The project is in a public GitHub repository whose README gives the run steps, the ports and the credentials a reviewer needs
+  3. A documented command or environment flag creates demo users, a public room with 10,000 or more messages and a pending friend request; a plain `docker compose up` creates none of it
+  4. A capacity check with 300 connected users, a room of 1000 participants and users in about 20 rooms with 50 contacts each keeps message delivery within 3 seconds
+  5. Concurrent membership, ban, admin and file actions leave every room consistent: no banned user stays a member, every room keeps its one owner, and no file is reachable by a non-member
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 9: Jabber Client Access
+**Goal**: Users log in from a standard Jabber client with their web credentials, chat one to one and join public rooms, under the same friend and ban rules as the web app
+**Depends on**: Phase 8
+**Requirements**: XMPP-01, XMPP-02, XMPP-03, XMPP-04, XMPP-10
+**Success Criteria** (what must be TRUE):
+  1. User logs in from a Jabber client with their web username and password; a wrong password is refused
+  2. Two Jabber users on the same server exchange one-to-one messages and see each other's presence
+  3. A Jabber client joins a public room as a multi-user chat
+  4. A personal message sent from a Jabber client to a user who is not a friend, or who has banned the sender, is not delivered
+  5. The Jabber server is an ejabberd container in the compose stack, and the Python XMPP code uses slixmpp
+**Plans**: TBD
+
+### Phase 10: Federation, Load Test, Admin Screens and Bridge
+**Goal**: Two Jabber servers federate under load, a site admin watches connections and federation traffic, and web-to-Jabber messaging is attempted within a time box
+**Depends on**: Phase 9
+**Requirements**: XMPP-05, XMPP-06, XMPP-07, XMPP-08, XMPP-09, XMPP-11
+**Success Criteria** (what must be TRUE):
+  1. Two servers started by docker compose federate: a user on server A and a user on server B exchange messages in both directions
+  2. One documented command connects 50 or more clients to each server, sends messages from A to B and back, and reports how many arrived and how fast
+  3. A site admin account exists from first start, created from environment variables with documented default credentials; the site admin opens a connection dashboard listing connected Jabber clients and server-to-server links, and other users are refused
+  4. The site admin sees federation traffic statistics taken from real measurements, not fixed numbers
+  5. Either a message sent in the web interface reaches the recipient's Jabber client and a Jabber message appears in the web interface, or the bridge is dropped at the end of its time box and the README states the supported level
+**Plans**: TBD
+**UI hint**: yes
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Runnable Stack and Accounts | 0/TBD | Not started | - |
+| 2. Realtime Room Chat | 0/TBD | Not started | - |
+| 3. Message Actions and History | 0/TBD | Not started | - |
+| 4. Presence and Unread Indicators | 0/TBD | Not started | - |
+| 5. Attachments | 0/TBD | Not started | - |
+| 6. Private Rooms and Moderation | 0/TBD | Not started | - |
+| 7. Friends, User Bans and Personal Dialogs | 0/TBD | Not started | - |
+| 8. Account Deletion and Release Readiness | 0/TBD | Not started | - |
+| 9. Jabber Client Access | 0/TBD | Not started | - |
+| 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |

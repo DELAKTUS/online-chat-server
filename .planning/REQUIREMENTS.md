@@ -200,12 +200,113 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| AUTH-01 | Phase 1 | Pending |
+| AUTH-02 | Phase 1 | Pending |
+| AUTH-03 | Phase 1 | Pending |
+| AUTH-04 | Phase 1 | Pending |
+| AUTH-05 | Phase 1 | Pending |
+| AUTH-06 | Phase 1 | Pending |
+| AUTH-07 | Phase 1 | Pending |
+| AUTH-08 | Phase 1 | Pending |
+| AUTH-09 | Phase 1 | Pending |
+| AUTH-10 | Phase 8 | Pending |
+| AUTH-11 | Phase 8 | Pending |
+| AUTH-12 | Phase 1 | Pending |
+| SESS-01 | Phase 1 | Pending |
+| SESS-02 | Phase 2 | Pending |
+| SESS-03 | Phase 1 | Pending |
+| SESS-04 | Phase 1 | Pending |
+| PRES-01 | Phase 4 | Pending |
+| PRES-02 | Phase 4 | Pending |
+| PRES-03 | Phase 4 | Pending |
+| PRES-04 | Phase 4 | Pending |
+| PRES-05 | Phase 4 | Pending |
+| FRND-01 | Phase 7 | Pending |
+| FRND-02 | Phase 7 | Pending |
+| FRND-03 | Phase 7 | Pending |
+| FRND-04 | Phase 7 | Pending |
+| FRND-05 | Phase 7 | Pending |
+| FRND-06 | Phase 7 | Pending |
+| FRND-07 | Phase 7 | Pending |
+| FRND-08 | Phase 7 | Pending |
+| FRND-09 | Phase 7 | Pending |
+| ROOM-01 | Phase 2 | Pending |
+| ROOM-02 | Phase 2 | Pending |
+| ROOM-03 | Phase 2 | Pending |
+| ROOM-04 | Phase 2 | Pending |
+| ROOM-05 | Phase 6 | Pending |
+| ROOM-06 | Phase 6 | Pending |
+| ROOM-07 | Phase 2 | Pending |
+| ROOM-08 | Phase 6 | Pending |
+| ROOM-09 | Phase 6 | Pending |
+| MOD-01 | Phase 6 | Pending |
+| MOD-02 | Phase 6 | Pending |
+| MOD-03 | Phase 6 | Pending |
+| MOD-04 | Phase 6 | Pending |
+| MOD-05 | Phase 6 | Pending |
+| MOD-06 | Phase 6 | Pending |
+| MOD-07 | Phase 6 | Pending |
+| MOD-08 | Phase 6 | Pending |
+| MOD-09 | Phase 6 | Pending |
+| MSG-01 | Phase 2 | Pending |
+| MSG-02 | Phase 7 | Pending |
+| MSG-03 | Phase 3 | Pending |
+| MSG-04 | Phase 3 | Pending |
+| MSG-05 | Phase 3 | Pending |
+| MSG-06 | Phase 2 | Pending |
+| MSG-07 | Phase 3 | Pending |
+| MSG-08 | Phase 2 | Pending |
+| MSG-09 | Phase 2 | Pending |
+| MSG-10 | Phase 2 | Pending |
+| MSG-11 | Phase 3 | Pending |
+| ATT-01 | Phase 5 | Pending |
+| ATT-02 | Phase 5 | Pending |
+| ATT-03 | Phase 5 | Pending |
+| ATT-04 | Phase 5 | Pending |
+| ATT-05 | Phase 5 | Pending |
+| ATT-06 | Phase 5 | Pending |
+| ATT-07 | Phase 5 | Pending |
+| ATT-08 | Phase 5 | Pending |
+| ATT-09 | Phase 5 | Pending |
+| NOTF-01 | Phase 4 | Pending |
+| NOTF-02 | Phase 7 | Pending |
+| NOTF-03 | Phase 4 | Pending |
+| NOTF-04 | Phase 4 | Pending |
+| UI-01 | Phase 1 | Pending |
+| UI-02 | Phase 2 | Pending |
+| UI-03 | Phase 2 | Pending |
+| UI-04 | Phase 4 | Pending |
+| UI-05 | Phase 3 | Pending |
+| UI-06 | Phase 5 | Pending |
+| UI-07 | Phase 6 | Pending |
+| UI-08 | Phase 2 | Pending |
+| PERF-01 | Phase 8 | Pending |
+| PERF-02 | Phase 8 | Pending |
+| PERF-03 | Phase 8 | Pending |
+| PERF-04 | Phase 2 | Pending |
+| PERF-05 | Phase 8 | Pending |
+| DEPL-01 | Phase 1 | Pending |
+| DEPL-02 | Phase 8 | Pending |
+| DEPL-03 | Phase 1 | Pending |
+| DEPL-04 | Phase 8 | Pending |
+| DEPL-05 | Phase 8 | Pending |
+| XMPP-01 | Phase 9 | Pending |
+| XMPP-02 | Phase 9 | Pending |
+| XMPP-03 | Phase 9 | Pending |
+| XMPP-04 | Phase 9 | Pending |
+| XMPP-05 | Phase 10 | Pending |
+| XMPP-06 | Phase 10 | Pending |
+| XMPP-07 | Phase 10 | Pending |
+| XMPP-08 | Phase 10 | Pending |
+| XMPP-09 | Phase 10 | Pending |
+| XMPP-10 | Phase 9 | Pending |
+| XMPP-11 | Phase 10 | Pending |
 
 **Coverage:**
 - v1 requirements: 101 total
-- Mapped to phases: 0
-- Unmapped: 101 ⚠️
+- Mapped to phases: 101
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-27*
-*Last updated: 2026-11-27 after initial definition*
+*Last updated: 2026-11-27 after roadmap creation*
