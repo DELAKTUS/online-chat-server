@@ -9,6 +9,7 @@ from app.core.security import password_hash, token_digest
 from app.main import app
 from app.models.user import User
 from app.models.user_session import UserSession
+from app.realtime.hub import hub
 from app.repositories.user import user_repository
 from app.repositories.user_session import user_session_repository
 from app.services.auth import auth_service
@@ -302,6 +303,24 @@ async def test_logout_ends_only_the_current_session(signed_in_client, db, user):
         assert remaining == 1
         assert (await signed_in_client.get(ME_URL)).status_code == 401
         assert (await other.get(ME_URL)).status_code == 200
+
+
+async def test_logout_closes_only_the_signing_out_sessions_sockets(
+    signed_in_client, other_client, ws_connect, user
+):
+    mine = await ws_connect(signed_in_client.cookies["session"])
+    assert (await mine.recv())["type"] == "websocket.accept"
+    theirs = await ws_connect(other_client.cookies["session"])
+    assert (await theirs.recv())["type"] == "websocket.accept"
+
+    response = await signed_in_client.post(LOGOUT_URL)
+
+    assert response.status_code == 204
+    closed = await mine.recv()
+    assert (closed["type"], closed["code"]) == ("websocket.close", 4401)
+    assert sorted(c.closing for c in hub.topics[f"user:{user.id}"]) == [False, True]
+    await mine.disconnect()
+    await theirs.disconnect()
 
 
 async def test_logout_without_cookie_is_refused(client):

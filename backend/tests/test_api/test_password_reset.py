@@ -220,6 +220,27 @@ async def test_confirm_sets_password_ends_sessions_and_spares_other_users(
     await bob_client.aclose()
 
 
+async def test_confirm_closes_every_socket_of_the_user(
+    client, signed_in_client, other_client, db, user, ws_connect
+):
+    sockets = []
+    for http in (signed_in_client, other_client):
+        socket = await ws_connect(http.cookies["session"])
+        assert (await socket.recv())["type"] == "websocket.accept"
+        sockets.append(socket)
+    await insert_token(db, user.id, "reset-token-1")
+
+    response = await client.post(
+        CONFIRM_URL, json={"token": "reset-token-1", "new_password": "new-password-1"}
+    )
+
+    assert response.status_code == 204
+    for socket in sockets:
+        closed = await socket.recv()
+        assert (closed["type"], closed["code"]) == ("websocket.close", 4401)
+        await socket.disconnect()
+
+
 async def test_token_works_only_once(client, db, user):
     await insert_token(db, user.id, "reset-token-1")
     body = {"token": "reset-token-1", "new_password": "new-password-1"}

@@ -19,6 +19,7 @@ from app.core.security import (
 )
 from app.db.base import SessionLocal
 from app.models.user import User
+from app.realtime.hub import hub, run_after_commit
 from app.repositories.password_reset import password_reset_repository
 from app.repositories.user import user_repository
 from app.repositories.user_session import user_session_repository
@@ -180,7 +181,13 @@ class AuthService:
         await user_repository.update(db, db_obj=user, obj_in={"password_hash": hashed})
         await user_session_repository.delete_by_user(db, user_id=user.id)
         await password_reset_repository.delete_by_user(db, user_id=user.id)
+        ended_user_id = user.id
         await db.commit()
+
+        async def after_commit() -> None:
+            hub.close_user(ended_user_id, 4401)
+
+        await run_after_commit(after_commit)
 
 
 auth_service = AuthService()
