@@ -1,8 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertDialog } from "radix-ui";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import { Virtuoso } from "react-virtuoso";
 import { client } from "../api/client";
+import { errorMessage } from "../api/errors";
 import type { components } from "../api/schema";
+import { useMe } from "../auth/useMe";
+import { messagesKey } from "../chats/messages";
 import { useChats } from "../chats/useChats";
 
 type Member = components["schemas"]["Member"];
@@ -17,7 +22,70 @@ const MemberRow = ({ member }: { member: Member }) => (
   </div>
 );
 
+function LeaveRoom({ chatId, name }: { chatId: number; name: string }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+
+  const leave = useMutation({
+    mutationFn: async () => {
+      const { error } = await client.POST("/api/v1/rooms/{chat_id}/leave", {
+        params: { path: { chat_id: chatId } },
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.setQueryData<components["schemas"]["ChatListItem"][]>(["chat-list"], (items) =>
+        items?.filter((chat) => chat.chat_id !== chatId),
+      );
+      queryClient.removeQueries({ queryKey: messagesKey(chatId) });
+      queryClient.removeQueries({ queryKey: ["members", chatId] });
+      navigate("/public-rooms", { state: { notice: `You left #${name}` } });
+    },
+  });
+
+  return (
+    <AlertDialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        leave.reset();
+      }}
+    >
+      <AlertDialog.Trigger className="mt-2 rounded-sm border border-accent px-3 py-1 text-accent">
+        Leave room
+      </AlertDialog.Trigger>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 bg-black/30" />
+        <AlertDialog.Content
+          aria-describedby={undefined}
+          className="fixed top-1/4 left-1/2 w-96 -translate-x-1/2 border border-line bg-white p-4"
+        >
+          <AlertDialog.Title className="mb-3 text-lg font-semibold">
+            Leave #{name}?
+          </AlertDialog.Title>
+          {leave.isError && <p className="mb-3 text-red-600">{errorMessage(leave.error)}</p>}
+          <div className="flex justify-end gap-2">
+            <AlertDialog.Cancel className="rounded-sm border border-line px-3 py-1">
+              Cancel
+            </AlertDialog.Cancel>
+            <button
+              type="button"
+              disabled={leave.isPending}
+              onClick={() => leave.mutate()}
+              className="rounded-sm bg-accent px-3 py-1 text-white disabled:opacity-50"
+            >
+              Leave room
+            </button>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}
+
 export default function RightPanel({ chatId }: { chatId: number }) {
+  const { data: me } = useMe();
   const room = useChats().data?.find((chat) => chat.chat_id === chatId)?.room;
   const members = useQuery({
     queryKey: ["members", chatId],
@@ -43,6 +111,12 @@ export default function RightPanel({ chatId }: { chatId: number }) {
           <>
             <p>{room.visibility === "public" ? "Public room" : "Private room"}</p>
             <p>Owner: {room.owner.username}</p>
+            {me &&
+              (room.owner_id === me.id ? (
+                <p>You own this room and cannot leave it.</p>
+              ) : (
+                <LeaveRoom chatId={chatId} name={room.name} />
+              ))}
           </>
         )}
       </section>

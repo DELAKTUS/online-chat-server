@@ -1,5 +1,5 @@
-import { screen, within } from "@testing-library/react";
-import { Route, Routes } from "react-router";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { Route, Routes, useLocation } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { describe, expect, it, vi } from "vitest";
 import { jsonResponse, renderAt } from "../test-utils";
@@ -29,6 +29,8 @@ const member = (userId: number, username: string, role: "owner" | "admin" | "mem
   joined_at: "2026-11-27T09:00:00",
 });
 
+const CARL = { id: 3, email: "c@x.com", username: "carl" };
+
 const MEMBERS = [
   member(4, "Zed", "member"),
   member(1, "alice", "owner"),
@@ -36,22 +38,39 @@ const MEMBERS = [
   member(3, "carl", "member"),
 ];
 
-function mockApi(members: unknown[], visibility: "public" | "private" = "public") {
+type Options = { me?: typeof ME; leave?: () => Response };
+
+function mockApi(
+  members: unknown[],
+  visibility: "public" | "private" = "public",
+  { me = ME, leave = () => new Response(null, { status: 204 }) }: Options = {},
+) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { pathname } = new URL((input as Request).url);
-    if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
+    if (pathname === "/api/v1/users/me") return jsonResponse(me, 200);
+    if (pathname === "/api/v1/rooms/7/leave") return leave();
     if (pathname === "/api/v1/chats/") return jsonResponse([chatOf(visibility)], 200);
     if (pathname === "/api/v1/chats/7/members") return jsonResponse(members, 200);
     throw new Error(`unexpected request ${pathname}`);
   });
 }
 
-function renderPanel(members: unknown[], visibility: "public" | "private" = "public") {
-  mockApi(members, visibility);
+function Landing() {
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  return <p data-testid="landing">{notice}</p>;
+}
+
+function renderPanel(
+  members: unknown[],
+  visibility: "public" | "private" = "public",
+  options: Options = {},
+) {
+  mockApi(members, visibility, options);
   return renderAt(
     <VirtuosoMockContext.Provider value={{ viewportHeight: 600, itemHeight: 30 }}>
       <Routes>
         <Route path="/chats/:chatId" element={<RightPanel chatId={7} />} />
+        <Route path="/public-rooms" element={<Landing />} />
       </Routes>
     </VirtuosoMockContext.Provider>,
     "/chats/7",
@@ -133,5 +152,65 @@ describe("RightPanel", () => {
 
     expect(await screen.findByText("sessions page")).toBeTruthy();
     expect(screen.queryByText("Room info")).toBeNull();
+  });
+});
+
+describe("RightPanel leave room", () => {
+  const leaveButton = () => screen.findByRole("button", { name: "Leave room" });
+  const openDialog = async () => {
+    fireEvent.click(await leaveButton());
+    return screen.findByRole("alertdialog", { name: "Leave #engineering-room?" });
+  };
+
+  it("tells the owner they cannot leave and offers no button", async () => {
+    renderPanel(MEMBERS);
+
+    expect(await screen.findByText("You own this room and cannot leave it.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Leave room" })).toBeNull();
+  });
+
+  it("asks for confirmation with focus on Cancel", async () => {
+    renderPanel(MEMBERS, "public", { me: CARL });
+
+    const dialog = await openDialog();
+
+    expect(within(dialog).getByRole("button", { name: "Leave room" })).toBeTruthy();
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ url: expect.stringContaining("/leave") }),
+    );
+  });
+
+  it("leaves, drops the room from the caches and lands on the catalog with a notice", async () => {
+    const queryClient = renderPanel(MEMBERS, "public", { me: CARL });
+    await screen.findByText("Members (4)");
+    queryClient.setQueryData(["messages", 7], { items: [], hasOlder: false });
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Leave room" }));
+
+    expect((await screen.findByTestId("landing")).textContent).toBe("You left #engineering-room");
+    const leaves = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => input as Request)
+      .filter((request) => request.url.endsWith("/api/v1/rooms/7/leave"));
+    expect(leaves.map((request) => request.method)).toEqual(["POST"]);
+    expect(queryClient.getQueryData(["chat-list"])).toEqual([]);
+    expect(queryClient.getQueryData(["messages", 7])).toBeUndefined();
+    expect(queryClient.getQueryData(["members", 7])).toBeUndefined();
+  });
+
+  it("keeps the dialog open and shows the server text on failure", async () => {
+    renderPanel(MEMBERS, "public", {
+      me: CARL,
+      leave: () => jsonResponse({ detail: "The owner cannot leave the room" }, 403),
+    });
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Leave room" }));
+
+    expect(await within(dialog).findByText("The owner cannot leave the room")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("landing")).toBeNull());
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
   });
 });
