@@ -1,4 +1,7 @@
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.models.message import Message
 from app.repositories.base import BaseRepository
@@ -7,6 +10,24 @@ from app.repositories.base import BaseRepository
 class MessageRepository(BaseRepository[Message, BaseModel, BaseModel]):
     def __init__(self) -> None:
         super().__init__(Message)
+
+    async def get_page(
+        self,
+        db: AsyncSession,
+        *,
+        chat_id: int,
+        before_seq: int | None,
+        after_seq: int | None,
+        limit: int,
+    ) -> list[Message]:
+        stmt = select(Message).where(Message.chat_id == chat_id).options(joinedload(Message.author))
+        if after_seq is not None:
+            stmt = stmt.where(Message.seq > after_seq).order_by(Message.seq)
+        else:
+            if before_seq is not None:
+                stmt = stmt.where(Message.seq < before_seq)
+            stmt = stmt.order_by(Message.seq.desc())
+        return list(await db.scalars(stmt.limit(limit + 1)))
 
 
 message_repository = MessageRepository()

@@ -11,7 +11,7 @@ from app.repositories.chat import chat_repository
 from app.repositories.message import message_repository
 from app.schemas.events import MessageCreated
 from app.schemas.message import Message as MessageSchema
-from app.schemas.message import MessageCreate
+from app.schemas.message import MessageCreate, MessagePage
 
 
 class MessageService:
@@ -45,6 +45,30 @@ class MessageService:
 
         await run_after_commit(publish)
         return message
+
+    async def history(
+        self,
+        db: AsyncSession,
+        *,
+        chat_id: int,
+        before_seq: int | None,
+        after_seq: int | None,
+        limit: int,
+        user: User,
+    ) -> MessagePage:
+        if await chat_repository.get(db, chat_id) is None:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        if not await policy.can_read_chat(db, user_id=user.id, chat_id=chat_id):
+            raise HTTPException(status_code=403, detail="You are not a member of this chat")
+        rows = await message_repository.get_page(
+            db, chat_id=chat_id, before_seq=before_seq, after_seq=after_seq, limit=limit
+        )
+        page = rows[:limit]
+        if after_seq is None:
+            page.reverse()
+        return MessagePage(
+            items=[MessageSchema.model_validate(row) for row in page], has_more=len(rows) > limit
+        )
 
 
 message_service = MessageService()

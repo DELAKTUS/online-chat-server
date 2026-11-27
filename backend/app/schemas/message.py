@@ -34,3 +34,8 @@ class Message(BaseModel):
     author: UserRef | None
     client_msg_id: uuid.UUID | None
     model_config = ConfigDict(from_attributes=True)
+
+
+class MessagePage(BaseModel):
+    items: list[Message]
+    has_more: bool
