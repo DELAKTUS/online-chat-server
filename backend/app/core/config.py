@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     PASSWORD_RESET_HOURS: int = 1
     RESET_REQUEST_LIMIT: int = 3
     RESET_REQUEST_WINDOW_SECONDS: int = 900
+    ANONYMOUS_WRITE_LIMIT: int = 20
+    ANONYMOUS_WRITE_WINDOW_SECONDS: int = 900
+    PASSWORD_HASH_CONCURRENCY: int = 4
 
 
 settings = Settings()

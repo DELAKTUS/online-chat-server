@@ -1,7 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import current_session
+from app.api.dependencies import client_ip, current_session
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.user_session import UserSession
@@ -20,8 +20,12 @@ router = APIRouter()
 
 
 @router.post("/register", response_model=UserSchema, status_code=201)
-async def register(obj_in: UserCreate, db: AsyncSession = Depends(get_db)):
-    return await auth_service.register(db, obj_in=obj_in)
+async def register(
+    obj_in: UserCreate,
+    ip: str | None = Depends(client_ip),
+    db: AsyncSession = Depends(get_db),
+):
+    return await auth_service.register(db, obj_in=obj_in, ip=ip)
 
 
 @router.post("/login", response_model=UserSchema)
@@ -29,13 +33,14 @@ async def login(
     obj_in: LoginRequest,
     request: Request,
     response: Response,
+    ip: str | None = Depends(client_ip),
     db: AsyncSession = Depends(get_db),
 ):
     user, token = await auth_service.login(
         db,
         obj_in=obj_in,
         user_agent=request.headers.get("user-agent"),
-        ip=request.client.host if request.client else None,
+        ip=ip,
     )
     response.set_cookie(
         settings.SESSION_COOKIE_NAME,
@@ -76,5 +81,9 @@ async def request_password_reset(
 
 
 @router.post("/password-reset/confirm", status_code=204, response_model=None)
-async def confirm_password_reset(obj_in: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
-    await auth_service.confirm_password_reset(db, obj_in=obj_in)
+async def confirm_password_reset(
+    obj_in: PasswordResetConfirm,
+    ip: str | None = Depends(client_ip),
+    db: AsyncSession = Depends(get_db),
+):
+    await auth_service.confirm_password_reset(db, obj_in=obj_in, ip=ip)

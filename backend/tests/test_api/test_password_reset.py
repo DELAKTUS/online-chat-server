@@ -8,12 +8,14 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
 from app.core.config import settings
+from app.core.rate_limit import RateLimiter
 from app.core.security import password_hash, token_digest
 from app.main import app
 from app.models.password_reset import PasswordReset
 from app.repositories.password_reset import password_reset_repository
 from app.repositories.user import user_repository
 from app.repositories.user_session import user_session_repository
+from app.services.auth import auth_service
 from app.services.mail_client import MailUnavailable, mail_client
 
 REQUEST_URL = "/api/v1/auth/password-reset/request"
@@ -186,6 +188,25 @@ async def test_token_works_only_once(client, db, user):
     assert first.status_code == 204
     assert second.status_code == 404
     assert second.json()["detail"] == INVALID
+
+
+async def test_confirm_is_limited_per_client_ip(client, monkeypatch):
+    monkeypatch.setattr(auth_service, "anonymous_limiter", RateLimiter(2, 900))
+    body = {"token": "x" * 43, "new_password": "tr0ub4dor-and-3"}
+
+    statuses = [(await client.post(CONFIRM_URL, json=body)).status_code for _ in range(3)]
+
+    assert statuses == [404, 404, 429]
+
+
+async def test_unknown_token_is_refused_before_any_hashing(client):
+    with patch("app.services.auth.hash_password", new_callable=AsyncMock) as hashing:
+        response = await client.post(
+            CONFIRM_URL, json={"token": "x" * 43, "new_password": "tr0ub4dor-and-3"}
+        )
+
+    assert response.status_code == 404
+    hashing.assert_not_awaited()
 
 
 @pytest.mark.parametrize("age", ["-1 second", "0 seconds"])

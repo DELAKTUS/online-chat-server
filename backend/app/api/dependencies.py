@@ -8,6 +8,10 @@ from app.models.user_session import UserSession
 from app.services.session import session_service
 
 
+def client_ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
 async def current_session(request: Request, db: AsyncSession = Depends(get_db)) -> UserSession:
     token = request.cookies.get(settings.SESSION_COOKIE_NAME)
     session = await session_service.resolve(db, token=token) if token else None

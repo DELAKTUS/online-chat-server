@@ -26,6 +26,11 @@ def fresh_login_limiter(monkeypatch):
         "reset_limiter",
         RateLimiter(settings.RESET_REQUEST_LIMIT, settings.RESET_REQUEST_WINDOW_SECONDS),
     )
+    monkeypatch.setattr(
+        auth_service,
+        "anonymous_limiter",
+        RateLimiter(settings.ANONYMOUS_WRITE_LIMIT, settings.ANONYMOUS_WRITE_WINDOW_SECONDS),
+    )
 
 
 @pytest.fixture(scope="session")

@@ -4,16 +4,21 @@ import secrets
 
 from pwdlib import PasswordHash
 
+from app.core.config import settings
+
 password_hash = PasswordHash.recommended()
 DUMMY_HASH = password_hash.hash(secrets.token_urlsafe(16))
+hash_slots = asyncio.Semaphore(settings.PASSWORD_HASH_CONCURRENCY)
 
 
 async def hash_password(password: str) -> str:
-    return await asyncio.to_thread(password_hash.hash, password)
+    async with hash_slots:
+        return await asyncio.to_thread(password_hash.hash, password)
 
 
 async def verify_password(password: str, hashed: str) -> bool:
-    return await asyncio.to_thread(password_hash.verify, password, hashed)
+    async with hash_slots:
+        return await asyncio.to_thread(password_hash.verify, password, hashed)
 
 
 def token_digest(token: str) -> str:

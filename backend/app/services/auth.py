@@ -33,6 +33,17 @@ from app.services.mail_client import MailUnavailable, mail_client
 logger = logging.getLogger(__name__)
 
 
+def enforce_limit(limiter: RateLimiter, key: str, subject: str) -> None:
+    wait = limiter.retry_after(key)
+    if wait:
+        raise HTTPException(
+            status_code=429,
+            detail=f"{subject}. Try again in {wait} seconds.",
+            headers={"Retry-After": str(wait)},
+        )
+    limiter.record(key)
+
+
 class AuthService:
     def __init__(self) -> None:
         self.login_limiter = RateLimiter(
@@ -41,8 +52,12 @@ class AuthService:
         self.reset_limiter = RateLimiter(
             settings.RESET_REQUEST_LIMIT, settings.RESET_REQUEST_WINDOW_SECONDS
         )
+        self.anonymous_limiter = RateLimiter(
+            settings.ANONYMOUS_WRITE_LIMIT, settings.ANONYMOUS_WRITE_WINDOW_SECONDS
+        )
 
-    async def register(self, db: AsyncSession, *, obj_in: UserCreate) -> User:
+    async def register(self, db: AsyncSession, *, obj_in: UserCreate, ip: str | None) -> User:
+        enforce_limit(self.anonymous_limiter, f"register|{ip}", "Too many sign-up attempts")
         hashed = await hash_password(obj_in.password)
         try:
             user = await user_repository.create(
@@ -69,14 +84,7 @@ class AuthService:
     ) -> tuple[User, str]:
         email = obj_in.email.strip().lower()
         key = f"{ip}|{email}"
-        wait = self.login_limiter.retry_after(key)
-        if wait:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Too many sign-in attempts. Try again in {wait} seconds.",
-                headers={"Retry-After": str(wait)},
-            )
-        self.login_limiter.record(key)
+        enforce_limit(self.login_limiter, key, "Too many sign-in attempts")
         user = await user_repository.get_by_email(db, email=email)
         password_ok = await verify_password(
             obj_in.password, user.password_hash if user else DUMMY_HASH
@@ -114,14 +122,7 @@ class AuthService:
         self, db: AsyncSession, *, obj_in: PasswordResetRequest, background_tasks: BackgroundTasks
     ) -> PasswordResetRequested:
         email = obj_in.email.strip().lower()
-        wait = self.reset_limiter.retry_after(email)
-        if wait:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Too many reset requests. Try again in {wait} seconds.",
-                headers={"Retry-After": str(wait)},
-            )
-        self.reset_limiter.record(email)
+        enforce_limit(self.reset_limiter, email, "Too many reset requests")
         answer = PasswordResetRequested(
             inbox_url="/mailpit/" if settings.SMTP_HOST == "mailpit" else None
         )
@@ -151,13 +152,14 @@ class AuthService:
             logger.warning("Password reset mail could not be sent")
 
     async def confirm_password_reset(
-        self, db: AsyncSession, *, obj_in: PasswordResetConfirm
+        self, db: AsyncSession, *, obj_in: PasswordResetConfirm, ip: str | None
     ) -> None:
-        hashed = await hash_password(obj_in.new_password)
+        enforce_limit(self.anonymous_limiter, f"reset-confirm|{ip}", "Too many reset attempts")
         user_id = await password_reset_repository.consume(db, token_hash=token_digest(obj_in.token))
         user = await user_repository.get(db, user_id) if user_id is not None else None
         if user is None:
             raise HTTPException(status_code=404, detail="Reset link is invalid or has expired")
+        hashed = await hash_password(obj_in.new_password)
         await user_repository.update(db, db_obj=user, obj_in={"password_hash": hashed})
         await user_session_repository.delete_by_user(db, user_id=user.id)
         await password_reset_repository.delete_by_user(db, user_id=user.id)

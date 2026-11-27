@@ -3,11 +3,13 @@ from datetime import timedelta
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
+from app.core.rate_limit import RateLimiter
 from app.core.security import password_hash, token_digest
 from app.main import app
 from app.models.user import User
 from app.models.user_session import UserSession
 from app.repositories.user import user_repository
+from app.services.auth import auth_service
 
 REGISTER_URL = "/api/v1/auth/register"
 LOGIN_URL = "/api/v1/auth/login"
@@ -91,6 +93,15 @@ CHROME_MAC = (
     "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
 )
 LOGIN_BODY = {"email": BODY["email"], "password": BODY["password"]}
+
+
+async def test_register_is_limited_per_client_ip(client, monkeypatch):
+    monkeypatch.setattr(auth_service, "anonymous_limiter", RateLimiter(2, 900))
+    bodies = [{**BODY, "email": f"u{n}@example.com", "username": f"user{n}"} for n in range(3)]
+
+    statuses = [(await client.post(REGISTER_URL, json=body)).status_code for body in bodies]
+
+    assert statuses == [201, 201, 429]
 
 
 async def test_login_keep_signed_in_sets_persistent_http_only_cookie(client, user):
