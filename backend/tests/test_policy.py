@@ -93,3 +93,10 @@ async def test_join_refusal_names_a_ban_only_for_the_banned_user(db, user, bob):
         await policy.join_refusal(db, room=room, user_id=bob.id) == "You are banned from this room"
     )
     assert await policy.join_refusal(db, room=room, user_id=user.id) is None
+
+
+async def test_only_a_non_owner_can_leave(db, user, bob):
+    room = await room_repository.get(db, await make_room(db, user.id, "leaving"))
+
+    assert not policy.can_leave(room=room, user_id=user.id)
+    assert policy.can_leave(room=room, user_id=bob.id)

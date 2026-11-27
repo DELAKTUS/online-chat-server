@@ -1,5 +1,8 @@
+import asyncio
 import json
 import uuid
+
+import pytest
 
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room_ban import room_ban_repository
@@ -112,3 +115,79 @@ async def test_join_without_a_cookie_answers_401(client):
     response = await client.post(f"{ROOMS_URL}1/join")
 
     assert response.status_code == 401
+
+
+async def test_leave_answers_204_cuts_bobs_sockets_and_tells_the_others(
+    db, bob, signed_in_client, bob_client, ws_connect
+):
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    chat_id = await make_room(signed_in_client, "general")
+    await next_event(alice_socket)
+    await bob_client.post(f"{ROOMS_URL}{chat_id}/join")
+    await next_event(alice_socket)
+    await next_event(bob_socket)
+
+    response = await bob_client.post(f"{ROOMS_URL}{chat_id}/leave")
+
+    assert response.status_code == 204
+    assert await next_event(bob_socket) == {
+        "type": "membership.revoked",
+        "membership": {"chat_id": chat_id},
+    }
+    assert await next_event(alice_socket) == {
+        "type": "member.left",
+        "member": {"chat_id": chat_id, "user_id": bob.id},
+    }
+    assert await chat_member_repository.get(db, (chat_id, bob.id)) is None
+    await send(signed_in_client, chat_id, "after")
+    assert (await next_event(alice_socket))["message"]["text"] == "after"
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(bob_socket.outbox.get(), 0.3)
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
+async def test_the_owner_cannot_leave(db, user, signed_in_client):
+    chat_id = await make_room(signed_in_client, "general")
+
+    response = await signed_in_client.post(f"{ROOMS_URL}{chat_id}/leave")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "The owner cannot leave the room"
+    assert await chat_member_repository.get(db, (chat_id, user.id)) is not None
+
+
+async def test_a_non_member_leaving_answers_404(signed_in_client, bob_client):
+    chat_id = await make_room(signed_in_client, "general")
+
+    response = await bob_client.post(f"{ROOMS_URL}{chat_id}/leave")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "You are not a member of this room"
+
+
+async def test_leaving_an_unknown_room_answers_404(bob_client):
+    response = await bob_client.post(f"{ROOMS_URL}999999/leave")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Room not found"
+
+
+async def test_leave_without_a_cookie_answers_401(client):
+    response = await client.post(f"{ROOMS_URL}1/leave")
+
+    assert response.status_code == 401
+
+
+async def test_a_member_can_leave_a_private_room(db, bob, signed_in_client, bob_client):
+    chat_id = await make_room(signed_in_client, "secret", "private")
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "role": "member"}
+    )
+    await db.commit()
+
+    response = await bob_client.post(f"{ROOMS_URL}{chat_id}/leave")
+
+    assert response.status_code == 204
+    assert await chat_member_repository.get(db, (chat_id, bob.id)) is None
