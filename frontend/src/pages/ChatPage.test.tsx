@@ -368,6 +368,20 @@ describe("ChatPage sending", () => {
     expect(messageRequests().some((url) => url.searchParams.get("after_seq") === "0")).toBe(true);
   });
 
+  it("drops the pending row after a 409 even when the resync does not return the message", async () => {
+    renderChat(
+      () => quiet,
+      [CHAT],
+      () => jsonResponse({ detail: "Message already sent" }, 409),
+    );
+    await screen.findByRole("heading", { name: "# engineering-room" });
+    compose("hello");
+
+    await waitFor(() => expect(useChatStore.getState().pending[7]).toEqual([]));
+    expect(screen.queryByText("sending")).toBeNull();
+    expect(screen.queryByText("Not sent")).toBeNull();
+  });
+
   it("drops a pending row when any resync page carries its client_msg_id", async () => {
     let sentId = "";
     const queryClient = renderChat(

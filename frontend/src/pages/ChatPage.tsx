@@ -60,8 +60,10 @@ export default function ChatPage() {
         body: { text, client_msg_id },
       });
       if (data) mergeIntoCache(queryClient, chatId, [data]);
-      else if (response.status === 409) await resyncMessages(queryClient, chatId);
-      else setPendingStatus(chatId, client_msg_id, "failed");
+      else if (response.status === 409) {
+        await resyncMessages(queryClient, chatId);
+        useChatStore.getState().removePending(chatId, [client_msg_id]);
+      } else setPendingStatus(chatId, client_msg_id, "failed");
     } catch {
       setPendingStatus(chatId, client_msg_id, "failed");
     }
