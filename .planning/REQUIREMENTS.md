@@ -20,7 +20,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **AUTH-09**: Passwords are stored only in hashed form
 - [ ] **AUTH-10**: User can delete their account: the account is removed, every room they own is deleted with all its messages, files and images, and their membership in other rooms is removed
 - [ ] **AUTH-11**: After an account is deleted, that user's messages in other users' rooms and in personal dialogs remain and show the author as "deleted user"
-- [ ] **AUTH-12**: Repeated failed sign-in attempts and repeated password reset requests are rate limited
+- [x] **AUTH-12**: Repeated failed sign-in attempts and repeated password reset requests are rate limited
 
 ### Sessions
 
@@ -211,7 +211,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-09 | Phase 1 | Complete |
 | AUTH-10 | Phase 8 | Pending |
 | AUTH-11 | Phase 8 | Pending |
-| AUTH-12 | Phase 1 | Pending |
+| AUTH-12 | Phase 1 | Complete |
 | SESS-01 | Phase 1 | Complete |
 | SESS-02 | Phase 2 | Pending |
 | SESS-03 | Phase 1 | Complete |

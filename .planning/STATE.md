@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Runnable Stack and Accounts
 status: executing
-stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-11-27T13:41:00.222Z"
+stopped_at: Completed 01-15-PLAN.md
+last_updated: "2026-11-27T13:44:37.891Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 01 execution started
-state_head: a1ca5d4bcab7cba08e0b37959f88690b0c973cf7
+state_head: 6af5335c4795077232d979d6c579a8962441c971
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 13
+  completed_plans: 14
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Runnable Stack and Accounts) — EXECUTING
-Plan: 14 of 15
+Plan: 15 of 15
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 01 execution started
 
@@ -69,6 +69,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P07 | 3 min | 2 tasks | 7 files |
 | Phase 01 P08 | 41 min | 2 tasks | 8 files |
 | Phase 01 P09 | 8 min | 1 tasks | 5 files |
+| Phase 01 P15 | 4 min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -95,6 +96,10 @@ Recent decisions affecting current work:
 - [Phase 01]: Sign-in limit is 5 failures per 300 s per (client IP, email); check before hashing, record before verify, clear on success
 - [Phase 01]: Sessions and Change password live as header links beside Sign out until the Phase 2 top menu
 - [Phase 01]: Mailpit UI served under /mailpit/ on the one published port; real SMTP is the same SMTP_* variables, no separate switch
+- [Phase 01]: Reset request never reveals whether an email exists; inbox_url depends on SMTP_HOST only
+- [Phase 01]: Reset requests limited to 3 per 900 s per email, counted for unknown emails too
+- [Phase 01]: Reset token travels in the URL fragment; only its SHA-256 digest is stored
+- [Phase 01]: Reset confirm answers 404 for used, expired or unknown tokens
 
 ### Pending Todos
 
@@ -117,6 +122,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T13:41:00.198Z
-Stopped at: Completed 01-09-PLAN.md
+Last session: 2026-11-27T13:44:37.865Z
+Stopped at: Completed 01-15-PLAN.md
 Resume file: None
