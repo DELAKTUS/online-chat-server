@@ -2,3 +2,14 @@ import createClient from "openapi-fetch";
 import type { paths } from "./schema";
 
 export const client = createClient<paths>({ baseUrl: window.location.origin });
+
+client.use({
+  onResponse({ request, response }) {
+    const isIdentityCall =
+      request.url.endsWith("/api/v1/auth/login") || request.url.endsWith("/api/v1/users/me");
+    if (response.status === 401 && !isIdentityCall) {
+      window.location.assign("/login?session=ended");
+    }
+    return response;
+  },
+});

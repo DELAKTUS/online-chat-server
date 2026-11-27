@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
+import { useLogin } from "../auth/useLogin";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -10,13 +11,14 @@ export default function RegisterPage() {
   const [confirm, setConfirm] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
+  const login = useLogin();
   const register = useMutation({
     mutationFn: async () => {
-      const { data, error } = await client.POST("/api/v1/auth/register", {
+      const { error } = await client.POST("/api/v1/auth/register", {
         body: { email, username, password },
       });
       if (error) throw error;
-      return data;
+      await login.mutateAsync({ email, password, keep_signed_in: true });
     },
   });
 
@@ -86,7 +88,6 @@ export default function RegisterPage() {
           Create account
         </button>
       </form>
-      {register.isSuccess && <p className="mt-3">Account created for {register.data.username}.</p>}
       {errorText && <p className="mt-3 text-red-600">{errorText}</p>}
     </main>
   );
