@@ -35,7 +35,19 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User signs in with email and password; with "Keep me signed in" checked the login survives closing and reopening the browser, unchecked it ends when the browser closes; sign out ends only the current browser's session; a session is never logged out for inactivity; repeated wrong passwords are rate limited
   4. Forgot-password sends a link that the reviewer opens in the mail catcher inbox in the browser (real SMTP when its environment variables are set); the link sets a new password once, then expires, and signs out every session; repeated reset requests are rate limited; a signed-in user changes the password after entering the current one, and their other sessions stay signed in
   5. The Sessions screen lists the user's active sessions with browser and IP details, with the current session marked
-**Plans**: TBD
+**Plans:** 10 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Pin dependencies, resolve lockfiles without installing, human package-legitimacy gate
+- [ ] 01-02-PLAN.md — Tracer: register through the running compose stack (db, backend, nginx, SPA) + backend test scaffold
+- [ ] 01-03-PLAN.md — Registration rules: case-insensitive uniqueness, username charset and reserved names, special-use emails, Register screen checks
+- [ ] 01-04-PLAN.md — Server sign-in: session table, HttpOnly cookie with 30-day / 24-hour lifetimes, current_user, /users/me, sign out
+- [ ] 01-05-PLAN.md — SPA sign in, home, sign out, route guards, expired-login notice, sign-in after register
+- [ ] 01-06-PLAN.md — Sessions list API (current marked) and change-password API keeping other sessions
+- [ ] 01-07-PLAN.md — Rate limit failed sign-ins per (client IP, email)
+- [ ] 01-08-PLAN.md — Sessions and Change password screens
+- [ ] 01-09-PLAN.md — Password reset by mail: Mailpit behind nginx, SMTP switch, single-use 1-hour token, sessions ended, request limit
+- [ ] 01-10-PLAN.md — Forgot and Reset password screens, stdlib smoke script, clean-clone run
 **UI hint**: yes
 
 ### Phase 2: Realtime Room Chat
