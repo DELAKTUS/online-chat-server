@@ -1,0 +1,71 @@
+import pytest
+
+from app.core import rate_limit
+from app.core.rate_limit import RateLimiter
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: now[0])
+    return now
+
+
+def test_blocks_only_once_the_limit_is_reached(clock):
+    limiter = RateLimiter(5, 300)
+
+    for _ in range(4):
+        limiter.record("k")
+    assert limiter.retry_after("k") == 0
+
+    limiter.record("k")
+    assert limiter.retry_after("k") > 0
+
+
+def test_stamp_exactly_one_window_old_no_longer_counts(clock):
+    limiter = RateLimiter(5, 300)
+    for _ in range(5):
+        limiter.record("k")
+
+    clock[0] += 299.9
+    assert limiter.retry_after("k") > 0
+
+    clock[0] += 0.1
+    assert limiter.retry_after("k") == 0
+
+
+def test_retry_after_rounds_up_to_whole_seconds(clock):
+    limiter = RateLimiter(5, 300)
+    for _ in range(5):
+        limiter.record("k")
+
+    clock[0] += 0.8
+    assert limiter.retry_after("k") == 300
+
+    clock[0] += 298.5
+    assert limiter.retry_after("k") == 1
+
+
+def test_clear_unblocks_only_that_key(clock):
+    limiter = RateLimiter(2, 300)
+    for key in ("a", "b"):
+        limiter.record(key)
+        limiter.record(key)
+
+    limiter.clear("a")
+
+    assert limiter.retry_after("a") == 0
+    assert limiter.retry_after("b") > 0
+
+
+def test_expired_keys_are_swept_once_the_cap_is_passed(clock, monkeypatch):
+    monkeypatch.setattr(rate_limit, "MAX_KEYS", 2)
+    limiter = RateLimiter(5, 300)
+    limiter.record("a")
+    limiter.record("b")
+
+    clock[0] += 400
+    limiter.record("c")
+    limiter.record("d")
+
+    assert set(limiter.stamps) == {"c", "d"}
