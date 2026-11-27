@@ -9,7 +9,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Accounts and Authentication
 
-- [ ] **AUTH-01**: User can register with an email, a password and a username; no email verification is required
+- [x] **AUTH-01**: User can register with an email, a password and a username; no email verification is required
 - [ ] **AUTH-02**: Registration is refused when the email or the username is already taken (compared without regard to letter case)
 - [ ] **AUTH-03**: A username is 3–32 characters from `a-z`, `0-9`, `.`, `_`, `-`, so that it also works as a Jabber address, and it cannot be changed after registration
 - [ ] **AUTH-04**: User can sign in with email and password
@@ -108,7 +108,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### User Interface
 
-- [ ] **UI-01**: Sign in, register and forgot-password screens follow the wireframes, including the confirm-password field on registration
+- [x] **UI-01**: Sign in, register and forgot-password screens follow the wireframes, including the confirm-password field on registration
 - [ ] **UI-02**: The main screen has a top menu (Public Rooms, Private Rooms, Contacts, Sessions, Profile, Sign out), the rooms and contacts list on the left, messages in the centre, the message input at the bottom and the room members panel on the right
 - [ ] **UI-03**: After the user enters a room, the room list compacts accordion-style
 - [ ] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
@@ -127,7 +127,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Delivery
 
-- [ ] **DEPL-01**: `docker compose up` in the repository root builds and starts the whole application from a fresh clone with no other setup
+- [x] **DEPL-01**: `docker compose up` in the repository root builds and starts the whole application from a fresh clone with no other setup
 - [ ] **DEPL-02**: The project is published in a public GitHub repository
 - [ ] **DEPL-03**: Password reset mail arrives in a mail catcher inbox that a reviewer opens in the browser; real SMTP is used instead when its environment variables are set
 - [ ] **DEPL-04**: The README gives the run steps, the ports and the credentials a reviewer needs
@@ -200,7 +200,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | Phase 1 | Pending |
+| AUTH-01 | Phase 1 | Complete |
 | AUTH-02 | Phase 1 | Pending |
 | AUTH-03 | Phase 1 | Pending |
 | AUTH-04 | Phase 1 | Pending |
@@ -272,7 +272,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NOTF-02 | Phase 7 | Pending |
 | NOTF-03 | Phase 4 | Pending |
 | NOTF-04 | Phase 4 | Pending |
-| UI-01 | Phase 1 | Pending |
+| UI-01 | Phase 1 | Complete |
 | UI-02 | Phase 2 | Pending |
 | UI-03 | Phase 2 | Pending |
 | UI-04 | Phase 4 | Pending |
@@ -285,7 +285,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PERF-03 | Phase 8 | Pending |
 | PERF-04 | Phase 2 | Pending |
 | PERF-05 | Phase 8 | Pending |
-| DEPL-01 | Phase 1 | Pending |
+| DEPL-01 | Phase 1 | Complete |
 | DEPL-02 | Phase 8 | Pending |
 | DEPL-03 | Phase 1 | Pending |
 | DEPL-04 | Phase 8 | Pending |
