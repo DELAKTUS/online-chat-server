@@ -122,7 +122,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [ ] **PERF-01**: The server supports 300 simultaneously connected users
 - [ ] **PERF-02**: A single room works with up to 1000 participants
 - [ ] **PERF-03**: A user can belong to any number of rooms; the system is sized for about 20 rooms and 50 contacts per user
-- [ ] **PERF-04**: Messages remain stored and available across restarts, for years
+- [x] **PERF-04**: Messages remain stored and available across restarts, for years
 - [ ] **PERF-05**: Membership, room bans, file access rights, message history and owner/admin rights stay consistent when actions happen at the same time
 
 ### Delivery
@@ -283,7 +283,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PERF-01 | Phase 8 | Pending |
 | PERF-02 | Phase 8 | Pending |
 | PERF-03 | Phase 8 | Pending |
-| PERF-04 | Phase 2 | Pending |
+| PERF-04 | Phase 2 | Complete |
 | PERF-05 | Phase 8 | Pending |
 | DEPL-01 | Phase 1 | Complete |
 | DEPL-02 | Phase 8 | Pending |
