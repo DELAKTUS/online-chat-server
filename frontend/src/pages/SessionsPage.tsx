@@ -18,6 +18,11 @@ export default function SessionsPage() {
     <main className="mx-auto mt-8 max-w-3xl p-4">
       <h1 className="mb-4 text-xl font-semibold">Sessions</h1>
       {sessions.isError && <p className="text-red-600">{errorMessage(sessions.error)}</p>}
+      {sessions.data && sessions.data.total > sessions.data.size && (
+        <p className="mb-2">
+          Showing {sessions.data.size} of {sessions.data.total} sessions
+        </p>
+      )}
       {sessions.data && (
         <table className="w-full border-collapse text-left">
           <thead>

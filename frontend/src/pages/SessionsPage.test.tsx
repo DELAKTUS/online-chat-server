@@ -42,6 +42,18 @@ describe("SessionsPage", () => {
     expect(screen.getByRole("columnheader", { name: "Expires" })).toBeTruthy();
   });
 
+  it("says how many sessions are hidden when the list is truncated", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(
+        { ...page([session(1, "Chrome 130 on macOS", "10.0.0.1", true)]), total: 150, pages: 2 },
+        200,
+      ),
+    );
+    renderAt(<SessionsPage />);
+
+    expect(await screen.findByText("Showing 1 of 150 sessions")).toBeTruthy();
+  });
+
   it("shows Unknown when the IP is missing", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse(page([session(1, "Chrome 130 on macOS", null, true)]), 200),

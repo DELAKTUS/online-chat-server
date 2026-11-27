@@ -105,6 +105,7 @@ class AuthService:
             if obj_in.keep_signed_in
             else timedelta(hours=settings.SESSION_SHORT_HOURS)
         )
+        await user_session_repository.delete_expired_by_user(db, user_id=user.id)
         await user_session_repository.create(
             db,
             obj_in={

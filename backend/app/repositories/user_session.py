@@ -41,6 +41,13 @@ class UserSessionRepository(BaseRepository[UserSession, BaseModel, BaseModel]):
         )
         return await db.scalar(stmt) or 0
 
+    async def delete_expired_by_user(self, db: AsyncSession, *, user_id: int) -> None:
+        await db.execute(
+            delete(UserSession).where(
+                UserSession.user_id == user_id, UserSession.expires_at <= func.now()
+            )
+        )
+
     async def delete_by_user(self, db: AsyncSession, *, user_id: int) -> None:
         await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
 

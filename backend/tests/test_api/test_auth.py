@@ -9,6 +9,7 @@ from app.main import app
 from app.models.user import User
 from app.models.user_session import UserSession
 from app.repositories.user import user_repository
+from app.repositories.user_session import user_session_repository
 from app.services.auth import auth_service
 
 REGISTER_URL = "/api/v1/auth/register"
@@ -185,6 +186,30 @@ async def test_login_without_user_agent_labels_unknown_browser(client, db, user)
     row = await _only_session(db, user)
 
     assert row.client_label == "Unknown browser"
+
+
+async def test_login_purges_only_the_users_own_expired_sessions(client, db, user):
+    bob = await user_repository.create(
+        db, obj_in={"email": "bob@example.com", "username": "bob", "password_hash": "x"}
+    )
+    for owner, marker in ((user, "a"), (bob, "b")):
+        await user_session_repository.create(
+            db,
+            obj_in={
+                "user_id": owner.id,
+                "token_hash": marker * 64,
+                "client_label": "Old browser",
+                "ip": None,
+                "expires_at": func.now() - timedelta(seconds=1),
+            },
+        )
+    await db.commit()
+
+    assert (await client.post(LOGIN_URL, json=LOGIN_BODY)).status_code == 200
+
+    remaining = set(await db.scalars(select(UserSession.token_hash)))
+    assert "a" * 64 not in remaining
+    assert "b" * 64 in remaining
 
 
 async def test_failed_login_creates_no_session(client, db, user):
