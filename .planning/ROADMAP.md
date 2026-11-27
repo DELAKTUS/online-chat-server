@@ -35,14 +35,14 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User signs in with email and password; with "Keep me signed in" checked the login survives closing and reopening the browser, unchecked it ends when the browser closes; sign out ends only the current browser's session; a session is never logged out for inactivity; repeated wrong passwords are rate limited
   4. Forgot-password sends a link that the reviewer opens in the mail catcher inbox in the browser (real SMTP when its environment variables are set); the link sets a new password once, then expires, and signs out every session; repeated reset requests are rate limited; a signed-in user changes the password after entering the current one, and their other sessions stay signed in
   5. The Sessions screen lists the user's active sessions with browser and IP details, with the current session marked
-**Plans:** 1/15 plans executed
+**Plans:** 2/15 plans executed
 
 Plans:
 **Wave 1**
 - [x] 01-01-PLAN.md — Wave 1: Pin dependencies, resolve lockfiles without installing, human package-legitimacy gate
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 01-02-PLAN.md — Wave 2: Tracer: docker compose up builds the backend, migrates Postgres to the users table and serves the API
+- [x] 01-02-PLAN.md — Wave 2: Tracer: docker compose up builds the backend, migrates Postgres to the users table and serves the API
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-11-PLAN.md — Wave 3: User model and repository, backend test scaffold, migration-drift and CHECK-constraint tests
@@ -200,7 +200,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Runnable Stack and Accounts | 1/15 | In Progress | - |
+| 1. Runnable Stack and Accounts | 2/15 | In Progress | - |
 | 2. Realtime Room Chat | 0/TBD | Not started | - |
 | 3. Message Actions and History | 0/TBD | Not started | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
