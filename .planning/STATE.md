@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Runnable Stack and Accounts
 status: executing
-stopped_at: Completed 01-07-PLAN.md
-last_updated: "2026-11-27T12:57:08.978Z"
+stopped_at: Completed 01-08-PLAN.md
+last_updated: "2026-11-27T13:38:23.633Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 01 execution started
-state_head: 6f34db98ff2c06a9ec014fbd8ea8f41d1a48ca1d
+state_head: 10d20dce9ea53b3b12f3c06e969162d0aab4836c
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 11
+  completed_plans: 12
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Runnable Stack and Accounts) — EXECUTING
-Plan: 12 of 15
+Plan: 13 of 15
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 01 execution started
 
@@ -67,6 +67,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P05 | 4 min | 2 tasks | 14 files |
 | Phase 01 P06 | 3 min | 2 tasks | 12 files |
 | Phase 01 P07 | 3 min | 2 tasks | 7 files |
+| Phase 01 P08 | 41 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -91,6 +92,7 @@ Recent decisions affecting current work:
 - [Phase 01]: Wrong current password on change-password answers 403, never 401, so the SPA does not sign the user out
 - [Phase 01]: Password change leaves all session rows untouched; other browsers stay signed in
 - [Phase 01]: Sign-in limit is 5 failures per 300 s per (client IP, email); check before hashing, record before verify, clear on success
+- [Phase 01]: Sessions and Change password live as header links beside Sign out until the Phase 2 top menu
 
 ### Pending Todos
 
@@ -113,6 +115,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T12:57:08.960Z
-Stopped at: Completed 01-07-PLAN.md
+Last session: 2026-11-27T13:38:23.613Z
+Stopped at: Completed 01-08-PLAN.md
 Resume file: None

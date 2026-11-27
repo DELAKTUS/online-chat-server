@@ -16,7 +16,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **AUTH-05**: User stays signed in after closing and reopening the browser; the sign-in form has a "Keep me signed in" checkbox, checked by default, and unchecking it ends the login when the browser closes
 - [x] **AUTH-06**: User can sign out, which ends only the current browser session; sessions in other browsers stay signed in
 - [ ] **AUTH-07**: User can request a password reset by email and set a new password through the emailed link, which works once and expires
-- [ ] **AUTH-08**: Signed-in user can change their password after entering the current one
+- [x] **AUTH-08**: Signed-in user can change their password after entering the current one
 - [x] **AUTH-09**: Passwords are stored only in hashed form
 - [ ] **AUTH-10**: User can delete their account: the account is removed, every room they own is deleted with all its messages, files and images, and their membership in other rooms is removed
 - [ ] **AUTH-11**: After an account is deleted, that user's messages in other users' rooms and in personal dialogs remain and show the author as "deleted user"
@@ -24,10 +24,10 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Sessions
 
-- [ ] **SESS-01**: User can view a list of their active sessions with browser and IP details, with the current session marked
+- [x] **SESS-01**: User can view a list of their active sessions with browser and IP details, with the current session marked
 - [ ] **SESS-02**: User can log out selected sessions from that list; a logged-out session loses access at once, including its open chat connections
 - [x] **SESS-03**: A session stays valid until the user logs it out or it expires; there is no logout for inactivity
-- [ ] **SESS-04**: A password reset logs out all of the user's sessions; a password change keeps the other sessions signed in
+- [x] **SESS-04**: A password reset logs out all of the user's sessions; a password change keeps the other sessions signed in
 
 ### Presence
 
@@ -207,15 +207,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-05 | Phase 1 | Complete |
 | AUTH-06 | Phase 1 | Complete |
 | AUTH-07 | Phase 1 | Pending |
-| AUTH-08 | Phase 1 | Pending |
+| AUTH-08 | Phase 1 | Complete |
 | AUTH-09 | Phase 1 | Complete |
 | AUTH-10 | Phase 8 | Pending |
 | AUTH-11 | Phase 8 | Pending |
 | AUTH-12 | Phase 1 | Pending |
-| SESS-01 | Phase 1 | Pending |
+| SESS-01 | Phase 1 | Complete |
 | SESS-02 | Phase 2 | Pending |
 | SESS-03 | Phase 1 | Complete |
-| SESS-04 | Phase 1 | Pending |
+| SESS-04 | Phase 1 | Complete |
 | PRES-01 | Phase 4 | Pending |
 | PRES-02 | Phase 4 | Pending |
 | PRES-03 | Phase 4 | Pending |
