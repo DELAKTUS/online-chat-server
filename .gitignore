@@ -1,0 +1,9 @@
+.env
+backend/.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+node_modules/
+frontend/dist/
+frontend/openapi.json
+*.tsbuildinfo
