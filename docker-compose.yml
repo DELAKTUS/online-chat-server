@@ -26,5 +26,13 @@ services:
       retries: 30
       start_period: 10s
 
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   db-data:
