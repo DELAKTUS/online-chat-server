@@ -3,6 +3,8 @@ import pytest_asyncio
 from app import policy
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
+from app.repositories.room import room_repository
+from app.repositories.room_ban import room_ban_repository
 
 
 async def make_chat(db, *member_ids: int) -> int:
@@ -33,3 +35,31 @@ async def test_non_member_cannot_read_or_post(db, bob, shared_chat_id):
 async def test_readable_chat_ids_are_only_the_callers_chats(db, user, bob, shared_chat_id):
     await make_chat(db, bob.id)
     assert await policy.readable_chat_ids(db, user_id=user.id) == [shared_chat_id]
+
+
+async def make_room(db, owner_id: int, name: str) -> int:
+    chat_id = await make_chat(db, owner_id)
+    await room_repository.create(
+        db, obj_in={"chat_id": chat_id, "name": name, "visibility": "public", "owner_id": owner_id}
+    )
+    await db.commit()
+    return chat_id
+
+
+async def test_banned_room_ids_are_the_callers_bans_among_the_given_chats(db, user, bob):
+    banned = await make_room(db, user.id, "banned")
+    free = await make_room(db, user.id, "free")
+    banned_other = await make_room(db, user.id, "other")
+    await room_ban_repository.create(
+        db, obj_in={"chat_id": banned, "user_id": bob.id, "banned_by": user.id}
+    )
+    await room_ban_repository.create(
+        db, obj_in={"chat_id": free, "user_id": user.id, "banned_by": user.id}
+    )
+    await room_ban_repository.create(
+        db, obj_in={"chat_id": banned_other, "user_id": bob.id, "banned_by": user.id}
+    )
+    await db.commit()
+
+    assert await policy.banned_room_ids(db, user_id=bob.id, chat_ids=[banned, free]) == {banned}
+    assert await policy.banned_room_ids(db, user_id=bob.id, chat_ids=[]) == set()
