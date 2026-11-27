@@ -182,9 +182,7 @@ async def test_catalog_lists_public_rooms_by_name_and_never_a_private_one(signed
         assert searched.json()["items"] == []
 
 
-async def test_member_count_includes_the_owner_and_each_joined_member(
-    db, signed_in_client, bob
-):
+async def test_member_count_includes_the_owner_and_each_joined_member(db, signed_in_client, bob):
     busy = await make_room(signed_in_client, "busy")
     await make_room(signed_in_client, "quiet")
     await chat_member_repository.create(

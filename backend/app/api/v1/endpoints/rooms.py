@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import current_user
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.pagination import PaginatedResponse
+from app.schemas.room import CatalogRoom, RoomCreate
 from app.schemas.room import Room as RoomSchema
-from app.schemas.room import RoomCreate
 from app.services.room import room_service
 
 router = APIRouter()
@@ -18,3 +19,20 @@ async def create_room(
     user: User = Depends(current_user),
 ):
     return await room_service.create_room(db, obj_in=obj_in, user=user)
+
+
+@router.get("/", response_model=PaginatedResponse[CatalogRoom])
+async def list_catalog(
+    q: str = Query("", max_length=100),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    items, total = await room_service.list_catalog(
+        db, q=q.strip(), skip=skip, limit=limit, user=user
+    )
+    pages = (total + limit - 1) // limit if total else 1
+    return PaginatedResponse(
+        items=items, total=total, page=skip // limit + 1, size=len(items), pages=pages
+    )

@@ -3,6 +3,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import policy
 from app.models.room import Room
 from app.models.user import User
 from app.realtime.hub import AfterCommit, hub, run_after_commit
@@ -11,7 +12,8 @@ from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
 from app.schemas.events import MemberJoined
 from app.schemas.member import Member, MemberRole
-from app.schemas.room import RoomCreate
+from app.schemas.room import CatalogRoom, RoomCreate
+from app.schemas.room import Room as RoomSchema
 
 
 class RoomService:
@@ -62,6 +64,28 @@ class RoomService:
             raise
         await run_after_commit(after_commit)
         return room
+
+    async def list_catalog(
+        self, db: AsyncSession, *, q: str, skip: int, limit: int, user: User
+    ) -> tuple[list[CatalogRoom], int]:
+        rooms = await room_repository.list_public(db, q=q, skip=skip, limit=limit)
+        total = await room_repository.count_public(db, q=q)
+        chat_ids = [room.chat_id for room in rooms]
+        counts = await chat_member_repository.count_by_chats(db, chat_ids=chat_ids)
+        member_of = await chat_member_repository.member_chat_ids(
+            db, user_id=user.id, chat_ids=chat_ids
+        )
+        banned_from = await policy.banned_room_ids(db, user_id=user.id, chat_ids=chat_ids)
+        items = [
+            CatalogRoom(
+                **RoomSchema.model_validate(room).model_dump(),
+                member_count=counts.get(room.chat_id, 0),
+                is_member=room.chat_id in member_of,
+                is_banned=room.chat_id in banned_from,
+            )
+            for room in rooms
+        ]
+        return items, total
 
 
 room_service = RoomService()

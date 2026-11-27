@@ -50,3 +50,9 @@ class Room(BaseModel):
     owner_id: int
     owner: UserRef
     model_config = ConfigDict(from_attributes=True)
+
+
+class CatalogRoom(Room):
+    member_count: int
+    is_member: bool
+    is_banned: bool
