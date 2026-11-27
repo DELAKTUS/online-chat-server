@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Realtime Room Chat
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-11-27T22:18:46.526Z"
+stopped_at: Completed 02-06-PLAN.md
+last_updated: "2026-11-27T22:23:02.164Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: 00ca340b76b1caa552cb7d77f28172434ac82a69
+state_head: 2a7618b1ca7fdea39ef9366ef340fcf5abe0d8ab
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 33
-  completed_plans: 21
+  completed_plans: 22
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Realtime Room Chat) — EXECUTING
-Plan: 7 of 18
+Plan: 8 of 18
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -77,6 +77,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P03 | 5 min | 2 tasks | 6 files |
 | Phase 02 P04 | 2 min | 2 tasks | 10 files |
 | Phase 02 P05 | 3 min | 2 tasks | 12 files |
+| Phase 02 P06 | 4 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -118,6 +119,7 @@ Recent decisions affecting current work:
 - [Phase 02]: close_user added beside close_session; Hub.unsubscribe is the single topic-leave path shared by unsubscribe_user and unregister
 - [Phase 02]: Top menu stays inline in AppLayout; Biome parses Tailwind directives so @theme lints
 - [Phase 02]: Plan 05: Room.owner relationship on owner_id to users; composite fk_rooms_owner_member to chat_members is table-level only; wire enums use StrEnum (ruff UP042)
+- [Phase 02]: end_session delegates to logout so one path deletes, commits and closes sockets with 4401
 
 ### Pending Todos
 
@@ -146,6 +148,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T22:18:46.442Z
-Stopped at: Completed 02-05-PLAN.md
+Last session: 2026-11-27T22:23:02.097Z
+Stopped at: Completed 02-06-PLAN.md
 Resume file: None
