@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import current_session
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.user_session import UserSession
-from app.schemas.auth import LoginRequest
+from app.schemas.auth import LoginRequest, PasswordResetRequest, PasswordResetRequested
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
 from app.services.auth import auth_service
@@ -56,4 +56,15 @@ async def logout(
         httponly=True,
         samesite="lax",
         secure=settings.COOKIE_SECURE,
+    )
+
+
+@router.post("/password-reset/request", status_code=202, response_model=PasswordResetRequested)
+async def request_password_reset(
+    obj_in: PasswordResetRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
+    return await auth_service.request_password_reset(
+        db, obj_in=obj_in, background_tasks=background_tasks
     )

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     SMTP_START_TLS: bool | None = None
     SMTP_TIMEOUT_SECONDS: int = 5
     PASSWORD_RESET_HOURS: int = 1
+    RESET_REQUEST_LIMIT: int = 3
+    RESET_REQUEST_WINDOW_SECONDS: int = 900
 
 
 settings = Settings()

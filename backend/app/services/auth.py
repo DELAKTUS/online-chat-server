@@ -1,7 +1,8 @@
+import logging
 from datetime import timedelta
 
 import psycopg
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,16 +12,23 @@ from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.core.security import DUMMY_HASH, hash_password, new_token, verify_password
 from app.models.user import User
+from app.repositories.password_reset import password_reset_repository
 from app.repositories.user import user_repository
 from app.repositories.user_session import user_session_repository
-from app.schemas.auth import LoginRequest
+from app.schemas.auth import LoginRequest, PasswordResetRequest, PasswordResetRequested
 from app.schemas.user import UserCreate
+from app.services.mail_client import MailUnavailable, mail_client
+
+logger = logging.getLogger(__name__)
 
 
 class AuthService:
     def __init__(self) -> None:
         self.login_limiter = RateLimiter(
             settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS
+        )
+        self.reset_limiter = RateLimiter(
+            settings.RESET_REQUEST_LIMIT, settings.RESET_REQUEST_WINDOW_SECONDS
         )
 
     async def register(self, db: AsyncSession, *, obj_in: UserCreate) -> User:
@@ -90,6 +98,46 @@ class AuthService:
         )
         await db.commit()
         return user, token
+
+    async def request_password_reset(
+        self, db: AsyncSession, *, obj_in: PasswordResetRequest, background_tasks: BackgroundTasks
+    ) -> PasswordResetRequested:
+        email = obj_in.email.strip().lower()
+        wait = self.reset_limiter.retry_after(email)
+        if wait:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many reset requests. Try again in {wait} seconds.",
+                headers={"Retry-After": str(wait)},
+            )
+        self.reset_limiter.record(email)
+        answer = PasswordResetRequested(
+            inbox_url="/mailpit/" if settings.SMTP_HOST == "mailpit" else None
+        )
+        user = await user_repository.get_by_email(db, email=email)
+        if user is None:
+            return answer
+        await password_reset_repository.delete_by_user(db, user_id=user.id)
+        token, digest = new_token()
+        await password_reset_repository.create(
+            db,
+            obj_in={
+                "user_id": user.id,
+                "token_hash": digest,
+                "expires_at": func.now() + timedelta(hours=settings.PASSWORD_RESET_HOURS),
+            },
+        )
+        await db.commit()
+        background_tasks.add_task(
+            self.send_reset_mail, user.email, f"{settings.PUBLIC_URL}/reset-password#token={token}"
+        )
+        return answer
+
+    async def send_reset_mail(self, to: str, link: str) -> None:
+        try:
+            await mail_client.send_reset(to=to, link=link)
+        except MailUnavailable:
+            logger.warning("Password reset mail could not be sent")
 
 
 auth_service = AuthService()
