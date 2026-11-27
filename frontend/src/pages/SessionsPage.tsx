@@ -1,0 +1,47 @@
+import { useQuery } from "@tanstack/react-query";
+import { client } from "../api/client";
+import { errorMessage } from "../api/errors";
+
+export default function SessionsPage() {
+  const sessions = useQuery({
+    queryKey: ["sessions"],
+    queryFn: async () => {
+      const { data, error } = await client.GET("/api/v1/sessions/", {
+        params: { query: { skip: 0, limit: 100 } },
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  return (
+    <main className="mx-auto mt-8 max-w-3xl p-4">
+      <h1 className="mb-4 text-xl font-semibold">Sessions</h1>
+      {sessions.isError && <p className="text-red-600">{errorMessage(sessions.error)}</p>}
+      {sessions.data && (
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-gray-300">
+              <th className="py-1">Browser</th>
+              <th className="py-1">IP address</th>
+              <th className="py-1">Signed in</th>
+              <th className="py-1">Expires</th>
+              <th className="py-1" />
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.data.items.map((item) => (
+              <tr key={item.id} className="border-b border-gray-200">
+                <td className="py-1">{item.client_label}</td>
+                <td className="py-1">{item.ip ?? "Unknown"}</td>
+                <td className="py-1">{new Date(item.created_at).toLocaleString()}</td>
+                <td className="py-1">{new Date(item.expires_at).toLocaleString()}</td>
+                <td className="py-1 font-semibold">{item.is_current && "Current session"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </main>
+  );
+}

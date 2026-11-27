@@ -2,9 +2,11 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import { useMe } from "./auth/useMe";
 import AppLayout from "./components/AppLayout";
 import GuestLayout from "./components/GuestLayout";
+import ChangePasswordPage from "./pages/ChangePasswordPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import SessionsPage from "./pages/SessionsPage";
 
 function GuestOnly() {
   const { data: me, isPending } = useMe();
@@ -30,6 +32,8 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/sessions" element={<SessionsPage />} />
+          <Route path="/change-password" element={<ChangePasswordPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

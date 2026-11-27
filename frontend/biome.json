@@ -1,5 +1,5 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
-  "files": { "includes": ["**", "!**/dist", "!src/api/schema.d.ts"] },
+  "files": { "includes": ["**", "!**/dist", "!src/api/schema.d.ts", "!openapi.json"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 }
 }

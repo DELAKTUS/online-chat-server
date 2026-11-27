@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Outlet, useNavigate } from "react-router";
+import { Link, Outlet, useNavigate } from "react-router";
 import { client } from "../api/client";
 
 export default function AppLayout() {
@@ -20,9 +20,13 @@ export default function AppLayout() {
     <>
       <header className="flex items-center justify-between border-b border-gray-300 px-4 py-2">
         <span className="text-lg font-semibold">Chat</span>
-        <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-          Sign out
-        </button>
+        <nav className="flex items-center gap-4">
+          <Link to="/sessions">Sessions</Link>
+          <Link to="/change-password">Change password</Link>
+          <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+            Sign out
+          </button>
+        </nav>
       </header>
       <Outlet />
     </>
