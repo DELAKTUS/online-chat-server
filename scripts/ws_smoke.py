@@ -9,6 +9,7 @@ import uuid
 
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
+from websockets.typing import Origin
 
 BASE = "http://web"
 RUN = int(time.time())
@@ -56,7 +57,7 @@ def require(step: str, condition: bool, detail: object) -> None:
 
 def open_socket(browser: Browser, origin: str = BASE):
     return connect(
-        "ws://web/ws", origin=origin, additional_headers={"Cookie": browser.cookie_header()}
+        "ws://web/ws", origin=Origin(origin), additional_headers={"Cookie": browser.cookie_header()}
     )
 
 
@@ -129,7 +130,11 @@ async def main() -> None:
             while True:
                 await asyncio.wait_for(socket_a2.recv(), 2)
         except ConnectionClosed as closed:
-            require("A2's socket closed with 4401", closed.rcvd.code == 4401, closed.rcvd)
+            require(
+                "A2's socket closed with 4401",
+                closed.rcvd is not None and closed.rcvd.code == 4401,
+                closed.rcvd,
+            )
         except TimeoutError:
             sys.exit("FAIL A2's socket stayed open")
 
