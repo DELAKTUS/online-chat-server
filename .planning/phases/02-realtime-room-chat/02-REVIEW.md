@@ -94,10 +94,10 @@ files_reviewed_list:
   - scripts/explain_plans.py
   - scripts/ws_smoke.py
 findings:
-  critical: 1
-  warning: 4
+  critical: 0
+  warning: 0
   info: 6
-  total: 11
+  total: 6
   necessity: 2
 status: issues_found
 ---
@@ -111,56 +111,15 @@ status: issues_found
 
 ## Summary
 
-Reviewed the realtime room-chat backend (hub, WebSocket endpoint, message/room/chat services, repositories, migrations), the React client (socket, cache patching, chat UI) and the smoke/EXPLAIN scripts. The core design holds up: per-chat `seq` allocation under a row lock, seq-keyed cache merge, handshake/revoke ordering through the per-user lock, Origin check with nginx `$http_host`, and post-commit publish via `run_after_commit`. No structural-findings block was supplied and no necessity reference problems occurred (reference was read). `necessity-review.md` was read; two necessity findings are included (Info, judgment-based).
+Re-review (iteration 2) after commits 6a9b370, 7b30fe4, 2098f23, 544a961, 9476095. Each fix was traced against the code and its test.
 
-Main concerns: a WebSocket stays authorized after its session expires; the sign-out flow and the client store leak state across users; failed catch-up after reconnect leaves a permanent hole in a chat's message list.
+- CR-01 resolved: `call_later` timer in `ws.py` closes the connection through `hub.close(connection, 4401)` at session expiry. `hub.close` is synchronous, so `call_later` is valid. The timer is created right before the `try` with no await in between, and cancelled in `finally` on every exit path. The new test (0.5 s expiry, expects code 4401) fails if the timer is removed. Sessions have fixed expiry (no sliding refresh), so the timer cannot close a still-valid session. Clock skew between app and DB moves the close by at most the skew.
+- WR-01 resolved (ruled alternative): `stopSocket()` stays first; `onError` restarts via `startSocket`. If the logout actually succeeded server-side and only the response was lost, the new handshake is refused, the client retries, gets 401 from `/users/me` and ends the session cleanly.
+- WR-02 resolved: `dropOtherUsersData` resets the store; its only callers are `useLogin` and sign-out. `/login` redirects when signed in, so the reset cannot hit a live socket's `status`.
+- WR-03 resolved: `resetQueries` refetches the observed query from scratch; the test observes the query and fails if the catch is a no-op. A 403/404 on the refetch flows into the existing `lostAccess` redirect.
+- WR-04 resolved (ruled alternative): the only source of a 409 on message send is `uq_messages_client_msg` (`services/message.py:34-38`), so dropping the pending row after the resync is sound. A failing resync still lands in the `catch` and marks the row failed, and a retry repeats the 409 path.
 
-## Critical Issues
-
-### CR-01: WebSocket stays authorized after the session expires
-
-**File:** `backend/app/realtime/ws.py:24-47` (also `backend/app/services/auth.py:120`)
-**Issue:** The session cookie is resolved once at handshake (`expires_at > now()`). Nothing re-checks expiry afterwards. Sockets are closed only on logout, session deletion and password reset. A session with `SESSION_SHORT_HOURS` lifetime (or a stolen/forgotten one) keeps receiving every `message.created`, `member.*` event of all its rooms for as long as the TCP connection lives. REST calls on the same session return 401, so the two channels disagree on who is authenticated. `delete_expired_by_user` at login deletes expired rows without closing their sockets either. The frontend keeps the socket alive indefinitely (it only re-checks `/users/me` when reconnecting).
-**Fix:** Record `expires_at` on `Connection` and close with 4401 when it passes, for example in `ws.py` after resolving the session:
-```python
-connection = Connection(websocket, user_id=session.user_id, session_id=session.id)
-delay = (session.expires_at - datetime.now(UTC)).total_seconds()
-expiry = asyncio.get_running_loop().call_later(max(delay, 0), hub.close, connection, 4401)
-...
-finally:
-    expiry.cancel()
-```
-Add a test that a connection whose session is expired is closed with 4401.
-
-## Warnings
-
-### WR-01: Sign-out stops the socket before the logout request succeeds
-
-**File:** `frontend/src/components/AppLayout.tsx:21-25`
-**Issue:** `mutationFn` calls `stopSocket()` first, then `POST /auth/logout`. If the request fails (network error, 5xx), the user stays signed in with no socket, `session` is null in `socket.ts`, and the effect that calls `startSocket` depends only on `[queryClient, meId]`, so it never restarts. Live delivery silently stops until a full reload; the status banner stays at its last value.
-**Fix:** Stop the socket in `onSuccess` (or `onSettled` only on success), after the logout call returns without error:
-```ts
-mutationFn: async () => { const { error } = await client.POST("/api/v1/auth/logout"); if (error) throw error; },
-onSuccess: () => { stopSocket(); dropOtherUsersData(queryClient); ... }
-```
-
-### WR-02: Client store survives sign-out; the next user inherits another user's unsent messages
-
-**File:** `frontend/src/state/chatStore.ts:20-49`, `frontend/src/auth/useMe.ts:4-6`, `frontend/src/components/AppLayout.tsx:26-29`
-**Issue:** `dropOtherUsersData` clears only the React Query cache. The zustand store (`pending`, `revoked`, `status`) is never reset. On sign-out followed by sign-in as another user without a page reload, `pending[chatId]` still holds user A's failed or in-flight messages. If the new user opens the same chat id, MessageRow shows them as "You: ... Not sent" with a Retry button that posts A's text as the new user. `revoked[chatId]` also persists and is never cleared on rejoin, so a later redirect for the same chat shows a stale "You left #name" notice.
-**Fix:** Add a `reset` action (`set(initialState)`) and call it from `dropOtherUsersData`/sign-out; clear `revoked[chatId]` when the chat reappears in the chat list.
-
-### WR-03: Failed catch-up after reconnect is swallowed and the gap never heals
-
-**File:** `frontend/src/ws/socket.ts:37`, `frontend/src/chats/messages.ts:55-67`
-**Issue:** `resyncMessages(...).catch(() => undefined)` discards any error (network blip right after reconnect, 5xx). Live events then keep appending newer messages to the cache. The next resync asks for `after_seq = items.at(-1).seq`, i.e. the newest cached message, so the messages missed in between are never requested again. The list silently has a hole until the query is garbage collected.
-**Fix:** On resync failure drop the chat's cache so it refetches from scratch (`queryClient.removeQueries({ queryKey: messagesKey(chatId), exact: true })`), or retry the resync with backoff; do not leave a partially merged cache.
-
-### WR-04: Duplicate-send recovery can leave a message stuck in "sending"
-
-**File:** `frontend/src/pages/ChatPage.tsx:63`, `backend/app/services/message.py:34-38`
-**Issue:** A repeated `client_msg_id` returns 409 instead of the stored message. The client recovers only through `resyncMessages`, which returns immediately when the chat has no cache (`if (!cache) return`, e.g. removed by a membership event or GC while the request was in flight) and otherwise depends on the stored message appearing in the resync window. In those cases the pending row stays "sending" forever with no retry.
-**Fix:** Make the endpoint idempotent: on `uq_messages_client_msg` violation, roll back, load the existing row by `(chat_id, author_id, client_msg_id)` and return it with 200/201, so `post()` reconciles it through the normal `data` branch and the 409 branch can be deleted.
+No new Critical or Warning defect found in the fix commits or the rest of the scope. The six Info findings from the previous pass still stand (Info is out of fix scope). `necessity-review.md` was read earlier; two of the Info items are necessity findings. No structural-findings block was supplied.
 
 ## Info
 
