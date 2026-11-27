@@ -1,8 +1,10 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { client } from "../api/client";
+import { useChatStore } from "../state/chatStore";
 
 export function dropOtherUsersData(queryClient: QueryClient) {
   queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" });
+  useChatStore.setState(useChatStore.getInitialState());
 }
 
 export function useMe() {

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { useChatStore } from "./state/chatStore";
 import { FakeWebSocket } from "./test-setup";
 import { jsonResponse, renderAt } from "./test-utils";
 import { stopSocket } from "./ws/socket";
@@ -190,6 +191,22 @@ describe("App routes", () => {
     await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(2));
     expect(FakeWebSocket.instances[0].closeCode).toBe(1000);
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+
+  it("resets the chat store on sign out", async () => {
+    answerMe(alice);
+    renderAt(<App />, "/");
+    await screen.findByRole("button", { name: "Sign out" });
+    useChatStore.setState({
+      pending: { 7: [{ client_msg_id: "x", text: "secret", status: "failed" }] },
+      revoked: { 7: "You left" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(useChatStore.getState().pending).toEqual({});
+    expect(useChatStore.getState().revoked).toEqual({});
   });
 
   it("drops cached per-user data on sign out", async () => {
