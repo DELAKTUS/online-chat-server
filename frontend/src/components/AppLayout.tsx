@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { DropdownMenu } from "radix-ui";
 import { Link, Outlet, useNavigate } from "react-router";
 import { client } from "../api/client";
-import { dropOtherUsersData } from "../auth/useMe";
+import { dropOtherUsersData, useMe } from "../auth/useMe";
 
 export default function AppLayout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { data: me } = useMe();
   const signOut = useMutation({
     mutationFn: async () => {
       const { error } = await client.POST("/api/v1/auth/logout");
@@ -19,18 +21,47 @@ export default function AppLayout() {
   });
 
   return (
-    <>
-      <header className="flex items-center justify-between border-b border-gray-300 px-4 py-2">
-        <span className="text-lg font-semibold">Chat</span>
-        <nav className="flex items-center gap-4">
+    <div className="flex h-screen flex-col">
+      <header className="flex items-center gap-4 border-b border-gray-300 px-4 py-2">
+        <Link to="/" className="font-semibold">
+          ChatLogo
+        </Link>
+        <nav className="flex flex-1 items-center gap-4">
+          <Link to="/public-rooms">Public Rooms</Link>
+          <Link to="/private-rooms">Private Rooms</Link>
+          <Link to="/contacts">Contacts</Link>
           <Link to="/sessions">Sessions</Link>
-          <Link to="/change-password">Change password</Link>
-          <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-            Sign out
-          </button>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button type="button">Profile ▼</button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="start"
+                className="min-w-40 border border-gray-300 bg-white py-1"
+              >
+                <DropdownMenu.Label className="px-3 py-1 text-sm">
+                  {me?.username}
+                </DropdownMenu.Label>
+                <DropdownMenu.Item
+                  className="cursor-pointer px-3 py-1 outline-none data-highlighted:bg-gray-100"
+                  onSelect={() => navigate("/profile")}
+                >
+                  Change password
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </nav>
+        <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+          Sign out
+        </button>
       </header>
-      <Outlet />
-    </>
+      <div className="flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-auto">
+          <Outlet />
+        </div>
+      </div>
+    </div>
   );
 }

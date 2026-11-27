@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, renderAt } from "../test-utils";
-import ChangePasswordPage from "./ChangePasswordPage";
+import ProfilePage from "./ProfilePage";
 
 const assign = vi.fn();
 vi.stubGlobal("location", { ...window.location, assign });
@@ -17,17 +17,18 @@ function fillAndSubmit(current: string, next: string, confirm: string) {
   fireEvent.click(screen.getByRole("button", { name: "Change password" }));
 }
 
-describe("ChangePasswordPage", () => {
+describe("ProfilePage", () => {
   it("shows the three labelled fields", () => {
-    renderAt(<ChangePasswordPage />);
+    renderAt(<ProfilePage />);
 
+    expect(screen.getByRole("heading", { name: "Profile" })).toBeTruthy();
     expect(field("Current password")).toBeTruthy();
     expect(field("New password")).toBeTruthy();
     expect(field("Confirm new password")).toBeTruthy();
   });
 
   it("refuses a mismatch without sending", () => {
-    renderAt(<ChangePasswordPage />);
+    renderAt(<ProfilePage />);
 
     fillAndSubmit("oldpassword", "newpassword", "different1");
 
@@ -36,7 +37,7 @@ describe("ChangePasswordPage", () => {
   });
 
   it("refuses a 7-character new password without sending", () => {
-    renderAt(<ChangePasswordPage />);
+    renderAt(<ProfilePage />);
 
     fillAndSubmit("oldpassword", "short12", "short12");
 
@@ -48,7 +49,7 @@ describe("ChangePasswordPage", () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({ detail: "Current password is incorrect" }, 403),
     );
-    renderAt(<ChangePasswordPage />);
+    renderAt(<ProfilePage />);
 
     fillAndSubmit("wrongpass1", "newpassword", "newpassword");
 
@@ -59,7 +60,7 @@ describe("ChangePasswordPage", () => {
 
   it("confirms a 204 and empties the fields", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
-    renderAt(<ChangePasswordPage />);
+    renderAt(<ProfilePage />);
 
     fillAndSubmit("oldpassword", "newpassword", "newpassword");
 

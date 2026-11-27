@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
 
-export default function ChangePasswordPage() {
+export default function ProfilePage() {
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -38,8 +38,9 @@ export default function ChangePasswordPage() {
   const errorText = formError ?? (change.isError ? errorMessage(change.error) : null);
 
   return (
-    <main className="mx-auto mt-16 max-w-sm rounded border border-gray-300 p-6">
-      <h1 className="mb-4 text-xl font-semibold">Change password</h1>
+    <main className="max-w-sm p-4">
+      <h1 className="mb-4 text-xl font-semibold">Profile</h1>
+      <h2 className="mb-2 font-semibold">Change password</h2>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label htmlFor="current" className="flex flex-col gap-1">
           Current password
