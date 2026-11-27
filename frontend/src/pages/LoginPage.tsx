@@ -21,6 +21,9 @@ export default function LoginPage() {
       {params.get("session") === "ended" && (
         <p className="mb-3">Your session has ended. Sign in again.</p>
       )}
+      {params.get("reset") === "done" && (
+        <p className="mb-3">Password changed. Sign in with your new password.</p>
+      )}
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label htmlFor="email" className="flex flex-col gap-1">
           Email
