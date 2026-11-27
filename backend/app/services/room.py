@@ -65,6 +65,56 @@ class RoomService:
         await run_after_commit(after_commit)
         return room
 
+    async def join_write_step(
+        self, db: AsyncSession, *, chat_id: int, user: User
+    ) -> tuple[Room, AfterCommit]:
+        room = await room_repository.get_for_update(db, chat_id=chat_id)
+        if room is None:
+            raise HTTPException(status_code=404, detail="Room not found")
+        refusal = await policy.join_refusal(db, room=room, user_id=user.id)
+        if refusal:
+            raise HTTPException(status_code=403, detail=refusal)
+        membership = await chat_member_repository.create(
+            db,
+            obj_in={
+                "chat_id": chat_id,
+                "user_id": user.id,
+                "role": "member",
+                "last_read_seq": await chat_repository.last_seq(db, chat_id=chat_id),
+            },
+        )
+        member = Member(
+            chat_id=chat_id,
+            user_id=user.id,
+            username=user.username,
+            role=MemberRole.member,
+            joined_at=membership.joined_at,
+        )
+
+        async def after_commit() -> None:
+            topic = f"chat:{chat_id}"
+            hub.subscribe_user(member.user_id, topic)
+            hub.publish(topic, MemberJoined(member=member))
+
+        return room, after_commit
+
+    async def join_room(self, db: AsyncSession, *, chat_id: int, user: User) -> Room:
+        try:
+            room, after_commit = await self.join_write_step(db, chat_id=chat_id, user=user)
+            await db.commit()
+        except IntegrityError as exc:
+            await db.rollback()
+            if (
+                isinstance(exc.orig, psycopg.Error)
+                and exc.orig.diag.constraint_name == "pk_chat_members"
+            ):
+                raise HTTPException(
+                    status_code=409, detail="You are already a member of this room"
+                ) from exc
+            raise
+        await run_after_commit(after_commit)
+        return room
+
     async def list_catalog(
         self, db: AsyncSession, *, q: str, skip: int, limit: int, user: User
     ) -> tuple[list[CatalogRoom], int]:

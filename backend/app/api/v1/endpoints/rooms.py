@@ -21,6 +21,15 @@ async def create_room(
     return await room_service.create_room(db, obj_in=obj_in, user=user)
 
 
+@router.post("/{chat_id}/join", response_model=RoomSchema, status_code=201)
+async def join_room(
+    chat_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    return await room_service.join_room(db, chat_id=chat_id, user=user)
+
+
 @router.get("/", response_model=PaginatedResponse[CatalogRoom])
 async def list_catalog(
     q: str = Query("", max_length=100),

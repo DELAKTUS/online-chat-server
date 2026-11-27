@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.chat import Chat
@@ -9,6 +9,9 @@ from app.repositories.base import BaseRepository
 class ChatRepository(BaseRepository[Chat, BaseModel, BaseModel]):
     def __init__(self) -> None:
         super().__init__(Chat)
+
+    async def last_seq(self, db: AsyncSession, *, chat_id: int) -> int:
+        return (await db.execute(select(Chat.last_seq).where(Chat.id == chat_id))).scalar_one()
 
     async def next_seq(self, db: AsyncSession, *, chat_id: int) -> int:
         stmt = (

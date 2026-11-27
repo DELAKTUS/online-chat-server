@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.room import Room
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room_ban import room_ban_repository
 
@@ -18,3 +19,11 @@ async def can_post(db: AsyncSession, *, user_id: int, chat_id: int) -> bool:
 
 async def banned_room_ids(db: AsyncSession, *, user_id: int, chat_ids: list[int]) -> set[int]:
     return await room_ban_repository.banned_chat_ids(db, user_id=user_id, chat_ids=chat_ids)
+
+
+async def join_refusal(db: AsyncSession, *, room: Room, user_id: int) -> str | None:
+    if room.visibility == "private":
+        return "This room can be joined only by invitation"
+    if await banned_room_ids(db, user_id=user_id, chat_ids=[room.chat_id]):
+        return "You are banned from this room"
+    return None

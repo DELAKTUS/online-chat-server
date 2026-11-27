@@ -23,6 +23,15 @@ class RoomRepository(BaseRepository[Room, BaseModel, BaseModel]):
     def __init__(self) -> None:
         super().__init__(Room)
 
+    async def get_for_update(self, db: AsyncSession, *, chat_id: int) -> Room | None:
+        stmt = (
+            select(Room)
+            .where(Room.chat_id == chat_id)
+            .options(joinedload(Room.owner))
+            .with_for_update(of=Room)
+        )
+        return await db.scalar(stmt)
+
     async def list_public(self, db: AsyncSession, *, q: str, skip: int, limit: int) -> list[Room]:
         stmt = (
             select(Room)
