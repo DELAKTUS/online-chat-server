@@ -22,7 +22,7 @@ export default function AppLayout() {
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex items-center gap-4 border-b border-gray-300 px-4 py-2">
+      <header className="flex items-center gap-4 border-b border-line px-4 py-2 text-accent">
         <Link to="/" className="font-semibold">
           ChatLogo
         </Link>
@@ -38,13 +38,13 @@ export default function AppLayout() {
             <DropdownMenu.Portal>
               <DropdownMenu.Content
                 align="start"
-                className="min-w-40 border border-gray-300 bg-white py-1"
+                className="min-w-40 border border-line bg-white py-1"
               >
                 <DropdownMenu.Label className="px-3 py-1 text-sm">
                   {me?.username}
                 </DropdownMenu.Label>
                 <DropdownMenu.Item
-                  className="cursor-pointer px-3 py-1 outline-none data-highlighted:bg-gray-100"
+                  className="cursor-pointer px-3 py-1 outline-none data-highlighted:bg-panel"
                   onSelect={() => navigate("/profile")}
                 >
                   Change password

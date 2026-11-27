@@ -38,6 +38,57 @@ describe("App routes", () => {
     },
   );
 
+  it("lists the menu labels in order", async () => {
+    answerMe(alice);
+    renderAt(<App />, "/sessions");
+
+    const header = (await screen.findByRole("banner")) as HTMLElement;
+    const labels = [...header.querySelectorAll("a, button")].map((item) => item.textContent);
+
+    expect(labels).toEqual([
+      "ChatLogo",
+      "Public Rooms",
+      "Private Rooms",
+      "Contacts",
+      "Sessions",
+      "Profile ▼",
+      "Sign out",
+    ]);
+  });
+
+  it("opens the Profile page through the dropdown", async () => {
+    answerMe(alice);
+    renderAt(<App />, "/");
+
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Profile ▼" }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse",
+    });
+    expect(await screen.findByText("alice")).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Change password" }));
+
+    expect(await screen.findByRole("heading", { name: "Profile" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Change password" })).toBeTruthy();
+  });
+
+  it.each([
+    ["/private-rooms", "Private rooms are listed in the sidebar under ROOMS."],
+    ["/contacts", "No contacts yet"],
+  ])("shows the placeholder line at %s", async (path, text) => {
+    answerMe(alice);
+    renderAt(<App />, path);
+
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it("sends the removed password path to the home screen", async () => {
+    answerMe(alice);
+    renderAt(<App />, "/change-password");
+
+    expect(await screen.findByText("Signed in as alice")).toBeTruthy();
+  });
+
   it("signs out and returns to the Sign in screen", async () => {
     answerMe(alice);
     renderAt(<App />, "/");

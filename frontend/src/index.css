@@ -1,1 +1,15 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text-base: 14px;
+  --text-sm: 13px;
+  --color-accent: #1d6fdc;
+  --color-panel: #f3f4f6;
+  --color-line: #d1d5db;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+}
