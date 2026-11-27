@@ -1,0 +1,211 @@
+# Requirements: Online Chat Server
+
+**Defined:** 2026-11-27
+**Core Value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
+
+## v1 Requirements
+
+Requirements for the jam submission. Each maps to roadmap phases. The source document is `.planning/reference/requirements-v4.txt`.
+
+### Accounts and Authentication
+
+- [ ] **AUTH-01**: User can register with an email, a password and a username; no email verification is required
+- [ ] **AUTH-02**: Registration is refused when the email or the username is already taken (compared without regard to letter case)
+- [ ] **AUTH-03**: A username is 3–32 characters from `a-z`, `0-9`, `.`, `_`, `-`, so that it also works as a Jabber address, and it cannot be changed after registration
+- [ ] **AUTH-04**: User can sign in with email and password
+- [ ] **AUTH-05**: User stays signed in after closing and reopening the browser; the sign-in form has a "Keep me signed in" checkbox, checked by default, and unchecking it ends the login when the browser closes
+- [ ] **AUTH-06**: User can sign out, which ends only the current browser session; sessions in other browsers stay signed in
+- [ ] **AUTH-07**: User can request a password reset by email and set a new password through the emailed link, which works once and expires
+- [ ] **AUTH-08**: Signed-in user can change their password after entering the current one
+- [ ] **AUTH-09**: Passwords are stored only in hashed form
+- [ ] **AUTH-10**: User can delete their account: the account is removed, every room they own is deleted with all its messages, files and images, and their membership in other rooms is removed
+- [ ] **AUTH-11**: After an account is deleted, that user's messages in other users' rooms and in personal dialogs remain and show the author as "deleted user"
+- [ ] **AUTH-12**: Repeated failed sign-in attempts and repeated password reset requests are rate limited
+
+### Sessions
+
+- [ ] **SESS-01**: User can view a list of their active sessions with browser and IP details, with the current session marked
+- [ ] **SESS-02**: User can log out selected sessions from that list; a logged-out session loses access at once, including its open chat connections
+- [ ] **SESS-03**: A session stays valid until the user logs it out or it expires; there is no logout for inactivity
+- [ ] **SESS-04**: A password reset logs out all of the user's sessions; a password change keeps the other sessions signed in
+
+### Presence
+
+- [ ] **PRES-01**: User sees every contact and every room member as online, AFK or offline
+- [ ] **PRES-02**: A user appears online while they are active in at least one open browser tab
+- [ ] **PRES-03**: A user appears AFK only when none of their open tabs has had any interaction for more than 1 minute
+- [ ] **PRES-04**: A user appears offline only when they have no open tab with the application
+- [ ] **PRES-05**: A presence change is visible to other users within 2 seconds
+
+### Contacts and Friends
+
+- [ ] **FRND-01**: User has a personal friend list, shown as the contacts list with each friend's presence
+- [ ] **FRND-02**: User can send a friend request to a username, with an optional text
+- [ ] **FRND-03**: User can send a friend request from the member list of a room
+- [ ] **FRND-04**: The recipient can accept or decline a friend request; the two users become friends only on acceptance
+- [ ] **FRND-05**: User can remove a friend from their friend list
+- [ ] **FRND-06**: User can ban another user; the ban ends their friendship, and the banned user can no longer send them personal messages, friend requests or room invitations
+- [ ] **FRND-07**: After a user-to-user ban, the existing personal message history stays visible to both users and is read-only
+- [ ] **FRND-08**: User can lift a ban they placed
+- [ ] **FRND-09**: Two users can exchange personal messages only while they are friends and neither has banned the other
+
+### Chat Rooms
+
+- [ ] **ROOM-01**: User can create a room with a unique name, a description and a visibility of public or private, and becomes its owner
+- [ ] **ROOM-02**: User can browse a catalog of public rooms showing each room's name, description and current number of members
+- [ ] **ROOM-03**: User can search the public room catalog by text
+- [ ] **ROOM-04**: User can join any public room unless they are banned from it
+- [ ] **ROOM-05**: A private room does not appear in the catalog and can be joined only through an invitation
+- [ ] **ROOM-06**: A room member can invite another user to a private room by username; the invited user sees the invitation and accepts or declines it
+- [ ] **ROOM-07**: User can leave a room they are a member of; the owner cannot leave their own room
+- [ ] **ROOM-08**: The owner can delete the room, which permanently deletes all its messages, files and images
+- [ ] **ROOM-09**: The owner can change the room's name, description and visibility; making a room private keeps its current members
+
+### Room Roles and Moderation
+
+- [ ] **MOD-01**: Each room has exactly one owner, who is always an admin and cannot lose admin rights
+- [ ] **MOD-02**: An admin can give admin rights to a room member
+- [ ] **MOD-03**: An admin can remove admin rights from another admin, but not from the owner
+- [ ] **MOD-04**: An admin can delete any message in the room
+- [ ] **MOD-05**: An admin can remove a member from the room; a removed member is banned and cannot rejoin until taken off the ban list
+- [ ] **MOD-06**: An admin can ban a member from the room
+- [ ] **MOD-07**: An admin can view the room's banned users with who banned each one and when
+- [ ] **MOD-08**: An admin can remove a user from the room's ban list
+- [ ] **MOD-09**: A user who loses access to a room at once loses its messages, files and images in the interface, in direct requests and on already open connections
+
+### Messaging
+
+- [ ] **MSG-01**: A room member can send a message of plain or multiline UTF-8 text with emoji, up to 3 KB
+- [ ] **MSG-02**: A personal dialog works like a room with exactly two participants and the same message and attachment features, without admins
+- [ ] **MSG-03**: User can reply to a message; the reply shows the original message quoted, or a "message deleted" note when the original is gone
+- [ ] **MSG-04**: User can edit their own message; an edited message shows a gray "edited" mark
+- [ ] **MSG-05**: User can delete their own message
+- [ ] **MSG-06**: Messages are stored persistently and shown in chronological order
+- [ ] **MSG-07**: User can scroll back through old history, which loads as they scroll, and it stays usable in a chat with 10,000 or more messages
+- [ ] **MSG-08**: Messages sent while a user was offline are shown when the user next opens the application
+- [ ] **MSG-09**: A sent message reaches online recipients within 3 seconds
+- [ ] **MSG-10**: After a lost connection is restored, the user sees every message sent in the meantime, each exactly once
+- [ ] **MSG-11**: User sees when another participant of the open chat is typing
+
+### Attachments
+
+- [ ] **ATT-01**: User can attach images and files of any type to a message with an upload button
+- [ ] **ATT-02**: User can attach an image or file by pasting it into the message input
+- [ ] **ATT-03**: User can attach a file by dragging it onto the chat
+- [ ] **ATT-04**: An attachment keeps its original file name, and the sender can add an optional comment to it
+- [ ] **ATT-05**: A file larger than 20 MB or an image larger than 3 MB is refused with a clear message
+- [ ] **ATT-06**: An attachment can be viewed or downloaded only by current members of its room or the two participants of its personal dialog
+- [ ] **ATT-07**: A file stays stored after its uploader loses access to the room; the uploader can then no longer see, download or manage it
+- [ ] **ATT-08**: Uploaded files are stored on the server's local file system and survive a restart
+- [ ] **ATT-09**: Images are shown inside the message; other files are shown as a card with name and comment and are downloaded instead of opened in the browser
+
+### Notifications
+
+- [ ] **NOTF-01**: A room with unread messages shows an unread indicator next to its name
+- [ ] **NOTF-02**: A contact with unread personal messages shows an unread indicator next to their name
+- [ ] **NOTF-03**: The unread indicator of a chat clears when the user opens that chat
+- [ ] **NOTF-04**: The browser tab title shows the number of unread messages
+
+### User Interface
+
+- [ ] **UI-01**: Sign in, register and forgot-password screens follow the wireframes, including the confirm-password field on registration
+- [ ] **UI-02**: The main screen has a top menu (Public Rooms, Private Rooms, Contacts, Sessions, Profile, Sign out), the rooms and contacts list on the left, messages in the centre, the message input at the bottom and the room members panel on the right
+- [ ] **UI-03**: After the user enters a room, the room list compacts accordion-style
+- [ ] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
+- [ ] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
+- [ ] **UI-06**: The message input supports multiline text, an emoji picker, attaching files and a "replying to" chip that can be cancelled
+- [ ] **UI-07**: Admin actions are reached from menus and performed in modal dialogs, with a "Manage room" dialog holding the tabs Members, Admins, Banned users, Invitations and Settings
+- [ ] **UI-08**: The application looks like a classic web chat, not a social network or collaboration suite
+
+### Capacity and Reliability
+
+- [ ] **PERF-01**: The server supports 300 simultaneously connected users
+- [ ] **PERF-02**: A single room works with up to 1000 participants
+- [ ] **PERF-03**: A user can belong to any number of rooms; the system is sized for about 20 rooms and 50 contacts per user
+- [ ] **PERF-04**: Messages remain stored and available across restarts, for years
+- [ ] **PERF-05**: Membership, room bans, file access rights, message history and owner/admin rights stay consistent when actions happen at the same time
+
+### Delivery
+
+- [ ] **DEPL-01**: `docker compose up` in the repository root builds and starts the whole application from a fresh clone with no other setup
+- [ ] **DEPL-02**: The project is published in a public GitHub repository
+- [ ] **DEPL-03**: Password reset mail arrives in a mail catcher inbox that a reviewer opens in the browser; real SMTP is used instead when its environment variables are set
+- [ ] **DEPL-04**: The README gives the run steps, the ports and the credentials a reviewer needs
+- [ ] **DEPL-05**: A documented command or environment flag creates demo data: demo users, a public room with 10,000 or more messages and a pending friend request; nothing is created by default
+
+### Jabber (XMPP)
+
+- [ ] **XMPP-01**: User can log in from a Jabber client with their web username and password
+- [ ] **XMPP-02**: Jabber users on the same server can exchange one-to-one messages and see each other's presence
+- [ ] **XMPP-03**: Public rooms can be joined from a Jabber client as multi-user chats
+- [ ] **XMPP-04**: Personal messages sent from Jabber clients obey the same friends-only and ban rules as the web application
+- [ ] **XMPP-05**: Two servers started by docker compose federate: a user on server A and a user on server B can exchange messages in both directions
+- [ ] **XMPP-06**: A load test, started by one documented command, connects 50 or more clients to server A and 50 or more to server B, sends messages A to B and back, and reports how many were delivered and how fast
+- [ ] **XMPP-07**: A site admin account is created at first start from environment variables, with documented default credentials
+- [ ] **XMPP-08**: The site admin can open a connection dashboard that lists the connected Jabber clients and the server-to-server links
+- [ ] **XMPP-09**: The site admin can view federation traffic statistics taken from real measurements
+- [ ] **XMPP-10**: The Jabber server is ejabberd running as a container, and the load test and bridge code use the slixmpp Python library
+- [ ] **XMPP-11**: A message sent from the web interface reaches the recipient's Jabber client, and a message sent from a Jabber client appears in the web interface (time-boxed attempt; if it is dropped, the README states the supported level)
+
+## v2 Requirements
+
+Deferred. Tracked but not in the current roadmap.
+
+### Notifications
+
+- **NOTF-05**: User receives desktop notifications for messages in chats that are not in focus
+
+### Messaging
+
+- **MSG-12**: User can search messages within a chat
+- **MSG-13**: User can mention another user and see mentions highlighted
+- **MSG-14**: User can jump to the first unread message of a chat
+
+### Attachments
+
+- **ATT-10**: Images are shown as thumbnails with a full-size viewer
+
+### Jabber (XMPP)
+
+- **XMPP-12**: Web user can add a user of another server as a contact
+- **XMPP-13**: Users of another server can join rooms across federation
+- **XMPP-14**: Jabber clients get message archive, offline storage, message carbons, stream resumption and typing states
+
+## Out of Scope
+
+Explicitly excluded. Documented to prevent scope creep.
+
+| Feature | Reason |
+|---------|--------|
+| Email verification at registration | The source document says it is not required |
+| Forced periodic password change | The source document says it is not required |
+| Automatic logout on inactivity | The source document says it is not required |
+| Recovery of deleted messages | The source document says it is not required |
+| Changing a username | The source document makes the username immutable |
+| Reactions, threads, polls, pinned messages, stickers | The application must resemble a classic web chat, not a social network or collaboration suite |
+| Voice or video calls, screen sharing | Not in the source document |
+| End-to-end encryption | Conflicts with server-side history, offline delivery and admin deletion |
+| OAuth, social login, single sign-on | Reviewers must not need outside accounts |
+| Cloud or object storage for files | The source document requires the local file system |
+| Rich text or markdown messages, link previews | Not in the source document; adds sanitising risk |
+| Redis, a message broker or several backend workers | One process covers 300 users; extra services are extra ways to fail on a reviewer's machine |
+| User profiles with avatars, bios or status text | Not in the source document |
+| Room roles beyond owner, admin and member | The source document defines exactly three |
+| An XMPP server written in Python | Research found no usable library; ejabberd is used instead |
+| Jabber features beyond this list (OMEMO, HTTP file upload, PubSub, Jingle) | Not required by the source document |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+
+**Coverage:**
+- v1 requirements: 101 total
+- Mapped to phases: 0
+- Unmapped: 101 ⚠️
+
+---
+*Requirements defined: 2026-11-27*
+*Last updated: 2026-11-27 after initial definition*

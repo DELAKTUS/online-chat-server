@@ -125,12 +125,9 @@ A reviewer runs `docker compose up` in the repository root and every core requir
   - Stage 2, core functionality: chat rooms, room members, permissions, main page, private chats.
   - The rest: attachments, remove-user functionality, UI/UX polishing.
 - **The jam is about driving AI agents.** The source notes that Jabber support is "rather integration than coding" with an existing library, but may be challenging for an AI agent.
-- **Open points in the source, to settle during phase discussion:**
-  - Section 4.1.1 says rooms and contacts are on the right; the wireframe draws that column on the left (labelled "RIGHT SIDEBAR") with members/context on the right.
-  - "Message queues on server" in Stage 1 is not explained further.
-  - The wireframe shows a "Make admin" action; section 2.4.7 lists only removing admin status.
-  - The wireframe's Settings tab edits room name, description and visibility; section 2 does not describe editing a room.
-  - The sign-in wireframe has a "Keep me signed in" checkbox; section 2.1.3 only requires persistent login.
+- **Open point in the source, to settle during phase discussion:** "Message queues on server" in Stage 1 is not explained further. Research reads it as a bounded outbound queue per connection inside the backend process, with no external broker.
+- **Differences between the source text and its wireframes** are settled in Key Decisions and `.planning/REQUIREMENTS.md`: sidebar side, "Make admin", room settings editing, "Keep me signed in".
+- **Research** is in `.planning/research/`; start with `SUMMARY.md`.
 - **Repository state at initialization:** greenfield. It holds only agent rules (`AGENTS.md`, `CLAUDE.md`) and one hook.
 
 ## Constraints
@@ -155,6 +152,15 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Frontend as a React + TypeScript single-page app | User's choice | — Pending |
 | Password reset mail through a mail catcher by default, real SMTP by environment variables | Reviewers run it with no mail account | — Pending |
 | "Done" is judged by reviewers running `docker compose up` and clicking through the requirements | The jam's submission rule | — Pending |
+| Jabber runs on ejabberd as a separate container, with the slixmpp Python library for the load test and bridge | Research found no usable XMPP server written in Python; the user accepted this reading of "use a Jabber library" | — Pending |
+| Jabber scope: client login, one-to-one messaging, public rooms as multi-user chats, federation, load test, admin screens, and a time-boxed web-to-Jabber bridge | User's choice; research rates the bridge as the largest scope risk, so it may be dropped with the level stated in the README | — Pending |
+| Personal messages from Jabber clients obey the friends-only and ban rules | User's choice; otherwise Jabber bypasses sections 2.3.5 and 2.3.6 | — Pending |
+| The site admin for the Jabber screens is an account seeded from environment variables | The source defines only room admins | — Pending |
+| Layout follows the wireframe: rooms and contacts on the left, room members on the right | The source text and wireframe disagree; the user chose the wireframe | — Pending |
+| A deleted user's messages in other rooms and personal dialogs stay, shown as "deleted user" | The source is silent; user's choice | — Pending |
+| Demo data is created only by a documented command or flag | User's choice | — Pending |
+| Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | — Pending |
+| One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | — Pending |
 
 ## Evolution
 
@@ -174,4 +180,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-27 after initialization*
+*Last updated: 2026-11-27 after requirements definition*
