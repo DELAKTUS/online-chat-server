@@ -1,0 +1,36 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import current_user
+from app.db.base import get_db
+from app.models.user import User
+from app.schemas.chat import ChatKind, ChatListItem
+from app.schemas.member import Member
+from app.schemas.room import Room as RoomSchema
+from app.services.chat import chat_service
+
+router = APIRouter()
+
+
+@router.get("/", response_model=list[ChatListItem])
+async def list_chats(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    chats = await chat_service.list_for_user(db, user_id=user.id)
+    return [
+        ChatListItem(
+            chat_id=chat.id, kind=ChatKind(chat.kind), room=RoomSchema.model_validate(room)
+        )
+        for chat, room in chats
+    ]
+
+
+@router.get("/{chat_id}/members", response_model=list[Member])
+async def list_members(
+    chat_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    rows = await chat_service.list_members(db, chat_id=chat_id, user=user)
+    return [Member.model_validate(row) for row in rows]
