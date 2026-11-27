@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Realtime Room Chat
-status: executing
-stopped_at: Completed 02-15-PLAN.md
-last_updated: "2026-11-27T23:02:23.933Z"
+status: verifying
+stopped_at: Completed 02-16-PLAN.md
+last_updated: "2026-11-27T23:07:37.610Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: eedecb8ec6dcf31ad0eab3820769dfb062c26cd3
+state_head: cbebf122fbef4d127dc9e0a238f25742b943fb5e
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 33
-  completed_plans: 32
+  completed_plans: 33
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 02 (Realtime Room Chat) — EXECUTING
 Plan: 18 of 18
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-28 — Phase 02 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -88,6 +88,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P13 | 5 min | 2 tasks | 12 files |
 | Phase 02 P14 | 4 min | 2 tasks | 3 files |
 | Phase 02 P15 | 4 min | 2 tasks | 8 files |
+| Phase 02 P16 | 4 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -140,6 +141,7 @@ Recent decisions affecting current work:
 - [Phase 02]: Message list firstItemIndex derived from oldest seq during render; sortedRooms shared by Sidebar and LandingRedirect
 - [Phase 02]: Plan 02-14: members and admins sorted on the client by one case-insensitive username comparator; leave confirmation stays inline in RightPanel until Phase 3 adds a second call site
 - [Phase 02]: client_msg_id is a v4 UUID from crypto.getRandomValues so sends work over plain http on a LAN address
+- [Phase 02]: Socket backoff min(30 s, 0.5 s x 2^n) x random(0.5..1); stopSocket detaches handlers before close so a stale close never reconnects
 
 ### Pending Todos
 
@@ -168,6 +170,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T23:02:23.868Z
-Stopped at: Completed 02-15-PLAN.md
+Last session: 2026-11-27T23:07:37.547Z
+Stopped at: Completed 02-16-PLAN.md
 Resume file: None

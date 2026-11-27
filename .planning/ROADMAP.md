@@ -88,7 +88,7 @@ Plans:
   3. A multiline UTF-8 message with emoji, up to 3 KB, appears for the other online members within 3 seconds and in chronological order; a longer message is refused
   4. A member who was offline sees the messages sent meanwhile when they next open the application; after a dropped connection comes back the user sees every missed message exactly once; messages are still there after the stack is stopped and started again
   5. Logging out a session from the Sessions screen cuts that browser's access at once and closes its open chat connection
-**Plans:** 17/18 plans executed
+**Plans:** 18/18 plans executed
 
 Plans:
 **Wave 1**
@@ -129,7 +129,7 @@ Plans:
 - [x] 02-15-PLAN.md — Wave 10: Composer with Enter rules and 3 KB byte counter; optimistic pending rows reconciled by client_msg_id
 
 **Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 02-16-PLAN.md — Wave 11: Live SPA: socket per tab, event router, backoff reconnect with exact resync, Reconnecting bar, 4401 stop
+- [x] 02-16-PLAN.md — Wave 11: Live SPA: socket per tab, event router, backoff reconnect with exact resync, Reconnecting bar, 4401 stop
 **UI hint**: yes
 
 ### Phase 3: Message Actions and History
@@ -242,7 +242,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
-| 2. Realtime Room Chat | 17/18 | In Progress | - |
+| 2. Realtime Room Chat | 18/18 | In Progress | - |
 | 3. Message Actions and History | 0/TBD | Not started | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
 | 5. Attachments | 0/TBD | Not started | - |

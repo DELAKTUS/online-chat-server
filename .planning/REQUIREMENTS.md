@@ -25,7 +25,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 ### Sessions
 
 - [x] **SESS-01**: User can view a list of their active sessions with browser and IP details, with the current session marked
-- [ ] **SESS-02**: User can log out selected sessions from that list; a logged-out session loses access at once, including its open chat connections
+- [x] **SESS-02**: User can log out selected sessions from that list; a logged-out session loses access at once, including its open chat connections
 - [x] **SESS-03**: A session stays valid until the user logs it out or it expires; there is no logout for inactivity
 - [x] **SESS-04**: A password reset logs out all of the user's sessions; a password change keeps the other sessions signed in
 
@@ -57,7 +57,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **ROOM-04**: User can join any public room unless they are banned from it
 - [ ] **ROOM-05**: A private room does not appear in the catalog and can be joined only through an invitation
 - [ ] **ROOM-06**: A room member can invite another user to a private room by username; the invited user sees the invitation and accepts or declines it
-- [ ] **ROOM-07**: User can leave a room they are a member of; the owner cannot leave their own room
+- [x] **ROOM-07**: User can leave a room they are a member of; the owner cannot leave their own room
 - [ ] **ROOM-08**: The owner can delete the room, which permanently deletes all its messages, files and images
 - [ ] **ROOM-09**: The owner can change the room's name, description and visibility; making a room private keeps its current members
 
@@ -83,7 +83,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **MSG-06**: Messages are stored persistently and shown in chronological order
 - [ ] **MSG-07**: User can scroll back through old history, which loads as they scroll, and it stays usable in a chat with 10,000 or more messages
 - [x] **MSG-08**: Messages sent while a user was offline are shown when the user next opens the application
-- [ ] **MSG-09**: A sent message reaches online recipients within 3 seconds
+- [x] **MSG-09**: A sent message reaches online recipients within 3 seconds
 - [x] **MSG-10**: After a lost connection is restored, the user sees every message sent in the meantime, each exactly once
 - [ ] **MSG-11**: User sees when another participant of the open chat is typing
 
@@ -115,7 +115,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [ ] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
 - [ ] **UI-06**: The message input supports multiline text, an emoji picker, attaching files and a "replying to" chip that can be cancelled
 - [ ] **UI-07**: Admin actions are reached from menus and performed in modal dialogs, with a "Manage room" dialog holding the tabs Members, Admins, Banned users, Invitations and Settings
-- [ ] **UI-08**: The application looks like a classic web chat, not a social network or collaboration suite
+- [x] **UI-08**: The application looks like a classic web chat, not a social network or collaboration suite
 
 ### Capacity and Reliability
 
@@ -213,7 +213,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-11 | Phase 8 | Pending |
 | AUTH-12 | Phase 1 | Complete |
 | SESS-01 | Phase 1 | Complete |
-| SESS-02 | Phase 2 | Pending |
+| SESS-02 | Phase 2 | Complete |
 | SESS-03 | Phase 1 | Complete |
 | SESS-04 | Phase 1 | Complete |
 | PRES-01 | Phase 4 | Pending |
@@ -236,7 +236,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROOM-04 | Phase 2 | Complete |
 | ROOM-05 | Phase 6 | Pending |
 | ROOM-06 | Phase 6 | Pending |
-| ROOM-07 | Phase 2 | Pending |
+| ROOM-07 | Phase 2 | Complete |
 | ROOM-08 | Phase 6 | Pending |
 | ROOM-09 | Phase 6 | Pending |
 | MOD-01 | Phase 6 | Pending |
@@ -256,7 +256,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MSG-06 | Phase 2 | Complete |
 | MSG-07 | Phase 3 | Pending |
 | MSG-08 | Phase 2 | Complete |
-| MSG-09 | Phase 2 | Pending |
+| MSG-09 | Phase 2 | Complete |
 | MSG-10 | Phase 2 | Complete |
 | MSG-11 | Phase 3 | Pending |
 | ATT-01 | Phase 5 | Pending |
@@ -279,7 +279,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-05 | Phase 3 | Pending |
 | UI-06 | Phase 5 | Pending |
 | UI-07 | Phase 6 | Pending |
-| UI-08 | Phase 2 | Pending |
+| UI-08 | Phase 2 | Complete |
 | PERF-01 | Phase 8 | Pending |
 | PERF-02 | Phase 8 | Pending |
 | PERF-03 | Phase 8 | Pending |
