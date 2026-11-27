@@ -27,3 +27,7 @@ async def join_refusal(db: AsyncSession, *, room: Room, user_id: int) -> str | N
     if await banned_room_ids(db, user_id=user_id, chat_ids=[room.chat_id]):
         return "You are banned from this room"
     return None
+
+
+def can_leave(*, room: Room, user_id: int) -> bool:
+    return room.owner_id != user_id

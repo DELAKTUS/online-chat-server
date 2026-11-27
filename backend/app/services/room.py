@@ -115,6 +115,19 @@ class RoomService:
         await run_after_commit(after_commit)
         return room
 
+    async def leave_room(self, db: AsyncSession, *, chat_id: int, user: User) -> None:
+        room = await room_repository.get(db, chat_id)
+        if room is None:
+            raise HTTPException(status_code=404, detail="Room not found")
+        membership = await chat_member_repository.get(db, (chat_id, user.id))
+        if membership is None:
+            raise HTTPException(status_code=404, detail="You are not a member of this room")
+        if not policy.can_leave(room=room, user_id=user.id):
+            raise HTTPException(status_code=403, detail="The owner cannot leave the room")
+        await chat_member_repository.remove(db, id=(chat_id, user.id))
+        await db.commit()
+        await run_after_commit(lambda: hub.revoke_membership(user.id, chat_id))
+
     async def list_catalog(
         self, db: AsyncSession, *, q: str, skip: int, limit: int, user: User
     ) -> tuple[list[CatalogRoom], int]:

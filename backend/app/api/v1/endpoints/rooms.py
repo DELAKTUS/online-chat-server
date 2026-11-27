@@ -30,6 +30,15 @@ async def join_room(
     return await room_service.join_room(db, chat_id=chat_id, user=user)
 
 
+@router.post("/{chat_id}/leave", status_code=204, response_model=None)
+async def leave_room(
+    chat_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    await room_service.leave_room(db, chat_id=chat_id, user=user)
+
+
 @router.get("/", response_model=PaginatedResponse[CatalogRoom])
 async def list_catalog(
     q: str = Query("", max_length=100),
