@@ -51,7 +51,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Chat Rooms
 
-- [ ] **ROOM-01**: User can create a room with a unique name, a description and a visibility of public or private, and becomes its owner
+- [x] **ROOM-01**: User can create a room with a unique name, a description and a visibility of public or private, and becomes its owner
 - [ ] **ROOM-02**: User can browse a catalog of public rooms showing each room's name, description and current number of members
 - [ ] **ROOM-03**: User can search the public room catalog by text
 - [ ] **ROOM-04**: User can join any public room unless they are banned from it
@@ -110,7 +110,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 - [x] **UI-01**: Sign in, register and forgot-password screens follow the wireframes, including the confirm-password field on registration
 - [x] **UI-02**: The main screen has a top menu (Public Rooms, Private Rooms, Contacts, Sessions, Profile, Sign out), the rooms and contacts list on the left, messages in the centre, the message input at the bottom and the room members panel on the right
-- [ ] **UI-03**: After the user enters a room, the room list compacts accordion-style
+- [x] **UI-03**: After the user enters a room, the room list compacts accordion-style
 - [ ] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
 - [ ] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
 - [ ] **UI-06**: The message input supports multiline text, an emoji picker, attaching files and a "replying to" chip that can be cancelled
@@ -230,7 +230,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FRND-07 | Phase 7 | Pending |
 | FRND-08 | Phase 7 | Pending |
 | FRND-09 | Phase 7 | Pending |
-| ROOM-01 | Phase 2 | Pending |
+| ROOM-01 | Phase 2 | Complete |
 | ROOM-02 | Phase 2 | Pending |
 | ROOM-03 | Phase 2 | Pending |
 | ROOM-04 | Phase 2 | Pending |
@@ -274,7 +274,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NOTF-04 | Phase 4 | Pending |
 | UI-01 | Phase 1 | Complete |
 | UI-02 | Phase 2 | Complete |
-| UI-03 | Phase 2 | Pending |
+| UI-03 | Phase 2 | Complete |
 | UI-04 | Phase 4 | Pending |
 | UI-05 | Phase 3 | Pending |
 | UI-06 | Phase 5 | Pending |
