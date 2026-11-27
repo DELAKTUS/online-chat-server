@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, renderAt } from "../test-utils";
 import PublicRoomsPage from "./PublicRoomsPage";
 
@@ -146,5 +146,57 @@ describe("PublicRoomsPage", () => {
     mockApi(() => jsonResponse(page([room(1, "general")]), 200));
     renderPage("/");
     expect((await screen.findByRole("status")).textContent).toBe("You left #engineering-room");
+  });
+
+  describe("search", () => {
+    const typeQuery = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Search rooms"), { target: { value } });
+    const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const queries = () => catalogRequests().map((url) => url.searchParams.get("q"));
+
+    async function renderLoaded(catalog: (url: URL) => Response) {
+      mockApi(catalog);
+      renderPage();
+      await screen.findByText("# general");
+      vi.useFakeTimers();
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it("sends one request with the query after 300 ms and none before", async () => {
+      await renderLoaded(() => jsonResponse(page([room(1, "general")]), 200));
+      typeQuery("eng");
+      await advance(299);
+      expect(queries()).toEqual([""]);
+      await advance(1);
+      expect(queries()).toEqual(["", "eng"]);
+    });
+
+    it("trims the query and sends no filter for blank input", async () => {
+      await renderLoaded(() => jsonResponse(page([room(1, "general")]), 200));
+      typeQuery("  eng  ");
+      await advance(300);
+      expect(queries().at(-1)).toBe("eng");
+      typeQuery("   ");
+      await advance(300);
+      expect(queries().at(-1)).toBe("");
+    });
+
+    it("limits the input to 100 characters", async () => {
+      await renderLoaded(() => jsonResponse(page([room(1, "general")]), 200));
+      expect((screen.getByLabelText("Search rooms") as HTMLInputElement).maxLength).toBe(100);
+    });
+
+    it("says so when the query matches no room", async () => {
+      await renderLoaded((url) =>
+        url.searchParams.get("q")
+          ? jsonResponse(page([]), 200)
+          : jsonResponse(page([room(1, "general")]), 200),
+      );
+      typeQuery("zzz");
+      await advance(300);
+      await vi.waitFor(() => expect(screen.getByText("No rooms match your search")).toBeTruthy());
+      expect(screen.queryByText("No public rooms yet")).toBeNull();
+    });
   });
 });

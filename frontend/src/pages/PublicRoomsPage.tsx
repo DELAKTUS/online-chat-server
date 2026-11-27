@@ -1,20 +1,29 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
 
 const PAGE_SIZE = 50;
+const SEARCH_DELAY_MS = 300;
 
 export default function PublicRoomsPage() {
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(text.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
 
   const catalog = useInfiniteQuery({
-    queryKey: ["catalog"],
+    queryKey: ["catalog", q],
     queryFn: async ({ pageParam }) => {
       const { data, error } = await client.GET("/api/v1/rooms/", {
-        params: { query: { skip: pageParam, limit: PAGE_SIZE } },
+        params: { query: { q, skip: pageParam, limit: PAGE_SIZE } },
       });
       if (error) throw error;
       return data;
@@ -44,8 +53,16 @@ export default function PublicRoomsPage() {
     <main className="mx-auto mt-8 max-w-3xl p-4">
       <h1 className="mb-4 text-xl font-semibold">Public Rooms</h1>
       {notice && <p role="status">{notice}</p>}
+      <input
+        type="search"
+        aria-label="Search rooms"
+        maxLength={100}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        className="mb-4 w-full border border-line px-2 py-1"
+      />
       {catalog.isError && <p className="text-red-600">{errorMessage(catalog.error)}</p>}
-      {rooms?.length === 0 && <p>No public rooms yet</p>}
+      {rooms?.length === 0 && <p>{q ? "No rooms match your search" : "No public rooms yet"}</p>}
       <ul>
         {rooms?.map((room) => (
           <li key={room.chat_id} className="border-b border-gray-200 py-2">
