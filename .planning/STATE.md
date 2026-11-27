@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Runnable Stack and Accounts
 status: executing
-stopped_at: Completed 01-11-PLAN.md
-last_updated: "2026-11-27T12:34:51.347Z"
+stopped_at: Completed 01-12-PLAN.md
+last_updated: "2026-11-27T12:36:29.615Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 01 execution started
-state_head: 97a3ebcf20eca8f7fec104dfe4130aed788cba11
+state_head: caeaa6df7d4468f5db942f3aa0494218cd73278b
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Runnable Stack and Accounts) — EXECUTING
-Plan: 4 of 15
+Plan: 5 of 15
 Status: Ready to execute
 Last activity: 2026-11-27 — Phase 01 execution started
 
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | 6 min | 2 tasks | 7 files |
 | Phase 01 P02 | 2 min | 1 tasks | 14 files |
 | Phase 01 P11 | 3 min | 2 tasks | 12 files |
+| Phase 01 P12 | 2 min | 1 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -74,6 +75,7 @@ Recent decisions affecting current work:
 - [Phase 01]: Phase 1 commits stay on gsd/phase-01-runnable-stack-and-accounts (user decision)
 - [Phase 01]: Tracer stops at the migrated database; register path through nginx and the SPA closed by plan 13
 - [Phase 01]: Phase 1 repositories bind pydantic.BaseModel for both schema type parameters and receive dicts; no empty UserUpdate class (K001)
+- [Phase 01]: Register answers one generic 409 for a taken email or username; plan 03 splits it by constraint name
 
 ### Pending Todos
 
@@ -96,6 +98,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T12:34:51.328Z
-Stopped at: Completed 01-11-PLAN.md
+Last session: 2026-11-27T12:36:29.598Z
+Stopped at: Completed 01-12-PLAN.md
 Resume file: None
