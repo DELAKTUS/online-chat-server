@@ -67,7 +67,7 @@ None — discussion stayed within phase scope.
 
 Greenfield phase: the repository holds only rules and planning files, so this phase creates the compose stack (db, backend, web/nginx, mailpit), the backend skeleton the whole project reuses (`current_user`, `Settings`, `BaseRepository`, Alembic, test fixtures), and a small React SPA (sign in, register, forgot/reset password, a home placeholder, Sessions, Change password). The pinned versions in `.claude/CLAUDE.md` all resolve and install together on Python 3.13 and build under Vite 8 / React 19 / Tailwind 4 / TS 5.9.3; I installed and exercised them in scratch venvs this session.
 
-Four findings change what the plan must say. (1) Pydantic `EmailStr` refuses `a@b.test` and `me@chat.local` (probed on email-validator 2.4.0 / pydantic 2.14.4); D-09 needs a two-line module-level patch of `email_validator`, which I verified accepts both. (2) uvicorn with `--forwarded-allow-ips='*'` trusts the LEFTMOST `X-Forwarded-For` entry, so nginx must OVERWRITE the header with `$remote_addr`; I verified the overwrite in a real nginx container. (3) Mailpit can be served under `/mailpit/` on the same origin through nginx (WebSocket 101 verified), so the reviewer finds the inbox on the one published port with no second host port to document. (4) On Docker Desktop the backend sees the Docker gateway address (`172.19.0.1` in my run), not the reviewer's address, so the Sessions screen shows that address there; this is a known limit to state, not a bug to chase.
+Four findings change what the plan must say. (1) Pydantic `EmailStr` refuses `a@b.test` and `me@chat.local` (probed on email-validator 2.4.0 / pydantic 2.14.4); D-09 needs the app's own email type, which validates through `email_validator` with a same-length stand-in for a special-use last label; verified to accept both while every other `EmailStr` and `validate_email` call in the process keeps refusing them (a module-level patch also works but changes validation process-wide, so it is not used). (2) uvicorn with `--forwarded-allow-ips='*'` trusts the LEFTMOST `X-Forwarded-For` entry, so nginx must OVERWRITE the header with `$remote_addr`; I verified the overwrite in a real nginx container. (3) Mailpit can be served under `/mailpit/` on the same origin through nginx (WebSocket 101 verified), so the reviewer finds the inbox on the one published port with no second host port to document. (4) On Docker Desktop the backend sees the Docker gateway address (`172.19.0.1` in my run), not the reviewer's address, so the Sessions screen shows that address there; this is a known limit to state, not a bug to chase.
 
 No signing secret is needed anywhere: sessions are opaque random tokens stored as SHA-256 in a table, reset tokens likewise, so a fresh clone needs no generated key.
 
@@ -80,7 +80,7 @@ Source: `/Users/razmik.zakharyan/Desktop/Chat/AGENTS.md`, `.claude/CLAUDE.md`, `
 - **K001/K002:** read GSD artifacts and the closest CLAUDE.md before editing; smallest change that fits patterns.
 - **K006/K007/K008:** shortest working diff; no speculative features; no single-use helpers; no trivial wrappers. (Drives: no Radix/zustand/virtuoso in this phase, no registration-auto-login endpoint, no expired-session worker.)
 - **K009/K010:** reuse FastAPI, Pydantic, framework behaviour; no duplicate paths.
-- **K012:** no function-level imports. A PostToolUse hook (`.claude/hooks/no-lazy-imports.py`) checks this on every Write/Edit; put the `email_validator` patch and all imports at module top.
+- **K012:** no function-level imports. A PostToolUse hook (`.claude/hooks/no-lazy-imports.py`) checks this on every Write/Edit; put all imports at module top.
 - **K013:** no defensive `getattr`/`hasattr` on typed fields.
 - **K014/K015/K016/K025:** typed code, no dead code, near-zero comments (one or two lines, "why" only, never rule codes or phase names), no lint suppressions (including `# noqa`; the model hub's F401 exemption goes in `pyproject.toml` per-file-ignores as the skill templates show).
 - **K017:** do not guess business behaviour; the discretion items below are labelled as recommendations.
@@ -124,7 +124,7 @@ Versions come from `.claude/CLAUDE.md` (Technology Stack table) and were re-conf
 | psycopg[binary,pool] | 3.3.9 | Driver | `postgresql+psycopg://` serves async app and sync Alembic |
 | alembic | 1.20.1 | Migrations | run in the backend `command` |
 | pydantic / pydantic-settings | 2.14.4 / 2.16.3 | Schemas / env | `env_ignore_empty=True` verified |
-| email-validator | 2.4.0 | `EmailStr` backend | needs the patch in Pattern 5 |
+| email-validator | 2.4.0 | `EmailStr` backend | used through the app's scoped `Email` type (Pattern 5) |
 | pwdlib[argon2] | 0.4.2 | Hashing | `PasswordHash.recommended()` = argon2id m=65536,t=3,p=4; ~25 ms per hash on this machine |
 | aiosmtplib | 5.1.3 | Async SMTP | one path for Mailpit and real SMTP |
 | ua-parser | 1.0.2 | Browser/OS label | `parse(ua).user_agent` and `.os` are `None` for unknown UAs |
@@ -286,14 +286,14 @@ Observed: `GET /` and `GET /login` both 200 `text/html`; a request carrying `X-F
 - Cookie (`Response.set_cookie` signature verified on Starlette 1.10.0: `key, value, max_age, expires, path='/', domain, secure=False, httponly=False, samesite='lax'`): `httponly=True, samesite="lax", secure=settings.COOKIE_SECURE` (default `False`: `Secure` over plain `http://localhost` silently drops the login, Pitfall 1 in project research). Checked: `max_age=30*24*3600`. Unchecked: `max_age=None`, which omits `Max-Age`/`Expires` so it is a browser-session cookie (D-02). Sign-out: `response.delete_cookie(name, path="/")`.
 - Lifetimes are settings: `SESSION_REMEMBER_DAYS=30`, `SESSION_SHORT_HOURS=24`, `PASSWORD_RESET_HOURS=1`. The cookie `Max-Age` and the row `expires_at` must come from the same setting (K021).
 - Dependencies (`app/api/dependencies.py`): `current_session` resolves cookie -> hash -> row with `joinedload(UserSession.user)` filtered `expires_at > now()` and returns it or raises 401; `current_user` returns `session.user`. Every protected route still depends on `current_user` (rule), and the Sessions endpoint additionally depends on `current_session` to compute `is_current`. Eager-load the user: reading an unloaded relationship on an async session raises `MissingGreenlet`.
-- Login flow: (1) read client IP from `request.client.host`; (2) limiter key check, 429 if blocked, before any hash work (Pattern 8); (3) lowercase the email, fetch user; (4) `await asyncio.to_thread(password_hash.verify, ...)`; for an unknown email verify against a module-level `DUMMY_HASH` so timing does not reveal existence; (5) on failure record a failure and raise 401 "Invalid email or password"; (6) on success clear the key, insert the session row, commit, set cookie, return the user. Login accepts the email as a plain bounded `str` (lowercased), not `EmailStr`: a format check at login adds nothing and the special-use patch is then needed only at registration.
+- Login flow: (1) read client IP from `request.client.host`; (2) limiter key check, 429 if blocked, before any hash work (Pattern 8); (3) lowercase the email, fetch user; (4) `await asyncio.to_thread(password_hash.verify, ...)`; for an unknown email verify against a module-level `DUMMY_HASH` so timing does not reveal existence; (5) on failure record a failure and raise 401 "Invalid email or password"; (6) on success clear the key, insert the session row, commit, set cookie, return the user. Login accepts the email as a plain bounded `str` (lowercased), not `EmailStr`: a format check at login adds nothing and the special-use relaxation is then needed only at registration.
 - Sign out: delete the current row, commit, clear cookie, 204.
 - Sessions list: `GET /api/v1/sessions` returns `PaginatedResponse[SessionSchema]` (rule: offset lists use the envelope; the cost is one count query) filtered `user_id == current_user.id AND expires_at > now()`, ordered `created_at desc`. Row fields: `id`, `client_label`, `ip`, `created_at`, `expires_at`, `is_current` (D-05: browser and OS label, IP at sign-in, sign-in time, expiry, current mark). SESS-02 (revoke selected) is Phase 2; leave no half-built endpoint.
 - `ua-parser` label: `result = parse(user_agent)`; `result.user_agent` and `result.os` are `None` for an empty or unknown UA (verified for `python-httpx/0.29.0` and an empty string) so build the label with explicit `None` handling and fall back to "Unknown browser". Chrome on macOS parses as family `Chrome` major `130` on `Mac OS X`; Firefox/Windows and Safari/iOS also parse. Do not spend plan time on OS-version formatting.
 - Expired rows are never read (filtered by `expires_at`). Do not add a cleanup worker (K006); if wanted, delete the user's expired rows inside the sign-in transaction.
 
 ### Pattern 5: Email and username types (D-07, D-09, D-10) [VERIFIED: probed email-validator 2.4.0 + pydantic 2.14.4]
-Finding: Pydantic `EmailStr` rejects special-use domains. Probe results with defaults: `a@b.test` REJECT, `me@chat.local` REJECT, `a@b.invalid` REJECT, `x@localhost` REJECT; `a@example.com`, `a@b.example`, `a@b.internal` accepted. `validate_email(test_environment=True)` lets `.test` through but still rejects `.local`, and `globally_deliverable=False` alone does not lift the special-use check (it only drops the "needs a period" rule). The special-use list is a module-level list (`email_validator.SPECIAL_USE_DOMAIN_NAMES` = `['arpa', 'invalid', 'local', 'localhost', 'onion', 'test']`) read at call time, and `GLOBALLY_DELIVERABLE` is a module default read at call time, so setting both once at import changes `EmailStr` as well. After `SPECIAL_USE_DOMAIN_NAMES.clear()` and `GLOBALLY_DELIVERABLE = False` the same probe accepted `a@b.test`, `me@chat.local`, `x@localhost`, `a@b.invalid`, `a@b.onion`, `a@b` and `A@Chat.LOCAL` (returned as `A@chat.local`), while `a b@x.com`, `a@@x.com`, `@x.com`, `a@`, `plain`, `a@-x.com` stay rejected. That is the D-09 behaviour ("any name@domain shape"). The patch is process-wide and this is the only email field, so it is safe. Pydantic strips surrounding whitespace itself (`"  a@x.com "` returned `a@x.com`). Lowercase the whole address (`AfterValidator(str.lower)`): the domain is already lowercased by the library, the local part is not.
+Finding: Pydantic `EmailStr` rejects special-use domains. Probe results with defaults: `a@b.test` REJECT, `me@chat.local` REJECT, `a@b.invalid` REJECT, `x@localhost` REJECT; `a@example.com`, `a@b.example`, `a@b.internal` accepted. `validate_email(test_environment=True)` lets `.test` through but still rejects `.local`, and `globally_deliverable=False` alone does not lift the special-use check (it only drops the "needs a period" rule). The special-use list is a module-level list (`email_validator.SPECIAL_USE_DOMAIN_NAMES` = `['arpa', 'invalid', 'local', 'localhost', 'onion', 'test']`) read at call time, and `GLOBALLY_DELIVERABLE` is a module default read at call time, so setting both once at import changes `EmailStr` as well. Setting both module values at import makes the probe pass, but it changes every `EmailStr` and `validate_email` call in the process, so it is not used. Scoped route [VERIFIED: source of email-validator 2.4.0 `syntax.validate_email_domain_name` read, and probe re-run 2026-11-27 on email-validator 2.4.0 / pydantic 2.14.4]: the special-use check compares only the last domain label (`ascii_domain == d or ascii_domain.endswith("." + d)`, and every list entry is one label) after the syntax and length checks, and no per-call argument skips it for `.local` (`test_environment=True` lifts only `test`). So the app's own type swaps a special-use last label for a same-length stand-in of `x` characters, calls `validate_email(candidate, check_deliverability=False, globally_deliverable=False)`, puts the label back into the `normalized` result and lowercases the whole address (the library lowercases only the domain). Probe result: accepted `a@b.test`, `me@chat.local`, `x@localhost`, `a@b.invalid`, `a@b.onion`, `a@b.arpa`, `a@sub.chat.local`, `a@b`, `A@Chat.LOCAL` (returned `a@chat.local`), `"  a@x.com "` (returned `a@x.com`), `Ab@MÜNCHEN.de` (returned `ab@münchen.de`); rejected `a b@x.com`, `a@@x.com`, `@x.com`, `a@`, `plain`, `a@-x.com`, the empty string, `a@.local`, `a@b..local`, `a,b@x.com`, `a@b.local.`, `Name <a@x.com>` and a 65-character label before `.local`. With the type imported, `email_validator.validate_email("a@b.test", check_deliverability=False)` and `TypeAdapter(EmailStr)` still refuse `a@b.test` and `me@chat.local`, and the module list is unchanged. That is the D-09 behaviour ("any name@domain shape") for this app's email field only. The type is `Annotated[str, AfterValidator(...)]`, so its OpenAPI schema is a plain string without `format: email`; the generated TypeScript type is `string` either way.
 - Username: `field_validator("username", mode="before")` lowercases a `str`, then `pattern=r"^[a-z0-9._-]{3,32}$"` on the field, then a reserved-name check against a module `frozenset` (422 "This username is reserved"). Recommended list (CONTEXT leaves the tail to discretion; `admin` is mandatory): `admin, administrator, root, system, support, postmaster, abuse, webmaster, hostmaster, noreply, no-reply, mailer-daemon, xmpp` [ASSUMED: sensible tail; confirm if the user cares].
 - Password: `min_length=8` (D-08), `max_length=128` recommended as a hashing-cost bound [ASSUMED: any bound that stops multi-megabyte bodies]. The same `Field` is reused by register, change and reset schemas (one definition).
 
@@ -328,7 +328,7 @@ Forgot password: Enter your email to reset password / ( Send reset link )
 Exact labels (CONTEXT specifics): "Sign in", "Register", "Email", "Username", "Password", "Confirm password", "Keep me signed in", "Forgot password?", "Create account", "Enter your email to reset password", "Send reset link". The checkbox is `checked` by default (AUTH-05). Grep the rendered output for each label in verification (user wording is a requirement).
 - Routes: `/login`, `/register`, `/forgot-password`, `/reset-password` (the "set new password" screen is not in the wireframes; give it new-password and confirm fields), `/` (home), `/sessions`, `/change-password`. Guests on `/` redirect to `/login`; signed-in users on guest routes redirect to `/`.
 - Discretion recommendations (CONTEXT leaves these open): after register the SPA calls login with `keep_signed_in: true` and lands on `/` (backend register stays a pure create, cookie logic lives only in login); after sign-in land on `/`; after reset confirm go to `/login` with a "Password changed. Sign in with your new password." notice. Home is a placeholder ("Signed in as <username>") plus a header with "Sessions", "Change password" and "Sign out", matching the wireframe's order; Phase 2 replaces the header with the full top menu. No Radix in this phase.
-- Reviewer finds the inbox: the forgot-password confirmation text includes a link to `/mailpit/` (relative, so it follows any host port). Wart: it shows even when real SMTP is configured. If that matters, have the backend add a `mail_catcher_url` field to the 202 body (null when `SMTP_HOST` is not the default); otherwise accept the wart [ASSUMED tradeoff; raise as Open Question 1].
+- Reviewer finds the inbox: the forgot-password confirmation text includes a link to `/mailpit/` (relative, so it follows any host port). Wart: it shows even when real SMTP is configured. If that matters, have the backend add a `mail_catcher_url` field to the 202 body (null when `SMTP_HOST` is not the default); otherwise accept the wart [ASSUMED tradeoff; raise as Open Question 1]. Resolved: the 202 answer carries `inbox_url` (Open Question 1).
 - API client: `openapi-fetch` with `baseUrl: ""` because the generated paths already start with `/api/v1` (generation verified: `"/api/v1/users/me"` keys). Same-origin cookies are sent by default. A middleware turns a 401 from any non-`/auth/login` request into "clear query cache, go to `/login` with 'Your session has ended. Sign in again.'" (CONTEXT discretion: login expired while open).
 - Types: commit `schema.d.ts` generated from a dump of `app.openapi()` (the Docker frontend build cannot reach the backend); regenerate with an npm script.
 - Username input: `onChange` sets `value.toLowerCase()` (D-07). A controlled input that changes its value moves the caret to the end when the user edits the middle of the text; acceptable.
@@ -348,7 +348,7 @@ Exact labels (CONTEXT specifics): "Sign in", "Register", "Email", "Username", "P
 | Problem | Don't Build | Use Instead | Why |
 |---------|-------------|-------------|-----|
 | Password hashing | Own KDF or salt scheme | `pwdlib[argon2]` `PasswordHash.recommended()` | Argon2id with encoded params; verified hash and verify on the pinned stack |
-| Email syntax | Regex | `EmailStr` + the two-line module patch | Handles IDNA, quoting, length; only the special-use policy changes |
+| Email syntax | Regex | `email_validator.validate_email` inside the app's `Email` type (stand-in TLD, Pattern 5) | Handles IDNA, quoting, length; only the special-use policy changes, and only for this type |
 | Token generation | `uuid4`, `random` | `secrets.token_urlsafe(32)` + `hashlib.sha256` | Stdlib CSPRNG; no signing secret needed |
 | User-Agent parsing | Own regexes | `ua-parser` | Maintained rule set |
 | Migrations, settings, ASGI proxy-header handling | Custom | Alembic, pydantic-settings, uvicorn `--proxy-headers` | Framework behaviour (K009) |
@@ -369,7 +369,7 @@ Exact labels (CONTEXT specifics): "Sign in", "Register", "Email", "Username", "P
 **What goes wrong:** wrong current password or bad reset token returns 401 and the SPA redirects to sign-in. **Avoid:** 401 only from `current_user` and login failure; wrong current password 403; bad/expired/used token 404; limiter 429. The SPA's 401 middleware exempts `/auth/login`.
 
 ### Pitfall 4: `EmailStr` refuses reviewer addresses
-**What goes wrong:** registering `a@b.test` or `me@chat.local` returns 422. **Avoid:** Pattern 5 patch at module top (hook-safe), and a schema test for `a@b.test`, `me@chat.local`, `A@Chat.LOCAL` that fails if the patch is removed.
+**What goes wrong:** registering `a@b.test` or `me@chat.local` returns 422. **Avoid:** the scoped `Email` type of Pattern 5, a schema test for `a@b.test`, `me@chat.local`, `A@Chat.LOCAL` that fails if the stand-in swap is removed, and an isolation test proving a plain `validate_email` and `EmailStr` still refuse `.test` and `.local`.
 
 ### Pitfall 5: Empty compose variables break typed settings
 **What goes wrong:** `SMTP_PORT: ${SMTP_PORT:-}` passes `""` and `int` parsing fails at boot. **Avoid:** `env_ignore_empty=True` (verified), or default inside compose.
@@ -400,19 +400,43 @@ Accepted limit. Verify the unchecked case in a browser without session restore, 
 
 ## Code Examples
 
-### Email type patch (verified: probe 4)
+### Scoped Email type (verified: probe re-run 2026-11-27 on email-validator 2.4.0 / pydantic 2.14.4)
 ```python
-import email_validator
 from typing import Annotated
 
-from pydantic import AfterValidator, EmailStr
+import email_validator
+from email_validator import EmailNotValidError
+from pydantic import AfterValidator
+from pydantic_core import PydanticCustomError
 
-email_validator.SPECIAL_USE_DOMAIN_NAMES.clear()
-email_validator.GLOBALLY_DELIVERABLE = False
 
-Email = Annotated[EmailStr, AfterValidator(str.lower)]
+# email-validator cannot relax special-use TLDs (.test, .local) per call.
+def _normalize_email(value: str) -> str:
+    local, at, domain = value.strip().rpartition("@")
+    head, dot, tld = domain.rpartition(".")
+    stand_in = (
+        "x" * len(tld)
+        if tld.lower() in email_validator.SPECIAL_USE_DOMAIN_NAMES
+        else ""
+    )
+    try:
+        normalized = email_validator.validate_email(
+            f"{local}{at}{head}{dot}{stand_in or tld}",
+            check_deliverability=False,
+            globally_deliverable=False,
+        ).normalized
+    except EmailNotValidError as exc:
+        raise PydanticCustomError(
+            "value_error",
+            "value is not a valid email address: {reason}",
+            {"reason": str(exc)},
+        ) from exc
+    return (normalized.removesuffix(stand_in) + tld if stand_in else normalized).lower()
+
+
+Email = Annotated[str, AfterValidator(_normalize_email)]
 ```
-(Place the 1-2 line "why" comment above the two assignments: reviewers register `.test`/`.local` addresses.)
+No `email_validator` module attribute is assigned, so every other `EmailStr` or `validate_email` call in the process keeps the library defaults.
 
 ### Session row with DB-side expiry (verified: prototype)
 ```python
@@ -483,15 +507,18 @@ Register (unique suffix) -> duplicate email in other case = 409 -> duplicate use
 | A10 | Absent `is_admin`/`xmpp_home_domain` columns in Phase 1 are fine because Phases 9/10 add them by migration | Pattern 3 | Departs from project-research advice to add them now; cost is one later migration |
 | A11 | Frontend tests limited to form-validation logic | Validation | A UI regression escapes unit tests; smoke script and the manual click-through cover it |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Show a Mailpit link in the app?**
-   - Known: `/mailpit/` works through nginx on the single port; a static link on the forgot-password confirmation is one line.
-   - Unclear: whether showing it when real SMTP is configured matters to the user.
-   - Recommendation: show it always; add `mail_catcher_url` to the 202 body only if the user objects.
-2. **OpenAPI type generation workflow.** Known: generation works from a dumped OpenAPI file. Unclear: where the dump script lives. Recommendation: a `python -c "import json; from app.main import app; print(json.dumps(app.openapi()))"` npm script, output committed.
-3. **Cold build time of `docker compose up` on a clean machine** was not measured (images were pulled and a scaffold built, the real Dockerfiles do not exist yet). Recommendation: the plan's last task times it from `docker compose down -v` plus a fresh clone and records the number in the phase summary.
-4. **Session count per user** is unbounded in Phase 1 (each sign-in adds a row). Fine at this scale; Phase 2's revoke screen is the control.
+1. **Show a Mailpit link in the app?** RESOLVED
+   - Known: `/mailpit/` works through nginx on the single port.
+   - Resolution: plan 01-15 adds `inbox_url` to the 202 reset answer: `/mailpit/` while `SMTP_HOST` keeps its default `mailpit`, `null` when a real SMTP server is configured. Plan 01-10 links the inbox only when `inbox_url` is a string, so a deployment with real SMTP never points users at an empty catcher.
+2. **OpenAPI type generation workflow.** RESOLVED
+   - Resolution: plan 01-01 adds the `gen:api` npm script. It dumps `app.openapi()` through `uv --directory ../backend run python -c ...` into the gitignored `frontend/openapi.json`, then `openapi-typescript` writes `frontend/src/api/schema.d.ts`, which is committed because the Docker frontend build cannot reach the backend. Plans 01-13, 01-05, 01-08 and 01-10 regenerate it when routes change.
+3. **Cold build time of `docker compose up` on a clean machine.** RESOLVED (accepted risk)
+   - Resolution: plan 01-10 Task 2 records the tested commit and the wall-clock seconds of `docker compose up -d --wait` on a fresh clone with no `.env`. That run shares the Docker layer cache with the working tree, so a reviewer's first run on an empty cache is slower and stays unmeasured. Accepted: no requirement bounds start-up time, and the clean-clone smoke run proves the stack starts with no manual step.
+4. **Session count per user.** RESOLVED (accepted risk)
+   - Resolution: unbounded in Phase 1 by design (each sign-in adds a row; expired rows are filtered out by `expires_at > now()`). Fine at 300 users. The control is Phase 2's per-session logout (SESS-02); no cap or cleanup worker is built now (K006).
+
 
 ## Environment Availability
 
@@ -538,7 +565,7 @@ Register (unique suffix) -> duplicate email in other case = 409 -> duplicate use
 | SESS-04 | reset deletes all user sessions; change keeps them | service | `pytest tests/test_services/test_auth.py -k sessions -x` | Wave 0 |
 | UI-01 | labels and fields per wireframe; confirm-password mismatch blocked; username lowercased while typing | component | `npx vitest run` | Wave 0 |
 
-Per K020, each test must fail when its behaviour breaks: mutate (for example drop the `.clear()` patch, remove `max_age`, remove the `DELETE` of sessions in reset) and see it go red before trusting it.
+Per K020, each test must fail when its behaviour breaks: mutate (for example drop the stand-in swap in the `Email` type, remove `max_age`, remove the `DELETE` of sessions in reset) and see it go red before trusting it.
 
 ### Sampling Rate
 - Per task commit: the task's own test file plus `ruff` and `mypy` / `tsc`.
@@ -588,7 +615,7 @@ ASVS level 1, enforcement on (`.planning/config.json`: `security_enforcement: tr
 ## Sources
 
 ### Primary (HIGH confidence, executed or opened this session)
-- Probes: `email-validator 2.4.0` / `pydantic 2.14.4` special-use behaviour and patch; `pwdlib`, `ua-parser`, `aiosmtplib`, `Starlette set_cookie` signatures and behaviour; `pydantic-settings env_ignore_empty`; uvicorn `--proxy-headers` XFF handling; SQLAlchemy 2.1.9 + psycopg 3.3.9 prototype on `postgres:18-alpine` (DB-side expiry, CHECK/unique constraint names); Mailpit v1.34.0 SMTP + API + `MP_WEBROOT`; nginx 1.30.8 proxy/SPA/WebSocket; Postgres 18 volume path; Docker Compose nested-default interpolation; Vite 8 / React 19 / Router 8 / Tailwind 4 / TS 5.9.3 build; openapi-typescript generation.
+- Probes: `email-validator 2.4.0` / `pydantic 2.14.4` special-use behaviour, the module patch (works, rejected as process-wide) and the scoped stand-in type (re-run 2026-11-27); `pwdlib`, `ua-parser`, `aiosmtplib`, `Starlette set_cookie` signatures and behaviour; `pydantic-settings env_ignore_empty`; uvicorn `--proxy-headers` XFF handling; SQLAlchemy 2.1.9 + psycopg 3.3.9 prototype on `postgres:18-alpine` (DB-side expiry, CHECK/unique constraint names); Mailpit v1.34.0 SMTP + API + `MP_WEBROOT`; nginx 1.30.8 proxy/SPA/WebSocket; Postgres 18 volume path; Docker Compose nested-default interpolation; Vite 8 / React 19 / Router 8 / Tailwind 4 / TS 5.9.3 build; openapi-typescript generation.
 - Registries: `uv pip install` of the pinned backend set (43 packages), `npm view` for 17 frontend packages (engines and peers), `docker manifest inspect` for six images, `gsd-tools query package-legitimacy check` for 35 packages.
 - Repo files read in full: `01-CONTEXT.md`, `REQUIREMENTS.md`, `STATE.md`, `ROADMAP.md` (Phase 1), `PROJECT.md` Key Decisions, `AGENTS.md`, `.claude/CLAUDE.md`, `.claude/rules/fastapi-service-architecture.md`, `.claude/skills/building-fastapi-services/SKILL.md` and `templates.md`, `.planning/reference/requirements-v4.txt` (§2.1, §2.2.4, Appendix B), project research `PITFALLS.md` (1, 15, 20, 21, 29), `ARCHITECTURE.md` (Pattern 7, cross-cutting decisions), `FEATURES.md` (A, H), `SUMMARY.md` (Phase 1).
 ### Secondary (MEDIUM)
