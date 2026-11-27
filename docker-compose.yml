@@ -13,9 +13,24 @@ services:
       timeout: 5s
       retries: 30
 
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    environment:
+      MP_WEBROOT: /mailpit/
+
   backend:
     build: ./backend
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${WEB_PORT:-8080}}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-}
+      SMTP_START_TLS: ${SMTP_START_TLS:-}
     depends_on:
       db:
         condition: service_healthy
@@ -32,6 +47,8 @@ services:
       - "${WEB_PORT:-8080}:80"
     depends_on:
       backend:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
 
 volumes:

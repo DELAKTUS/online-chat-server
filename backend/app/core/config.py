@@ -13,6 +13,16 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = False
     LOGIN_FAILURE_LIMIT: int = 5
     LOGIN_FAILURE_WINDOW_SECONDS: int = 300
+    PUBLIC_URL: str = "http://localhost:8080"
+    SMTP_HOST: str = "mailpit"
+    SMTP_PORT: int = 1025
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM: str = "Chat <noreply@chat.local>"
+    SMTP_USE_TLS: bool = False
+    SMTP_START_TLS: bool | None = None
+    SMTP_TIMEOUT_SECONDS: int = 5
+    PASSWORD_RESET_HOURS: int = 1
 
 
 settings = Settings()
