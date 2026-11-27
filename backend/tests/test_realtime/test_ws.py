@@ -1,6 +1,14 @@
+import json
+import uuid
+from datetime import UTC, datetime
+
 from app.models.chat import Chat
+from app.realtime import hub as hub_module
 from app.realtime.hub import hub
 from app.repositories.chat_member import chat_member_repository
+from app.schemas.events import MessageCreated
+from app.schemas.message import Message
+from app.schemas.user import UserRef
 
 
 async def test_socket_receives_queued_frame_and_unregisters_on_disconnect(
@@ -39,3 +47,72 @@ async def test_socket_is_subscribed_to_the_chats_of_its_user(db, user, bob, bob_
     connection.queue.put_nowait('{"probe": 2}')
     assert (await socket.recv())["text"] == '{"probe": 2}'
     await socket.disconnect()
+
+
+def message_event(*, chat_id: int, seq: int, author: UserRef, text: str) -> MessageCreated:
+    return MessageCreated(
+        message=Message(
+            chat_id=chat_id,
+            seq=seq,
+            text=text,
+            created_at=datetime.now(UTC),
+            author_id=author.id,
+            author=author,
+            client_msg_id=uuid.uuid4(),
+        )
+    )
+
+
+async def test_published_event_reaches_only_the_sockets_subscribed_to_its_topic(
+    db, user, bob, bob_client, other_client, ws_connect
+):
+    chat = Chat(kind="room")
+    db.add(chat)
+    await db.flush()
+    chat_id = chat.id
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "role": "member"}
+    )
+    await db.commit()
+    author = UserRef(id=bob.id, username=bob.username)
+
+    bob_socket = await ws_connect(bob_client.cookies["session"])
+    assert (await bob_socket.recv())["type"] == "websocket.accept"
+    alice_socket = await ws_connect(other_client.cookies["session"])
+    assert (await alice_socket.recv())["type"] == "websocket.accept"
+
+    text = "hello\nteam 👋"
+    hub.publish(f"chat:{chat_id}", message_event(chat_id=chat_id, seq=1, author=author, text=text))
+    frame = json.loads((await bob_socket.recv())["text"])
+    assert set(frame) == {"type", "message"}
+    assert frame["type"] == "message.created"
+    assert set(frame["message"]) == {
+        "chat_id",
+        "seq",
+        "text",
+        "created_at",
+        "author_id",
+        "author",
+        "client_msg_id",
+    }
+    assert frame["message"]["text"] == text
+    assert frame["message"]["author"] == {"id": bob.id, "username": "bob"}
+
+    hub.publish(
+        f"user:{user.id}", message_event(chat_id=chat_id, seq=2, author=author, text="later")
+    )
+    assert json.loads((await alice_socket.recv())["text"])["message"]["seq"] == 2
+
+    await bob_socket.disconnect()
+    await alice_socket.disconnect()
+
+
+async def test_run_after_commit_logs_a_failing_step_instead_of_raising(caplog):
+    async def failing() -> None:
+        raise RuntimeError("publish blew up")
+
+    with caplog.at_level("WARNING"):
+        await hub_module.run_after_commit(failing)
+
+    (record,) = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert record.exc_info is not None
