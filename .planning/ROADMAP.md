@@ -88,42 +88,48 @@ Plans:
   3. A multiline UTF-8 message with emoji, up to 3 KB, appears for the other online members within 3 seconds and in chronological order; a longer message is refused
   4. A member who was offline sees the messages sent meanwhile when they next open the application; after a dropped connection comes back the user sees every missed message exactly once; messages are still there after the stack is stopped and started again
   5. Logging out a session from the Sessions screen cuts that browser's access at once and closes its open chat connection
-**Plans:** 16 plans
+**Plans:** 18 plans
 
 Plans:
 **Wave 1**
 - [ ] 02-01-PLAN.md — Wave 1: Pin radix-ui, react-virtuoso and zustand without installing; human package-legitimacy gate; D-08 ownership-storage decision
-- [ ] 02-02-PLAN.md — Wave 1: Tracer: a member's POST reaches another member's open WebSocket (migration 0004, hub, /ws handshake); send refusals
+- [ ] 02-02-PLAN.md — Wave 1: Tracer part 1: a member's socket opens through the /ws handshake, is subscribed to their chats and receives a queued frame (migration 0004, hub core, handshake)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-03-PLAN.md — Wave 2: Hub membership and session operations, lost-access events, slow-consumer and handshake tests, nginx /ws and uvicorn pings
+- [ ] 02-17-PLAN.md — Wave 2: Tracer part 2: a member's POST is committed and reaches another member's open WebSocket (send path, event union, publish); send refusals
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-04-PLAN.md — Wave 3: Top menu with Profile dropdown, Profile page, Private Rooms and Contacts placeholders, classic-look tokens
-- [ ] 02-05-PLAN.md — Wave 3: Create rooms (owner composite FK, two-part write step, member.joined) and the public catalog with search, counts and flags
-- [ ] 02-06-PLAN.md — Wave 3: Log out a session by id; logout, sign-out and password reset close that session's sockets with 4401
+- [ ] 02-03-PLAN.md — Wave 3: Hub membership and session operations, lost-access events, slow-consumer and handshake tests, nginx /ws and uvicorn pings
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-07-PLAN.md — Wave 4: Join public rooms unless banned; leave through the lost-access path; the owner cannot leave
-- [ ] 02-08-PLAN.md — Wave 4: Chat list with room objects, members with computed roles, keyset history and resync, gapless concurrent sends
+- [ ] 02-04-PLAN.md — Wave 4: Top menu with Profile dropdown, Profile page, Private Rooms and Contacts placeholders, classic-look tokens
+- [ ] 02-05-PLAN.md — Wave 4: Create rooms: migration 0005, owner composite FK, two-part write step, member.joined
+- [ ] 02-06-PLAN.md — Wave 4: Log out a session by id; logout, sign-out and password reset close that session's sockets with 4401
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 02-09-PLAN.md — Wave 5: Event union in OpenAPI and generated SPA types; socket smoke through nginx, restart persistence, K029 EXPLAIN check
+- [ ] 02-18-PLAN.md — Wave 5: Public room catalog with search, member counts and member/banned flags
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 02-10-PLAN.md — Wave 6: Sidebar with the compacting ROOMS accordion, search and contacts section; Create room dialog
-- [ ] 02-11-PLAN.md — Wave 6: Public Rooms page: catalog with member counts, debounced search, Join/Open, banned rows, lost-access notice
-- [ ] 02-12-PLAN.md — Wave 6: Sessions screen [Log out] on every non-current session
+- [ ] 02-07-PLAN.md — Wave 6: Join public rooms unless banned; leave through the lost-access path; the owner cannot leave
+- [ ] 02-08-PLAN.md — Wave 6: Chat list with room objects, members with computed roles, keyset history and resync, gapless concurrent sends
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 02-13-PLAN.md — Wave 7: Chat page: classic message rows, Load older, after_seq catch-up, lost-access landing; landing on sign-in and /
-- [ ] 02-14-PLAN.md — Wave 7: Right panel: Room info, Owner, Admins, Members (N) virtualised; Leave room confirmation
+- [ ] 02-09-PLAN.md — Wave 7: Event union in OpenAPI and generated SPA types; socket smoke through nginx, restart persistence, K029 EXPLAIN check
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 02-15-PLAN.md — Wave 8: Composer with Enter rules and 3 KB byte counter; optimistic pending rows reconciled by client_msg_id
+- [ ] 02-10-PLAN.md — Wave 8: Sidebar with the compacting ROOMS accordion, search and contacts section; Create room dialog
+- [ ] 02-11-PLAN.md — Wave 8: Public Rooms page: catalog with member counts, debounced search, Join/Open, banned rows, lost-access notice
+- [ ] 02-12-PLAN.md — Wave 8: Sessions screen [Log out] on every non-current session
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 02-16-PLAN.md — Wave 9: Live SPA: socket per tab, event router, backoff reconnect with exact resync, Reconnecting bar, 4401 stop
+- [ ] 02-13-PLAN.md — Wave 9: Chat page: classic message rows, Load older, after_seq catch-up, lost-access landing; landing on sign-in and /
+- [ ] 02-14-PLAN.md — Wave 9: Right panel: Room info, Owner, Admins, Members (N) virtualised; Leave room confirmation
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 02-15-PLAN.md — Wave 10: Composer with Enter rules and 3 KB byte counter; optimistic pending rows reconciled by client_msg_id
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 02-16-PLAN.md — Wave 11: Live SPA: socket per tab, event router, backoff reconnect with exact resync, Reconnecting bar, 4401 stop
 **UI hint**: yes
 
 ### Phase 3: Message Actions and History
@@ -236,7 +242,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
-| 2. Realtime Room Chat | 0/16 | Planned | - |
+| 2. Realtime Room Chat | 0/18 | Planned | - |
 | 3. Message Actions and History | 0/TBD | Not started | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
 | 5. Attachments | 0/TBD | Not started | - |

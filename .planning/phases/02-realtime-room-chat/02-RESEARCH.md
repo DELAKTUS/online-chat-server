@@ -734,17 +734,28 @@ expect(await screen.findByText(/Hello team/)).toBeTruthy();
 | A10 | Phase 7 extends the chat-list item with dialog partner fields and Phase 4 with unread fields (07 D-18, 04 "chat-list response gains the capped unread count") | Open Question 1 | Medium: a flat room-only item would need a breaking reshape |
 | A11 | The chat list is returned unpaginated | Open Question 1 | Medium: departs from the offset-list rule as D-30 does; needs the planner's explicit choice |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Chat list endpoint shape and paging.**
+1. **Chat list endpoint shape and paging.** RESOLVED
    - What we know: D-42 puts the whole room object in the chat list; Phase 4 adds unread fields; Phase 7 adds dialogs with partner fields; the sidebar needs every chat; PERF-03 sizes ~20 rooms + 50 dialogs, but ROOM/3.1 allows unlimited rooms.
    - What's unclear: CONTEXT does not say whether `GET /api/v1/chats/` uses `PaginatedResponse`.
    - Recommendation: unpaginated `list[ChatListItem]` with `{chat_id, kind, room}` (`room` null for dialogs later), one query scoped by `chat_members.user_id` (plan above), recorded as a deliberate departure like D-30. A paged list would silently hide rooms past 100 in the sidebar.
-2. **Join when already a member.** Recommendation: PK violation → 409 "You are already a member of this room" (rule: duplicate → 409); the catalog shows [Open] so the UI never sends it except in races.
-3. **`DELETE /api/v1/sessions/{id}` on the caller's own current session.** D-39 hides the button on the current row; the API need not forbid it. Recommendation: allow (it ends the session and closes its sockets; the cookie stays but resolves to nothing, so the next request is 401).
-4. **History item order.** Recommendation: ascending `seq` for newest, `before_seq` and `after_seq` pages alike, so all merges share one shape. This is a contract choice for Phase 3, not an incidental sort.
-5. **Where the hub instance lives.** The skill says "The hub and presence tracker are created there" (lifespan). Services, the Phase 8 seed (hub events "reach no socket") and tests all need to import it, and Phase 2 needs no startup or shutdown work (1012 is automatic). Recommendation: module-level `hub = Hub()` in `app/realtime/hub.py`, like `session_service`; record the deviation (K001). Phase 4 starts its one-second presence task in the lifespan.
-6. **Room-name pattern reuse.** D-09 uses the username charset; `USERNAME_PATTERN = re.compile(r"[a-z0-9._-]{3,32}")` already exists in `backend/app/schemas/user.py`. Recommendation: reuse it (K010) without the reserved-username list, which D-09 does not extend to rooms.
+   - Resolution: plan 02-08 adopts the recommendation: `GET /api/v1/chats/` returns an unpaginated `list[ChatListItem]` with `{chat_id, kind, room}` from one query scoped by `chat_members.user_id`, recorded in that plan's decisions as a deliberate departure from the offset-list rule like D-30. Plans 02-10 and 02-14 read it through `useChats()`.
+2. **Join when already a member.** RESOLVED
+   - Recommendation: PK violation → 409 "You are already a member of this room" (rule: duplicate → 409); the catalog shows [Open] so the UI never sends it except in races.
+   - Resolution: plan 02-07 maps the `pk_chat_members` violation to 409 "You are already a member of this room" and tests the double join.
+3. **`DELETE /api/v1/sessions/{id}` on the caller's own current session.** RESOLVED
+   - D-39 hides the button on the current row; the API need not forbid it. Recommendation: allow (it ends the session and closes its sockets; the cookie stays but resolves to nothing, so the next request is 401).
+   - Resolution: plan 02-06 allows it: the delete is scoped to the caller's own sessions and treats the current one like any other. Plan 02-12 shows [Log out] only on non-current rows (D-39).
+4. **History item order.** RESOLVED
+   - Recommendation: ascending `seq` for newest, `before_seq` and `after_seq` pages alike, so all merges share one shape. This is a contract choice for Phase 3, not an incidental sort.
+   - Resolution: plan 02-08 returns items in ascending `seq` for every cursor and records it as a contract; plan 02-13's `mergeMessages` relies on that one order.
+5. **Where the hub instance lives.** RESOLVED
+   - The skill says "The hub and presence tracker are created there" (lifespan). Services, the Phase 8 seed (hub events "reach no socket") and tests all need to import it, and Phase 2 needs no startup or shutdown work (1012 is automatic). Recommendation: module-level `hub = Hub()` in `app/realtime/hub.py`, like `session_service`; record the deviation (K001). Phase 4 starts its one-second presence task in the lifespan.
+   - Resolution: plan 02-02 creates the module-level `hub = Hub()` in `app/realtime/hub.py` and records the deviation from the skill's lifespan line in its SUMMARY (K001); Phase 2 adds no lifespan work.
+6. **Room-name pattern reuse.** RESOLVED
+   - D-09 uses the username charset; `USERNAME_PATTERN = re.compile(r"[a-z0-9._-]{3,32}")` already exists in `backend/app/schemas/user.py`. Recommendation: reuse it (K010) without the reserved-username list, which D-09 does not extend to rooms.
+   - Resolution: plan 02-05 validates room names with `USERNAME_PATTERN.fullmatch` after lowercasing, without the reserved-username list.
 
 ## Environment Availability
 
