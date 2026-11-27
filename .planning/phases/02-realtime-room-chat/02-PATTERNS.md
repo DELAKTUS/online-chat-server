@@ -38,6 +38,8 @@ Repo has only Phase 1 code (users, sessions, password reset). Backend analogs ar
 | `frontend/src/App.tsx` (routes) | config | - | itself | exact |
 | frontend tests `*.test.tsx` | test | - | `pages/SessionsPage.test.tsx`, `test-utils.tsx` | exact |
 
+Phase 2 creates neither `TopMenu.tsx` nor `ConfirmDialog.tsx` from the components row: each has one call site, so K008 keeps the top menu inline in `AppLayout.tsx` (plan 02-04) and the Leave confirmation inline in `RightPanel.tsx` (plan 02-14).
+
 ## Pattern Assignments
 
 ### Migration `0004_create_chats.py`

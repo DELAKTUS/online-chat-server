@@ -93,17 +93,17 @@ Plans:
 Plans:
 **Wave 1**
 - [ ] 02-01-PLAN.md — Wave 1: Pin radix-ui, react-virtuoso and zustand without installing; human package-legitimacy gate; D-08 ownership-storage decision
-- [ ] 02-02-PLAN.md — Wave 1: Tracer part 1: a member's socket opens through the /ws handshake, is subscribed to their chats and receives a queued frame (migration 0004, hub core, handshake)
+- [ ] 02-02-PLAN.md — Wave 1: Tracer part 1: a signed-in user's socket opens through the /ws handshake and receives a queued frame (hub core, handshake); the server subscribes it to their chats (migration 0004, membership read, policy)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-17-PLAN.md — Wave 2: Tracer part 2: a member's POST is committed and reaches another member's open WebSocket (send path, event union, publish); send refusals
+- [ ] 02-17-PLAN.md — Wave 2: Event union and hub publish; tracer part 2: a member's POST is committed and reaches another member's open WebSocket (send path); send refusals
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-03-PLAN.md — Wave 3: Hub membership and session operations, lost-access events, slow-consumer and handshake tests, nginx /ws and uvicorn pings
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 02-04-PLAN.md — Wave 4: Top menu with Profile dropdown, Profile page, Private Rooms and Contacts placeholders, classic-look tokens
-- [ ] 02-05-PLAN.md — Wave 4: Create rooms: migration 0005, owner composite FK, two-part write step, member.joined
+- [ ] 02-05-PLAN.md — Wave 4: Rooms storage: migration 0005 with the owner composite FK; create rooms: two-part write step, member.joined
 - [ ] 02-06-PLAN.md — Wave 4: Log out a session by id; logout, sign-out and password reset close that session's sockets with 4401
 
 **Wave 5** *(blocked on Wave 4 completion)*
