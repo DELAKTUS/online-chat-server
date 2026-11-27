@@ -161,6 +161,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Demo data is created only by a documented command or flag | User's choice | — Pending |
 | Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | — Pending |
 | One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | — Pending |
+| Backend code follows `.claude/rules/fastapi-service-architecture.md` and the `building-fastapi-services` skill; where the layout or code samples in `.planning/research/` differ, the rule file wins | The rule file carries the house conventions and its templates were run on the pinned stack; the research sketches were not | — Pending |
 
 ## Evolution
 
@@ -180,4 +181,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-27 after requirements definition*
+*Last updated: 2026-11-27 after adding the backend rule file*

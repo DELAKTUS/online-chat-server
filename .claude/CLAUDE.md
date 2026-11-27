@@ -245,7 +245,9 @@ Architecture not yet mapped. Follow existing patterns found in the codebase.
 
 ## Project Skills
 
-No project skills found. Add skills to any of: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`, `.github/skills/`, or `.codex/skills/` with a `SKILL.md` index file.
+| Skill | Description | Path |
+|-------|-------------|------|
+| building-fastapi-services | Use when adding or changing backend code under `backend/` in this repo — an endpoint, router, entity (model, schema, repository, service), Alembic migration, settings field, policy check, outbound client, lifespan worker or backend test — or when checking a list or message-history query plan with EXPLAIN before merge. | `.claude/skills/building-fastapi-services/SKILL.md` |
 <!-- GSD:skills-end -->
 
 <!-- GSD:workflow-start source:GSD defaults -->
