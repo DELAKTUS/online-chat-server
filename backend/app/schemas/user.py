@@ -73,6 +73,11 @@ class UserCreate(UserBase):
     password: Password
 
 
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: Password
+
+
 class UserInDBBase(UserBase):
     id: int
     created_at: datetime
