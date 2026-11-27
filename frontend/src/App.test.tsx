@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { FakeWebSocket } from "./test-setup";
@@ -173,6 +173,23 @@ describe("App routes", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(closeCodeAtLogout).toBe(1000);
+  });
+
+  it("restarts the socket and stays signed in when the logout request fails", async () => {
+    answerMe(alice);
+    const answer = vi.mocked(fetch).getMockImplementation() as typeof fetch;
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      (input as Request).url.endsWith("/api/v1/auth/logout")
+        ? jsonResponse({ detail: "down" }, 500)
+        : answer(input, init),
+    );
+    renderAt(<App />, "/");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(2));
+    expect(FakeWebSocket.instances[0].closeCode).toBe(1000);
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 
   it("drops cached per-user data on sign out", async () => {

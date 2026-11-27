@@ -28,6 +28,9 @@ export default function AppLayout() {
       queryClient.setQueryData(["me"], null);
       navigate("/login");
     },
+    onError: () => {
+      if (meId !== undefined) startSocket(queryClient, meId);
+    },
   });
 
   return (
