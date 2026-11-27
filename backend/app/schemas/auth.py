@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from app.schemas.user import Password
+
 
 class LoginRequest(BaseModel):
     email: str = Field(max_length=254)
@@ -13,3 +15,8 @@ class PasswordResetRequest(BaseModel):
 
 class PasswordResetRequested(BaseModel):
     inbox_url: str | None
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    new_password: Password

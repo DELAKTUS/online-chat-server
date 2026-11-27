@@ -10,12 +10,23 @@ from ua_parser import parse
 
 from app.core.config import settings
 from app.core.rate_limit import RateLimiter
-from app.core.security import DUMMY_HASH, hash_password, new_token, verify_password
+from app.core.security import (
+    DUMMY_HASH,
+    hash_password,
+    new_token,
+    token_digest,
+    verify_password,
+)
 from app.models.user import User
 from app.repositories.password_reset import password_reset_repository
 from app.repositories.user import user_repository
 from app.repositories.user_session import user_session_repository
-from app.schemas.auth import LoginRequest, PasswordResetRequest, PasswordResetRequested
+from app.schemas.auth import (
+    LoginRequest,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    PasswordResetRequested,
+)
 from app.schemas.user import UserCreate
 from app.services.mail_client import MailUnavailable, mail_client
 
@@ -138,6 +149,19 @@ class AuthService:
             await mail_client.send_reset(to=to, link=link)
         except MailUnavailable:
             logger.warning("Password reset mail could not be sent")
+
+    async def confirm_password_reset(
+        self, db: AsyncSession, *, obj_in: PasswordResetConfirm
+    ) -> None:
+        hashed = await hash_password(obj_in.new_password)
+        user_id = await password_reset_repository.consume(db, token_hash=token_digest(obj_in.token))
+        user = await user_repository.get(db, user_id) if user_id is not None else None
+        if user is None:
+            raise HTTPException(status_code=404, detail="Reset link is invalid or has expired")
+        await user_repository.update(db, db_obj=user, obj_in={"password_hash": hashed})
+        await user_session_repository.delete_by_user(db, user_id=user.id)
+        await password_reset_repository.delete_by_user(db, user_id=user.id)
+        await db.commit()
 
 
 auth_service = AuthService()

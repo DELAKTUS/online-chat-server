@@ -4,13 +4,21 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
 from app.core.config import settings
+from app.core.security import password_hash, token_digest
+from app.main import app
 from app.models.password_reset import PasswordReset
+from app.repositories.password_reset import password_reset_repository
+from app.repositories.user import user_repository
+from app.repositories.user_session import user_session_repository
 from app.services.mail_client import MailUnavailable, mail_client
 
 REQUEST_URL = "/api/v1/auth/password-reset/request"
+CONFIRM_URL = "/api/v1/auth/password-reset/confirm"
+INVALID = "Reset link is invalid or has expired"
 
 
 @pytest.fixture
@@ -109,3 +117,133 @@ async def test_mail_outage_still_answers_202_and_logs_no_secret(client, user, se
     assert send_reset.await_args.kwargs["link"] not in caplog.text
     assert token_of(send_reset) not in caplog.text
     assert user.email not in caplog.text
+
+
+async def insert_token(db, user_id: int, token: str, expires_at=None) -> None:
+    await password_reset_repository.create(
+        db,
+        obj_in={
+            "user_id": user_id,
+            "token_hash": token_digest(token),
+            "expires_at": func.now() + timedelta(hours=1) if expires_at is None else expires_at,
+        },
+    )
+    await db.commit()
+
+
+async def sign_in(email: str, password: str) -> AsyncClient:
+    http = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+    response = await http.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200
+    return http
+
+
+async def test_confirm_sets_password_ends_sessions_and_spares_other_users(
+    client, signed_in_client, db, user
+):
+    bob = await user_repository.create(
+        db,
+        obj_in={
+            "email": "bob@example.com",
+            "username": "bob",
+            "password_hash": password_hash.hash("bobs-password-1"),
+        },
+    )
+    await db.commit()
+    bob_client = await sign_in("bob@example.com", "bobs-password-1")
+    await insert_token(db, user.id, "reset-token-1")
+    await insert_token(db, bob.id, "bobs-reset-token")
+
+    response = await client.post(
+        CONFIRM_URL, json={"token": "reset-token-1", "new_password": "new-password-1"}
+    )
+
+    assert response.status_code == 204
+    assert (await signed_in_client.get("/api/v1/users/me")).status_code == 401
+    assert (await bob_client.get("/api/v1/users/me")).status_code == 200
+    assert await rows_of(db, user.id) == []
+    assert len(await rows_of(db, bob.id)) == 1
+    assert (
+        await client.post(
+            "/api/v1/auth/login", json={"email": user.email, "password": "correct-horse-battery"}
+        )
+    ).status_code == 401
+    assert (
+        await client.post(
+            "/api/v1/auth/login", json={"email": user.email, "password": "new-password-1"}
+        )
+    ).status_code == 200
+    await bob_client.aclose()
+
+
+async def test_token_works_only_once(client, db, user):
+    await insert_token(db, user.id, "reset-token-1")
+    body = {"token": "reset-token-1", "new_password": "new-password-1"}
+
+    first = await client.post(CONFIRM_URL, json=body)
+    second = await client.post(CONFIRM_URL, json=body)
+
+    assert first.status_code == 204
+    assert second.status_code == 404
+    assert second.json()["detail"] == INVALID
+
+
+@pytest.mark.parametrize("age", ["-1 second", "0 seconds"])
+async def test_expired_token_is_refused(client, db, user, age):
+    expires_at = func.now() + timedelta(seconds=int(age.split()[0]))
+    await insert_token(db, user.id, "reset-token-1", expires_at)
+
+    response = await client.post(
+        CONFIRM_URL, json={"token": "reset-token-1", "new_password": "new-password-1"}
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == INVALID
+
+
+async def test_unknown_token_is_refused_with_404(client, user):
+    response = await client.post(
+        CONFIRM_URL, json={"token": "nope", "new_password": "new-password-1"}
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"token": "", "new_password": "new-password-1"},
+        {"token": "reset-token-1", "new_password": "1234567"},
+    ],
+)
+async def test_invalid_input_is_refused_with_422(client, db, user, body):
+    await insert_token(db, user.id, "reset-token-1")
+
+    response = await client.post(CONFIRM_URL, json=body)
+
+    assert response.status_code == 422
+    assert len(await rows_of(db, user.id)) == 1
+
+
+async def test_user_without_sessions_can_confirm(client, db, user):
+    await insert_token(db, user.id, "reset-token-1")
+
+    response = await client.post(
+        CONFIRM_URL, json={"token": "reset-token-1", "new_password": "new-password-1"}
+    )
+
+    assert response.status_code == 204
+    assert await user_session_repository.count_active_by_user(db, user_id=user.id) == 0
+
+
+async def test_only_the_newest_link_works_after_two_requests(client, db, user, send_reset):
+    await client.post(REQUEST_URL, json={"email": user.email})
+    old = token_of(send_reset)
+    await client.post(REQUEST_URL, json={"email": user.email})
+    new = token_of(send_reset)
+
+    stale = await client.post(CONFIRM_URL, json={"token": old, "new_password": "new-password-1"})
+    fresh = await client.post(CONFIRM_URL, json={"token": new, "new_password": "new-password-1"})
+
+    assert stale.status_code == 404
+    assert fresh.status_code == 204

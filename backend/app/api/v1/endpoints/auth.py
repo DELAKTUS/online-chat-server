@@ -5,7 +5,12 @@ from app.api.dependencies import current_session
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.user_session import UserSession
-from app.schemas.auth import LoginRequest, PasswordResetRequest, PasswordResetRequested
+from app.schemas.auth import (
+    LoginRequest,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    PasswordResetRequested,
+)
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
 from app.services.auth import auth_service
@@ -68,3 +73,8 @@ async def request_password_reset(
     return await auth_service.request_password_reset(
         db, obj_in=obj_in, background_tasks=background_tasks
     )
+
+
+@router.post("/password-reset/confirm", status_code=204, response_model=None)
+async def confirm_password_reset(obj_in: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
+    await auth_service.confirm_password_reset(db, obj_in=obj_in)

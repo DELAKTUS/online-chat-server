@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -40,6 +40,9 @@ class UserSessionRepository(BaseRepository[UserSession, BaseModel, BaseModel]):
             .where(UserSession.user_id == user_id, UserSession.expires_at > func.now())
         )
         return await db.scalar(stmt) or 0
+
+    async def delete_by_user(self, db: AsyncSession, *, user_id: int) -> None:
+        await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
 
 
 user_session_repository = UserSessionRepository()
