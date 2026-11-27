@@ -3,10 +3,11 @@ from datetime import timedelta
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
-from app.core.security import token_digest
+from app.core.security import password_hash, token_digest
 from app.main import app
 from app.models.user import User
 from app.models.user_session import UserSession
+from app.repositories.user import user_repository
 
 REGISTER_URL = "/api/v1/auth/register"
 LOGIN_URL = "/api/v1/auth/login"
@@ -181,6 +182,53 @@ async def test_failed_login_creates_no_session(client, db, user):
     count = await db.scalar(select(func.count()).select_from(UserSession))
 
     assert count == 0
+
+
+WRONG_BODY = {**LOGIN_BODY, "password": "wrong-password"}
+
+
+async def test_login_is_refused_after_five_failures_even_with_the_right_password(client, user):
+    statuses = [(await client.post(LOGIN_URL, json=WRONG_BODY)).status_code for _ in range(5)]
+
+    blocked = await client.post(LOGIN_URL, json=LOGIN_BODY)
+
+    assert statuses == [401] * 5
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) >= 1
+    assert blocked.json()["detail"].startswith("Too many sign-in attempts.")
+
+
+async def test_successful_login_clears_the_failure_count(client, user):
+    for _ in range(4):
+        await client.post(LOGIN_URL, json=WRONG_BODY)
+    assert (await client.post(LOGIN_URL, json=LOGIN_BODY)).status_code == 200
+
+    statuses = [(await client.post(LOGIN_URL, json=WRONG_BODY)).status_code for _ in range(5)]
+
+    assert statuses == [401] * 5
+
+
+async def test_block_is_per_client_ip_and_email(client, db, user):
+    await user_repository.create(
+        db,
+        obj_in={
+            "email": "bob@example.com",
+            "username": "bob",
+            "password_hash": password_hash.hash("correct-horse-battery"),
+        },
+    )
+    await db.commit()
+    for _ in range(5):
+        await client.post(LOGIN_URL, json=WRONG_BODY)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app, client=("10.0.0.9", 50000)), base_url="http://test"
+    ) as elsewhere:
+        other_ip = await elsewhere.post(LOGIN_URL, json=LOGIN_BODY)
+    other_email = await client.post(LOGIN_URL, json={**LOGIN_BODY, "email": "bob@example.com"})
+
+    assert other_ip.status_code == 200
+    assert other_email.status_code == 200
 
 
 async def test_logout_ends_only_the_current_session(signed_in_client, db, user):
