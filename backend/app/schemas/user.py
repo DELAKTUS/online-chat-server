@@ -52,8 +52,13 @@ Password = Annotated[str, Field(min_length=8, max_length=128)]
 
 
 class UserBase(BaseModel):
-    email: Email
+    email: str
     username: str
+
+
+class UserCreate(UserBase):
+    email: Email
+    password: Password
 
     @field_validator("username")
     @classmethod
@@ -67,10 +72,6 @@ class UserBase(BaseModel):
         if value in RESERVED_USERNAMES:
             raise PydanticCustomError("username_reserved", "This username is reserved")
         return value
-
-
-class UserCreate(UserBase):
-    password: Password
 
 
 class PasswordChange(BaseModel):

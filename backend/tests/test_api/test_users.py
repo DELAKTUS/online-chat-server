@@ -23,6 +23,16 @@ async def test_me_returns_the_signed_in_user(signed_in_client):
     assert response.json()["username"] == "alice"
 
 
+async def test_me_returns_a_reserved_username(signed_in_client, user, db):
+    user.username = "admin"
+    await db.flush()
+
+    response = await signed_in_client.get(ME_URL)
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "admin"
+
+
 async def test_me_without_cookie_is_refused(client):
     response = await client.get(ME_URL)
 
