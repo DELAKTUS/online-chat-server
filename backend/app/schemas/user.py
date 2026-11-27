@@ -87,3 +87,9 @@ class UserInDBBase(UserBase):
 
 class User(UserInDBBase):
     pass
+
+
+class UserRef(BaseModel):
+    id: int
+    username: str
+    model_config = ConfigDict(from_attributes=True)

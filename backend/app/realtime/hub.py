@@ -1,7 +1,15 @@
 import asyncio
+import logging
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 
 from fastapi import WebSocket, WebSocketDisconnect
+
+from app.schemas.events import ServerEvent, server_event_adapter
+
+logger = logging.getLogger(__name__)
+
+AfterCommit = Callable[[], Awaitable[None]]
 
 
 class Connection:
@@ -52,6 +60,14 @@ class Hub:
         if not self.sessions[connection.session_id]:
             del self.sessions[connection.session_id]
 
+    def publish(self, topic: str, event: ServerEvent) -> None:
+        frame = server_event_adapter.dump_json(event).decode()
+        for connection in self.topics.get(topic, ()):
+            try:
+                connection.queue.put_nowait(frame)
+            except asyncio.QueueFull:
+                self.close(connection, 1013)
+
     def close(self, connection: Connection, code: int) -> None:
         if connection.closing:
             return
@@ -64,3 +80,10 @@ class Hub:
 
 
 hub = Hub()
+
+
+async def run_after_commit(work: AfterCommit) -> None:
+    try:
+        await work()
+    except Exception:
+        logger.warning("Post-commit step failed", exc_info=True)
