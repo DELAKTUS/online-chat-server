@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from app.models.chat import Chat
 from app.realtime import hub as hub_module
 from app.realtime.hub import hub
+from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.schemas.events import MessageCreated
 from app.schemas.message import Message
@@ -116,3 +117,63 @@ async def test_run_after_commit_logs_a_failing_step_instead_of_raising(caplog):
 
     (record,) = [r for r in caplog.records if r.levelname == "WARNING"]
     assert record.exc_info is not None
+
+
+async def test_posted_message_is_committed_and_reaches_another_members_socket(
+    db, user, bob, bob_client, signed_in_client, ws_connect
+):
+    chat = await chat_repository.create(db, obj_in={"kind": "room"})
+    chat_id = chat.id
+    for member in (user, bob):
+        await chat_member_repository.create(
+            db, obj_in={"chat_id": chat_id, "user_id": member.id, "role": "member"}
+        )
+    await db.commit()
+    socket = await ws_connect(bob_client.cookies["session"])
+    assert (await socket.recv())["type"] == "websocket.accept"
+
+    response = await signed_in_client.post(
+        f"/api/v1/chats/{chat_id}/messages",
+        json={"text": "hello\nteam 👋", "client_msg_id": str(uuid.uuid4())},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["seq"] == 1
+    assert body["author"] == {"id": user.id, "username": "alice"}
+    frame = await socket.recv()
+    assert frame["type"] == "websocket.send"
+    assert json.loads(frame["text"]) == {"type": "message.created", "message": body}
+    await socket.disconnect()
+
+
+async def test_message_event_is_published_only_after_the_commit(
+    db, user, signed_in_client, monkeypatch
+):
+    chat = await chat_repository.create(db, obj_in={"kind": "room"})
+    chat_id = chat.id
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": user.id, "role": "member"}
+    )
+    await db.commit()
+    calls: list[str] = []
+    commit, publish = db.commit, hub.publish
+
+    async def spy_commit() -> None:
+        calls.append("commit")
+        await commit()
+
+    def spy_publish(topic, event) -> None:
+        calls.append("publish")
+        publish(topic, event)
+
+    monkeypatch.setattr(db, "commit", spy_commit)
+    monkeypatch.setattr(hub, "publish", spy_publish)
+
+    response = await signed_in_client.post(
+        f"/api/v1/chats/{chat_id}/messages",
+        json={"text": "hi", "client_msg_id": str(uuid.uuid4())},
+    )
+
+    assert response.status_code == 201
+    assert calls == ["commit", "publish"]
