@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -5,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 
 import app.models.models
+import app.services.auth as auth_module
 from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.core.security import password_hash
@@ -49,7 +52,7 @@ async def db_engine(database_url):
 
 
 @pytest_asyncio.fixture(loop_scope="session")
-async def db(db_engine):
+async def db(db_engine, monkeypatch):
     async with db_engine.connect() as connection:
         transaction = await connection.begin()
         session = AsyncSession(
@@ -62,6 +65,11 @@ async def db(db_engine):
         async def override_get_db():
             yield session
 
+        @asynccontextmanager
+        async def reuse_session():
+            yield session
+
+        monkeypatch.setattr(auth_module, "SessionLocal", reuse_session)
         app.dependency_overrides[get_db] = override_get_db
         try:
             yield session

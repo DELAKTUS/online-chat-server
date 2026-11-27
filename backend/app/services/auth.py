@@ -17,6 +17,7 @@ from app.core.security import (
     token_digest,
     verify_password,
 )
+from app.db.base import SessionLocal
 from app.models.user import User
 from app.repositories.password_reset import password_reset_repository
 from app.repositories.user import user_repository
@@ -133,25 +134,26 @@ class AuthService:
         user = await user_repository.get_by_email(db, email=email)
         if user is None:
             return answer
-        await password_reset_repository.delete_by_user(db, user_id=user.id)
-        token, digest = new_token()
-        await password_reset_repository.create(
-            db,
-            obj_in={
-                "user_id": user.id,
-                "token_hash": digest,
-                "expires_at": func.now() + timedelta(hours=settings.PASSWORD_RESET_HOURS),
-            },
-        )
-        await db.commit()
-        background_tasks.add_task(
-            self.send_reset_mail, user.email, f"{settings.PUBLIC_URL}/reset-password#token={token}"
-        )
+        background_tasks.add_task(self.issue_reset_token, user.id, user.email)
         return answer
 
-    async def send_reset_mail(self, to: str, link: str) -> None:
+    async def issue_reset_token(self, user_id: int, to: str) -> None:
+        token, digest = new_token()
+        async with SessionLocal() as db:
+            await password_reset_repository.delete_by_user(db, user_id=user_id)
+            await password_reset_repository.create(
+                db,
+                obj_in={
+                    "user_id": user_id,
+                    "token_hash": digest,
+                    "expires_at": func.now() + timedelta(hours=settings.PASSWORD_RESET_HOURS),
+                },
+            )
+            await db.commit()
         try:
-            await mail_client.send_reset(to=to, link=link)
+            await mail_client.send_reset(
+                to=to, link=f"{settings.PUBLIC_URL}/reset-password#token={token}"
+            )
         except MailUnavailable:
             logger.warning("Password reset mail could not be sent")
 

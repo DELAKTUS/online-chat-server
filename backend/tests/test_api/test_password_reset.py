@@ -57,6 +57,15 @@ async def test_known_email_in_any_case_stores_hashed_token_and_mails_link(
     assert row.token_hash == digest_of(send_reset)
 
 
+async def test_known_email_answers_before_any_token_is_written(client, db, user):
+    with patch.object(auth_service, "issue_reset_token", new_callable=AsyncMock) as issue:
+        response = await client.post(REQUEST_URL, json={"email": user.email})
+
+    assert response.status_code == 202
+    issue.assert_awaited_once_with(user.id, user.email)
+    assert await rows_of(db, user.id) == []
+
+
 async def test_unknown_email_gets_the_same_answer_without_row_or_mail(client, db, send_reset):
     response = await client.post(REQUEST_URL, json={"email": "nobody@example.com"})
 
