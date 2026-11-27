@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket
 
+from app import policy
 from app.core.config import settings
 from app.db.base import SessionLocal
 from app.realtime.hub import Connection, hub
@@ -30,6 +31,9 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     try:
         async with hub.user_locks[connection.user_id]:
             hub.register(connection)
+            async with SessionLocal() as db:
+                for chat_id in await policy.readable_chat_ids(db, user_id=connection.user_id):
+                    hub.subscribe(connection, f"chat:{chat_id}")
         await websocket.accept()
         connection.writer = asyncio.create_task(connection.write_loop())
         while (await websocket.receive())["type"] != "websocket.disconnect":
