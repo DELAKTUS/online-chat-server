@@ -105,6 +105,15 @@ async def test_register_is_limited_per_client_ip(client, monkeypatch):
     assert statuses == [201, 201, 429]
 
 
+async def test_login_is_limited_per_client_ip_across_emails(client, user, monkeypatch):
+    monkeypatch.setattr(auth_service, "login_ip_limiter", RateLimiter(2, 900))
+    bodies = [{**LOGIN_BODY, "email": f"nobody{n}@example.com"} for n in range(3)]
+
+    statuses = [(await client.post(LOGIN_URL, json=body)).status_code for body in bodies]
+
+    assert statuses == [401, 401, 429]
+
+
 async def test_login_keep_signed_in_sets_persistent_http_only_cookie(client, user):
     response = await client.post(LOGIN_URL, json={**LOGIN_BODY, "keep_signed_in": True})
 

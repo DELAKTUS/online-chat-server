@@ -21,6 +21,11 @@ from app.services.auth import auth_service
 def fresh_login_limiter(monkeypatch):
     monkeypatch.setattr(
         auth_service,
+        "login_ip_limiter",
+        RateLimiter(settings.LOGIN_IP_LIMIT, settings.ANONYMOUS_WRITE_WINDOW_SECONDS),
+    )
+    monkeypatch.setattr(
+        auth_service,
         "login_limiter",
         RateLimiter(settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS),
     )

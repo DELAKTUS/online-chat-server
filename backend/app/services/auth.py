@@ -47,6 +47,9 @@ def enforce_limit(limiter: RateLimiter, key: str, subject: str) -> None:
 
 class AuthService:
     def __init__(self) -> None:
+        self.login_ip_limiter = RateLimiter(
+            settings.LOGIN_IP_LIMIT, settings.ANONYMOUS_WRITE_WINDOW_SECONDS
+        )
         self.login_limiter = RateLimiter(
             settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS
         )
@@ -85,6 +88,7 @@ class AuthService:
     ) -> tuple[User, str]:
         email = obj_in.email.strip().lower()
         key = f"{ip}|{email}"
+        enforce_limit(self.login_ip_limiter, f"login|{ip}", "Too many sign-in attempts")
         enforce_limit(self.login_limiter, key, "Too many sign-in attempts")
         user = await user_repository.get_by_email(db, email=email)
         password_ok = await verify_password(

@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     ANONYMOUS_WRITE_LIMIT: int = 20
     ANONYMOUS_WRITE_WINDOW_SECONDS: int = 900
     PASSWORD_HASH_CONCURRENCY: int = 4
+    PASSWORD_HASH_QUEUE_LIMIT: int = 64
+    LOGIN_IP_LIMIT: int = 100
 
     @property
     def bundled_inbox_url(self) -> str | None:
