@@ -76,6 +76,12 @@ describe("LoginPage", () => {
     expect(screen.getByText("Your session has ended. Sign in again.")).toBeTruthy();
   });
 
+  it("shows the password-changed notice from the URL", () => {
+    renderPage("/login?reset=done");
+
+    expect(screen.getByText("Password changed. Sign in with your new password.")).toBeTruthy();
+  });
+
   it("shows no ended-session notice on a plain visit", () => {
     renderPage();
 
