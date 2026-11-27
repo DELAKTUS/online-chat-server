@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket
@@ -28,6 +29,8 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         await websocket.close()
         return
     connection = Connection(websocket, user_id=session.user_id, session_id=session.id)
+    delay = max((session.expires_at - datetime.now(UTC)).total_seconds(), 0)
+    expiry = asyncio.get_running_loop().call_later(delay, hub.close, connection, 4401)
     try:
         async with hub.user_locks[connection.user_id]:
             hub.register(connection)
@@ -42,6 +45,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         while (await websocket.receive())["type"] != "websocket.disconnect":
             logger.debug("Ignored client frame")
     finally:
+        expiry.cancel()
         hub.unregister(connection)
         if connection.writer:
             connection.writer.cancel()

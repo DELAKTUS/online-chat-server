@@ -1,7 +1,7 @@
 import asyncio
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import update
@@ -249,6 +249,19 @@ async def test_expired_session_cookie_is_refused_before_accept(db, bob, bob_clie
     )
 
     assert await refused(await ws_connect(bob_client.cookies["session"]))
+
+
+async def test_socket_is_closed_with_4401_when_its_session_expires(db, bob, bob_client, ws_connect):
+    await db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == bob.id)
+        .values(expires_at=datetime.now(UTC) + timedelta(seconds=0.5))
+    )
+    socket = await ws_connect(bob_client.cookies["session"])
+    assert (await socket.recv())["type"] == "websocket.accept"
+
+    assert (await socket.recv())["code"] == 4401
+    await socket.disconnect()
 
 
 @pytest.mark.parametrize("host", ["localhost:8080", "127.0.0.1:8080"])
