@@ -5,7 +5,14 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from app.schemas.events import ServerEvent, server_event_adapter
+from app.schemas.events import (
+    MemberLeft,
+    MemberRef,
+    MembershipRef,
+    MembershipRevoked,
+    ServerEvent,
+    server_event_adapter,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,11 +58,23 @@ class Hub:
         self.sessions[connection.session_id].add(connection)
         self.subscribe(connection, f"user:{connection.user_id}")
 
+    def unsubscribe(self, connection: Connection, topic: str) -> None:
+        connection.topics.discard(topic)
+        self.topics[topic].discard(connection)
+        if not self.topics[topic]:
+            del self.topics[topic]
+
+    def subscribe_user(self, user_id: int, topic: str) -> None:
+        for connection in self.topics.get(f"user:{user_id}", ()):
+            self.subscribe(connection, topic)
+
+    def unsubscribe_user(self, user_id: int, topic: str) -> None:
+        for connection in self.topics.get(f"user:{user_id}", ()):
+            self.unsubscribe(connection, topic)
+
     def unregister(self, connection: Connection) -> None:
-        for topic in connection.topics:
-            self.topics[topic].discard(connection)
-            if not self.topics[topic]:
-                del self.topics[topic]
+        for topic in list(connection.topics):
+            self.unsubscribe(connection, topic)
         self.sessions[connection.session_id].discard(connection)
         if not self.sessions[connection.session_id]:
             del self.sessions[connection.session_id]
@@ -77,6 +96,23 @@ class Hub:
         task = asyncio.create_task(connection.send_close(code))
         self.closers.add(task)
         task.add_done_callback(self.closers.discard)
+
+    def close_session(self, session_id: int, code: int) -> None:
+        for connection in list(self.sessions.get(session_id, ())):
+            self.close(connection, code)
+
+    def close_user(self, user_id: int, code: int) -> None:
+        for connection in list(self.topics.get(f"user:{user_id}", ())):
+            self.close(connection, code)
+
+    async def revoke_membership(self, user_id: int, chat_id: int) -> None:
+        topic = f"chat:{chat_id}"
+        async with self.user_locks[user_id]:
+            self.publish(
+                f"user:{user_id}", MembershipRevoked(membership=MembershipRef(chat_id=chat_id))
+            )
+            self.unsubscribe_user(user_id, topic)
+        self.publish(topic, MemberLeft(member=MemberRef(chat_id=chat_id, user_id=user_id)))
 
 
 hub = Hub()
