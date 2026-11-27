@@ -3,6 +3,7 @@ import { DropdownMenu } from "radix-ui";
 import { Link, Outlet, useNavigate } from "react-router";
 import { client } from "../api/client";
 import { dropOtherUsersData, useMe } from "../auth/useMe";
+import Sidebar from "./Sidebar";
 
 export default function AppLayout() {
   const queryClient = useQueryClient();
@@ -58,6 +59,7 @@ export default function AppLayout() {
         </button>
       </header>
       <div className="flex min-h-0 flex-1">
+        <Sidebar />
         <div className="min-w-0 flex-1 overflow-auto">
           <Outlet />
         </div>

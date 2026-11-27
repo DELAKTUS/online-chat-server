@@ -9,6 +9,7 @@ function answerMe(response: () => Response) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { url, method } = input as Request;
     if (url.endsWith("/api/v1/users/me")) return response();
+    if (url.endsWith("/api/v1/chats/")) return jsonResponse([], 200);
     if (url.endsWith("/api/v1/auth/logout") && method === "POST")
       return new Response(null, { status: 204 });
     throw new Error(`unexpected request ${method} ${url}`);
@@ -79,7 +80,7 @@ describe("App routes", () => {
     answerMe(alice);
     renderAt(<App />, path);
 
-    expect(await screen.findByText(text)).toBeTruthy();
+    expect((await screen.findByRole("main")).textContent).toBe(text);
   });
 
   it("sends the removed password path to the home screen", async () => {
