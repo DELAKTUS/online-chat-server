@@ -14,7 +14,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **AUTH-03**: A username is 3–32 characters from `a-z`, `0-9`, `.`, `_`, `-`, so that it also works as a Jabber address, and it cannot be changed after registration
 - [ ] **AUTH-04**: User can sign in with email and password
 - [ ] **AUTH-05**: User stays signed in after closing and reopening the browser; the sign-in form has a "Keep me signed in" checkbox, checked by default, and unchecking it ends the login when the browser closes
-- [ ] **AUTH-06**: User can sign out, which ends only the current browser session; sessions in other browsers stay signed in
+- [x] **AUTH-06**: User can sign out, which ends only the current browser session; sessions in other browsers stay signed in
 - [ ] **AUTH-07**: User can request a password reset by email and set a new password through the emailed link, which works once and expires
 - [ ] **AUTH-08**: Signed-in user can change their password after entering the current one
 - [x] **AUTH-09**: Passwords are stored only in hashed form
@@ -26,7 +26,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 - [ ] **SESS-01**: User can view a list of their active sessions with browser and IP details, with the current session marked
 - [ ] **SESS-02**: User can log out selected sessions from that list; a logged-out session loses access at once, including its open chat connections
-- [ ] **SESS-03**: A session stays valid until the user logs it out or it expires; there is no logout for inactivity
+- [x] **SESS-03**: A session stays valid until the user logs it out or it expires; there is no logout for inactivity
 - [ ] **SESS-04**: A password reset logs out all of the user's sessions; a password change keeps the other sessions signed in
 
 ### Presence
@@ -205,7 +205,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-03 | Phase 1 | Complete |
 | AUTH-04 | Phase 1 | Pending |
 | AUTH-05 | Phase 1 | Pending |
-| AUTH-06 | Phase 1 | Pending |
+| AUTH-06 | Phase 1 | Complete |
 | AUTH-07 | Phase 1 | Pending |
 | AUTH-08 | Phase 1 | Pending |
 | AUTH-09 | Phase 1 | Complete |
@@ -214,7 +214,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-12 | Phase 1 | Pending |
 | SESS-01 | Phase 1 | Pending |
 | SESS-02 | Phase 2 | Pending |
-| SESS-03 | Phase 1 | Pending |
+| SESS-03 | Phase 1 | Complete |
 | SESS-04 | Phase 1 | Pending |
 | PRES-01 | Phase 4 | Pending |
 | PRES-02 | Phase 4 | Pending |
