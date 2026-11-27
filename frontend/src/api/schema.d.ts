@@ -49,10 +49,7 @@ export interface components {
         };
         /** User */
         User: {
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Username */
             username: string;
@@ -66,10 +63,7 @@ export interface components {
         };
         /** UserCreate */
         UserCreate: {
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Username */
             username: string;

@@ -1,12 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { client } from "../api/client";
+import { errorMessage } from "../api/errors";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
 
   const register = useMutation({
     mutationFn: async () => {
@@ -20,12 +22,18 @@ export default function RegisterPage() {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    register.mutate();
+    const problem = !/^[a-z0-9._-]{3,32}$/.test(username)
+      ? "Username must be 3-32 characters: a-z, 0-9, dot, underscore or hyphen"
+      : password.length < 8
+        ? "Password must be at least 8 characters"
+        : password !== confirm
+          ? "Passwords do not match"
+          : null;
+    setFormError(problem);
+    if (!problem) register.mutate();
   };
 
-  const failure = register.error as { detail?: unknown } | null;
-  const failureText =
-    typeof failure?.detail === "string" ? failure.detail : "Registration failed. Try again.";
+  const errorText = formError ?? (register.isError ? errorMessage(register.error) : null);
 
   return (
     <main className="mx-auto mt-16 max-w-sm rounded border border-gray-300 p-6">
@@ -46,7 +54,7 @@ export default function RegisterPage() {
           <input
             id="username"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => setUsername(e.target.value.toLowerCase())}
             className="rounded border border-gray-300 px-2 py-1"
           />
         </label>
@@ -70,12 +78,16 @@ export default function RegisterPage() {
             className="rounded border border-gray-300 px-2 py-1"
           />
         </label>
-        <button type="submit" className="rounded bg-blue-600 px-3 py-2 text-white">
+        <button
+          type="submit"
+          disabled={register.isPending}
+          className="rounded bg-blue-600 px-3 py-2 text-white disabled:opacity-50"
+        >
           Create account
         </button>
       </form>
       {register.isSuccess && <p className="mt-3">Account created for {register.data.username}.</p>}
-      {register.isError && <p className="mt-3 text-red-600">{failureText}</p>}
+      {errorText && <p className="mt-3 text-red-600">{errorText}</p>}
     </main>
   );
 }
