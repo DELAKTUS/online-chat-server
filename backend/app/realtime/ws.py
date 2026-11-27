@@ -1,0 +1,40 @@
+import asyncio
+import logging
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, WebSocket
+
+from app.core.config import settings
+from app.db.base import SessionLocal
+from app.realtime.hub import Connection, hub
+from app.services.session import session_service
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+@router.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket) -> None:
+    origin = websocket.headers.get("origin")
+    if origin is None or urlsplit(origin).netloc != websocket.headers.get("host"):
+        await websocket.close()
+        return
+    token = websocket.cookies.get(settings.SESSION_COOKIE_NAME)
+    async with SessionLocal() as db:
+        session = await session_service.resolve(db, token=token) if token else None
+    if session is None:
+        await websocket.close()
+        return
+    connection = Connection(websocket, user_id=session.user_id, session_id=session.id)
+    try:
+        async with hub.user_locks[connection.user_id]:
+            hub.register(connection)
+        await websocket.accept()
+        connection.writer = asyncio.create_task(connection.write_loop())
+        while (await websocket.receive())["type"] != "websocket.disconnect":
+            logger.debug("Ignored client frame")
+    finally:
+        hub.unregister(connection)
+        if connection.writer:
+            connection.writer.cancel()

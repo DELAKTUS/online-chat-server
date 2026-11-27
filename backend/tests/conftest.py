@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 import pytest
@@ -7,12 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 
 import app.models.models
+import app.realtime.ws as ws_module
 import app.services.auth as auth_module
 from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.core.security import password_hash
 from app.db.base import Base, get_db
 from app.main import app
+from app.realtime.hub import hub
 from app.repositories.user import user_repository
 from app.services.auth import auth_service
 
@@ -39,6 +42,15 @@ def fresh_login_limiter(monkeypatch):
         "anonymous_limiter",
         RateLimiter(settings.ANONYMOUS_WRITE_LIMIT, settings.ANONYMOUS_WRITE_WINDOW_SECONDS),
     )
+
+
+@pytest.fixture(autouse=True)
+def fresh_hub():
+    yield
+    hub.topics.clear()
+    hub.sessions.clear()
+    hub.user_locks.clear()
+    hub.closers.clear()
 
 
 @pytest.fixture(scope="session")
@@ -75,6 +87,7 @@ async def db(db_engine, monkeypatch):
             yield session
 
         monkeypatch.setattr(auth_module, "SessionLocal", reuse_session)
+        monkeypatch.setattr(ws_module, "SessionLocal", reuse_session)
         app.dependency_overrides[get_db] = override_get_db
         try:
             yield session
@@ -123,3 +136,75 @@ async def signed_in_client(client, user):
     )
     assert response.status_code == 200
     return client
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def bob(db):
+    created = await user_repository.create(
+        db,
+        obj_in={
+            "email": "bob@example.com",
+            "username": "bob",
+            "password_hash": password_hash.hash("correct-horse-battery"),
+        },
+    )
+    await db.commit()
+    return created
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def bob_client(db, bob):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+        response = await http.post(
+            "/api/v1/auth/login",
+            json={"email": bob.email, "password": "correct-horse-battery"},
+        )
+        assert response.status_code == 200
+        yield http
+
+
+class AsgiSocket:
+    def __init__(self, path: str, headers: dict[str, str]) -> None:
+        self.inbox: asyncio.Queue[dict] = asyncio.Queue()
+        self.outbox: asyncio.Queue[dict] = asyncio.Queue()
+        scope = {
+            "type": "websocket",
+            "asgi": {"version": "3.0"},
+            "scheme": "ws",
+            "path": path,
+            "raw_path": path.encode(),
+            "query_string": b"",
+            "root_path": "",
+            "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+            "client": ("127.0.0.1", 1),
+            "server": ("test", 80),
+            "subprotocols": [],
+            "state": {},
+        }
+        self.task = asyncio.create_task(app(scope, self.inbox.get, self.outbox.put))
+        self.inbox.put_nowait({"type": "websocket.connect"})
+
+    async def recv(self) -> dict:
+        return await asyncio.wait_for(self.outbox.get(), 2)
+
+    async def send_text(self, text: str) -> None:
+        await self.inbox.put({"type": "websocket.receive", "text": text})
+
+    async def disconnect(self, code: int = 1000) -> None:
+        await self.inbox.put({"type": "websocket.disconnect", "code": code})
+        await asyncio.wait_for(self.task, 2)
+
+
+@pytest.fixture
+def ws_connect():
+    async def connect(
+        cookie: str | None, origin: str | None = "http://test", host: str = "test"
+    ) -> AsgiSocket:
+        headers = {"host": host}
+        if origin is not None:
+            headers["origin"] = origin
+        if cookie is not None:
+            headers["cookie"] = f"session={cookie}"
+        return AsgiSocket("/ws", headers)
+
+    return connect
