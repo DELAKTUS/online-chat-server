@@ -88,12 +88,18 @@ class AuthService:
     ) -> tuple[User, str]:
         email = obj_in.email.strip().lower()
         key = f"{ip}|{email}"
-        enforce_limit(self.login_ip_limiter, f"login|{ip}", "Too many sign-in attempts")
+        ip_key = f"login|{ip}"
+        enforce_limit(self.login_ip_limiter, ip_key, "Too many sign-in attempts")
         enforce_limit(self.login_limiter, key, "Too many sign-in attempts")
         user = await user_repository.get_by_email(db, email=email)
-        password_ok = await verify_password(
-            obj_in.password, user.password_hash if user else DUMMY_HASH
-        )
+        try:
+            password_ok = await verify_password(
+                obj_in.password, user.password_hash if user else DUMMY_HASH
+            )
+        except HTTPException:
+            self.login_ip_limiter.refund(ip_key)
+            self.login_limiter.refund(key)
+            raise
         if user is None or not password_ok:
             raise HTTPException(status_code=401, detail="Invalid email or password")
         self.login_limiter.clear(key)

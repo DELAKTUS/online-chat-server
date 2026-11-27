@@ -3,6 +3,7 @@ from datetime import timedelta
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
+from app.core import security
 from app.core.rate_limit import RateLimiter
 from app.core.security import password_hash, token_digest
 from app.main import app
@@ -112,6 +113,19 @@ async def test_login_is_limited_per_client_ip_across_emails(client, user, monkey
     statuses = [(await client.post(LOGIN_URL, json=body)).status_code for body in bodies]
 
     assert statuses == [401, 401, 429]
+
+
+async def test_login_refused_for_a_busy_queue_does_not_count_as_a_failed_password(
+    client, user, monkeypatch
+):
+    monkeypatch.setattr(auth_service, "login_limiter", RateLimiter(2, 900))
+    with monkeypatch.context() as busy_queue:
+        busy_queue.setattr(security.settings, "PASSWORD_HASH_QUEUE_LIMIT", 0)
+        busy = [(await client.post(LOGIN_URL, json=LOGIN_BODY)).status_code for _ in range(3)]
+    retry = await client.post(LOGIN_URL, json=LOGIN_BODY)
+
+    assert busy == [503, 503, 503]
+    assert retry.status_code == 200
 
 
 async def test_login_keep_signed_in_sets_persistent_http_only_cookie(client, user):

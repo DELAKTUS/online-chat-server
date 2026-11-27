@@ -33,5 +33,12 @@ class RateLimiter:
             del self.stamps[next(iter(self.stamps))]
         self.stamps.setdefault(key, deque()).append(now)
 
+    def refund(self, key: str) -> None:
+        stamps = self.stamps.get(key)
+        if stamps:
+            stamps.pop()
+            if not stamps:
+                del self.stamps[key]
+
     def clear(self, key: str) -> None:
         self.stamps.pop(key, None)
