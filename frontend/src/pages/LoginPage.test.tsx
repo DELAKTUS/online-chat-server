@@ -87,6 +87,12 @@ describe("LoginPage", () => {
     expect(screen.getByText("Your session has ended. Sign in again.")).toBeTruthy();
   });
 
+  it("shows the account-created notice from the URL", () => {
+    renderPage("/login?registered=1");
+
+    expect(screen.getByText("Account created. Sign in to continue.")).toBeTruthy();
+  });
+
   it("shows the password-changed notice from the URL", () => {
     renderPage("/login?reset=done");
 

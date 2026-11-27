@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { useNavigate } from "react-router";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
 import { useLogin } from "../auth/useLogin";
@@ -11,6 +12,7 @@ export default function RegisterPage() {
   const [confirm, setConfirm] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
+  const navigate = useNavigate();
   const login = useLogin();
   const register = useMutation({
     mutationFn: async () => {
@@ -18,8 +20,12 @@ export default function RegisterPage() {
         body: { email, username, password },
       });
       if (error) throw error;
-      await login.mutateAsync({ email, password, keep_signed_in: true });
     },
+    onSuccess: () =>
+      login.mutate(
+        { email, password, keep_signed_in: true },
+        { onError: () => navigate("/login?registered=1") },
+      ),
   });
 
   const onSubmit = (event: FormEvent) => {
@@ -82,7 +88,7 @@ export default function RegisterPage() {
         </label>
         <button
           type="submit"
-          disabled={register.isPending}
+          disabled={register.isPending || login.isPending}
           className="rounded bg-blue-600 px-3 py-2 text-white disabled:opacity-50"
         >
           Create account

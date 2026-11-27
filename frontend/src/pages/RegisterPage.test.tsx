@@ -90,6 +90,24 @@ describe("RegisterPage", () => {
     });
   });
 
+  it("sends the user to Sign in when the account exists but the follow-up sign-in fails", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse({ id: 1, email: "a@x.com", username: "alice" }, 201))
+      .mockResolvedValueOnce(jsonResponse({ detail: "Too many sign-in attempts." }, 429));
+    renderAt(
+      <Routes>
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/login" element={<p>Sign in screen</p>} />
+      </Routes>,
+      "/register",
+    );
+
+    fill({});
+    submit();
+
+    expect(await screen.findByText("Sign in screen")).toBeTruthy();
+  });
+
   it("shows the server conflict message", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({ detail: "Email already registered" }, 409),
