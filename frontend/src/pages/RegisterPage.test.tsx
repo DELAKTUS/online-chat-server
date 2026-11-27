@@ -1,20 +1,18 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { jsonResponse, renderAt, sentRequest } from "../test-utils";
 import RegisterPage from "./RegisterPage";
 
 const USERNAME_MESSAGE = "Username must be 3-32 characters: a-z, 0-9, dot, underscore or hyphen";
 
 function renderPage() {
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}
-    >
-      <MemoryRouter>
-        <RegisterPage />
-      </MemoryRouter>
-    </QueryClientProvider>,
+  renderAt(
+    <Routes>
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/" element={<p>Home screen</p>} />
+    </Routes>,
+    "/register",
   );
 }
 
@@ -34,13 +32,6 @@ function fill(
 
 function submit() {
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-}
-
-function jsonResponse(body: unknown, status: number) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
 }
 
 describe("RegisterPage", () => {
@@ -79,6 +70,24 @@ describe("RegisterPage", () => {
 
     expect(screen.getByText(message)).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("signs the new user in with keep_signed_in true after the 201", async () => {
+    const user = { id: 1, email: "a@x.com", username: "alice" };
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(user, 201))
+      .mockResolvedValueOnce(jsonResponse(user, 200));
+    renderPage();
+
+    fill({});
+    submit();
+
+    expect(await screen.findByText("Home screen")).toBeTruthy();
+    expect(await sentRequest(1)).toMatchObject({
+      url: expect.stringMatching(/\/api\/v1\/auth\/login$/),
+      method: "POST",
+      body: { email: "a@x.com", password: "abcdefgh", keep_signed_in: true },
+    });
   });
 
   it("shows the server conflict message", async () => {
