@@ -1,8 +1,14 @@
+import asyncio
 import json
 import uuid
 from datetime import UTC, datetime
 
+import pytest
+from sqlalchemy import update
+
+import app.realtime.ws as ws_module
 from app.models.chat import Chat
+from app.models.user_session import UserSession
 from app.realtime import hub as hub_module
 from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
@@ -177,3 +183,115 @@ async def test_message_event_is_published_only_after_the_commit(
 
     assert response.status_code == 201
     assert calls == ["commit", "publish"]
+
+
+async def refused(socket) -> bool:
+    return (await socket.recv())["type"] == "websocket.close"
+
+
+async def test_foreign_origin_is_refused_before_accept(bob_client, ws_connect):
+    socket = await ws_connect(bob_client.cookies["session"], origin="http://evil.test")
+
+    assert await refused(socket)
+
+
+async def test_missing_origin_is_refused_before_accept(bob_client, ws_connect):
+    socket = await ws_connect(bob_client.cookies["session"], origin=None)
+
+    assert await refused(socket)
+
+
+async def test_missing_or_unknown_cookie_is_refused_before_accept(db, ws_connect):
+    assert await refused(await ws_connect(None))
+    assert await refused(await ws_connect("not-a-session-token"))
+
+
+async def test_expired_session_cookie_is_refused_before_accept(db, bob, bob_client, ws_connect):
+    await db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == bob.id)
+        .values(expires_at=datetime(2000, 1, 1, tzinfo=UTC))
+    )
+
+    assert await refused(await ws_connect(bob_client.cookies["session"]))
+
+
+@pytest.mark.parametrize("host", ["localhost:8080", "127.0.0.1:8080"])
+async def test_origin_matching_the_host_with_its_port_is_accepted(host, bob_client, ws_connect):
+    socket = await ws_connect(bob_client.cookies["session"], origin=f"http://{host}", host=host)
+
+    assert (await socket.recv())["type"] == "websocket.accept"
+    await socket.disconnect()
+
+
+async def test_event_published_between_subscribe_and_accept_arrives_after_accept(
+    db, user, bob, bob_client, ws_connect, monkeypatch
+):
+    chat = await chat_repository.create(db, obj_in={"kind": "room"})
+    chat_id = chat.id
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "role": "member"}
+    )
+    await db.commit()
+    author = UserRef(id=user.id, username=user.username)
+    subscribe = hub.subscribe
+
+    def subscribe_then_publish(connection, topic) -> None:
+        subscribe(connection, topic)
+        if topic == f"chat:{chat_id}":
+            hub.publish(topic, message_event(chat_id=chat_id, seq=1, author=author, text="early"))
+
+    monkeypatch.setattr(hub, "subscribe", subscribe_then_publish)
+
+    socket = await ws_connect(bob_client.cookies["session"])
+
+    assert (await socket.recv())["type"] == "websocket.accept"
+    assert json.loads((await socket.recv())["text"])["message"]["text"] == "early"
+    await socket.disconnect()
+
+
+async def test_revocation_during_the_handshake_waits_and_then_removes_the_subscription(
+    bob, bob_client, ws_connect, monkeypatch
+):
+    chat_id = 7
+    reading, release = asyncio.Event(), asyncio.Event()
+
+    async def slow_readable_chat_ids(db, *, user_id: int) -> list[int]:
+        reading.set()
+        await release.wait()
+        return [chat_id]
+
+    monkeypatch.setattr(ws_module.policy, "readable_chat_ids", slow_readable_chat_ids)
+    socket = await ws_connect(bob_client.cookies["session"])
+    await asyncio.wait_for(reading.wait(), 2)
+
+    revoke = asyncio.create_task(hub.revoke_membership(bob.id, chat_id))
+    await asyncio.sleep(0.05)
+    assert not revoke.done()
+
+    release.set()
+    await asyncio.wait_for(revoke, 2)
+    assert (await socket.recv())["type"] == "websocket.accept"
+    assert json.loads((await socket.recv())["text"]) == {
+        "type": "membership.revoked",
+        "membership": {"chat_id": chat_id},
+    }
+    assert f"chat:{chat_id}" not in hub.topics
+    await socket.disconnect()
+
+
+async def test_binary_and_non_json_client_frames_are_ignored(bob, bob_client, ws_connect):
+    socket = await ws_connect(bob_client.cookies["session"])
+    assert (await socket.recv())["type"] == "websocket.accept"
+
+    await socket.inbox.put({"type": "websocket.receive", "bytes": b"\x00\x01"})
+    await socket.send_text("not json")
+    hub.publish(
+        f"user:{bob.id}",
+        message_event(
+            chat_id=1, seq=1, author=UserRef(id=bob.id, username="bob"), text="still here"
+        ),
+    )
+
+    assert json.loads((await socket.recv())["text"])["message"]["text"] == "still here"
+    await socket.disconnect()
