@@ -1,6 +1,10 @@
+from datetime import timedelta
+
 from sqlalchemy import func, select
 
+from app.core.security import token_digest
 from app.models.user import User
+from app.models.user_session import UserSession
 
 REGISTER_URL = "/api/v1/auth/register"
 LOGIN_URL = "/api/v1/auth/login"
@@ -77,6 +81,10 @@ async def test_register_reserved_username_is_refused(client):
     assert response.json()["detail"][0]["msg"] == "This username is reserved"
 
 
+CHROME_MAC = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+)
 LOGIN_BODY = {"email": BODY["email"], "password": BODY["password"]}
 
 
@@ -121,3 +129,51 @@ async def test_login_wrong_password_and_unknown_email_look_the_same(client, user
 
     assert wrong_password.status_code == unknown_email.status_code == 401
     assert wrong_password.json() == unknown_email.json() == {"detail": "Invalid email or password"}
+
+
+async def _only_session(db, user):
+    return await db.scalar(select(UserSession).where(UserSession.user_id == user.id))
+
+
+async def test_login_row_expires_30_days_after_creation_when_kept(client, db, user):
+    await client.post(LOGIN_URL, json={**LOGIN_BODY, "keep_signed_in": True})
+
+    row = await _only_session(db, user)
+
+    assert row.expires_at - row.created_at == timedelta(days=30)
+
+
+async def test_login_row_expires_24_hours_after_creation_when_not_kept(client, db, user):
+    await client.post(LOGIN_URL, json={**LOGIN_BODY, "keep_signed_in": False})
+
+    row = await _only_session(db, user)
+
+    assert row.expires_at - row.created_at == timedelta(hours=24)
+
+
+async def test_login_row_stores_digest_label_and_ip_not_the_token(client, db, user):
+    response = await client.post(LOGIN_URL, json=LOGIN_BODY, headers={"User-Agent": CHROME_MAC})
+
+    row = await _only_session(db, user)
+    token = response.cookies["session"]
+
+    assert row.token_hash == token_digest(token)
+    assert row.token_hash != token
+    assert row.client_label == "Chrome 130 on Mac OS X"
+    assert row.ip == "127.0.0.1"
+
+
+async def test_login_without_user_agent_labels_unknown_browser(client, db, user):
+    await client.post(LOGIN_URL, json=LOGIN_BODY, headers={"User-Agent": ""})
+
+    row = await _only_session(db, user)
+
+    assert row.client_label == "Unknown browser"
+
+
+async def test_failed_login_creates_no_session(client, db, user):
+    await client.post(LOGIN_URL, json={**LOGIN_BODY, "password": "wrong-password"})
+
+    count = await db.scalar(select(func.count()).select_from(UserSession))
+
+    assert count == 0

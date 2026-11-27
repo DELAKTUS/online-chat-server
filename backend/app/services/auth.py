@@ -1,11 +1,18 @@
+from datetime import timedelta
+
 import psycopg
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from ua_parser import parse
 
-from app.core.security import hash_password
+from app.core.config import settings
+from app.core.security import DUMMY_HASH, hash_password, new_token, verify_password
 from app.models.user import User
 from app.repositories.user import user_repository
+from app.repositories.user_session import user_session_repository
+from app.schemas.auth import LoginRequest
 from app.schemas.user import UserCreate
 
 
@@ -31,6 +38,41 @@ class AuthService:
                     raise HTTPException(status_code=409, detail="Username already taken") from exc
             raise
         return user
+
+    async def login(
+        self, db: AsyncSession, *, obj_in: LoginRequest, user_agent: str | None, ip: str | None
+    ) -> tuple[User, str]:
+        user = await user_repository.get_by_email(db, email=obj_in.email.strip().lower())
+        password_ok = await verify_password(
+            obj_in.password, user.password_hash if user else DUMMY_HASH
+        )
+        if user is None or not password_ok:
+            raise HTTPException(status_code=401, detail="Invalid email or password")
+        token, digest = new_token()
+        parsed = parse(user_agent or "")
+        if parsed.user_agent is None:
+            label = "Unknown browser"
+        else:
+            label = " ".join(filter(None, [parsed.user_agent.family, parsed.user_agent.major]))
+            if parsed.os is not None:
+                label += f" on {parsed.os.family}"
+        lifetime = (
+            timedelta(days=settings.SESSION_REMEMBER_DAYS)
+            if obj_in.keep_signed_in
+            else timedelta(hours=settings.SESSION_SHORT_HOURS)
+        )
+        await user_session_repository.create(
+            db,
+            obj_in={
+                "user_id": user.id,
+                "token_hash": digest,
+                "client_label": label[:100],
+                "ip": ip,
+                "expires_at": func.now() + lifetime,
+            },
+        )
+        await db.commit()
+        return user, token
 
 
 auth_service = AuthService()

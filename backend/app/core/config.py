@@ -7,6 +7,10 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     PROJECT_NAME: str = "Online Chat Server"
     DATABASE_URL: str = "postgresql+psycopg://chat:chat@db:5432/chat"
+    SESSION_COOKIE_NAME: str = "session"
+    SESSION_REMEMBER_DAYS: int = 30
+    SESSION_SHORT_HOURS: int = 24
+    COOKIE_SECURE: bool = False
 
 
 settings = Settings()
