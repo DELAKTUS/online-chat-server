@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
 
 export default function SessionsPage() {
+  const queryClient = useQueryClient();
   const sessions = useQuery({
     queryKey: ["sessions"],
     queryFn: async () => {
@@ -12,6 +13,16 @@ export default function SessionsPage() {
       if (error) throw error;
       return data;
     },
+  });
+
+  const logOut = useMutation({
+    mutationFn: async (sessionId: number) => {
+      const { error } = await client.DELETE("/api/v1/sessions/{session_id}", {
+        params: { path: { session_id: sessionId } },
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sessions"] }),
   });
 
   return (
@@ -41,12 +52,26 @@ export default function SessionsPage() {
                 <td className="py-1">{item.ip ?? "Unknown"}</td>
                 <td className="py-1">{new Date(item.created_at).toLocaleString()}</td>
                 <td className="py-1">{new Date(item.expires_at).toLocaleString()}</td>
-                <td className="py-1 font-semibold">{item.is_current && "Current session"}</td>
+                <td className="py-1">
+                  {item.is_current ? (
+                    <span className="font-semibold">Current session</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="underline disabled:opacity-50"
+                      disabled={logOut.isPending && logOut.variables === item.id}
+                      onClick={() => logOut.mutate(item.id)}
+                    >
+                      Log out
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {logOut.isError && <p className="mt-2 text-red-600">{errorMessage(logOut.error)}</p>}
     </main>
   );
 }
