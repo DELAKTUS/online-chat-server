@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Runnable Stack and Accounts
-status: executing
-stopped_at: Completed 01-15-PLAN.md
-last_updated: "2026-11-27T13:44:37.891Z"
+status: verifying
+stopped_at: Completed 01-10-PLAN.md
+last_updated: "2026-11-27T13:50:10.311Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 01 execution started
-state_head: 6af5335c4795077232d979d6c579a8962441c971
+state_head: 80f7a33bf72a46c413b4900036dc8878d88a845c
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 15
-  completed_plans: 14
+  completed_plans: 15
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 01 (Runnable Stack and Accounts) — EXECUTING
 Plan: 15 of 15
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-27 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -70,6 +70,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P08 | 41 min | 2 tasks | 8 files |
 | Phase 01 P09 | 8 min | 1 tasks | 5 files |
 | Phase 01 P15 | 4 min | 2 tasks | 12 files |
+| Phase 01 P10 | 5 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Reset requests limited to 3 per 900 s per email, counted for unknown emails too
 - [Phase 01]: Reset token travels in the URL fragment; only its SHA-256 digest is stored
 - [Phase 01]: Reset confirm answers 404 for used, expired or unknown tokens
+- [Phase 01]: Forgot-password confirmation links the inbox only when the reset answer's inbox_url is a string
+- [Phase 01]: Reset and forgot-password routes sit outside the guest-only guard so a signed-in user opening a mailed link still reaches the form
 
 ### Pending Todos
 
@@ -122,6 +125,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T13:44:37.865Z
-Stopped at: Completed 01-15-PLAN.md
+Last session: 2026-11-27T13:50:10.292Z
+Stopped at: Completed 01-10-PLAN.md
 Resume file: None

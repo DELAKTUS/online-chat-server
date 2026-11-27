@@ -35,7 +35,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User signs in with email and password; with "Keep me signed in" checked the login survives closing and reopening the browser, unchecked it ends when the browser closes; sign out ends only the current browser's session; a session is never logged out for inactivity; repeated wrong passwords are rate limited
   4. Forgot-password sends a link that the reviewer opens in the mail catcher inbox in the browser (real SMTP when its environment variables are set); the link sets a new password once, then expires, and signs out every session; repeated reset requests are rate limited; a signed-in user changes the password after entering the current one, and their other sessions stay signed in
   5. The Sessions screen lists the user's active sessions with browser and IP details, with the current session marked
-**Plans:** 14/15 plans executed
+**Plans:** 15/15 plans executed
 
 Plans:
 **Wave 1**
@@ -75,7 +75,7 @@ Plans:
 - [x] 01-15-PLAN.md — Wave 11: Password reset by mail: single-use 1-hour token, sessions ended, request limit, inbox link only while mail goes to Mailpit
 
 **Wave 12** *(blocked on Wave 11 completion)*
-- [ ] 01-10-PLAN.md — Wave 12: Forgot and Reset password screens, stdlib smoke script, clean-clone run of a committed tree
+- [x] 01-10-PLAN.md — Wave 12: Forgot and Reset password screens, stdlib smoke script, clean-clone run of a committed tree
 **UI hint**: yes
 
 ### Phase 2: Realtime Room Chat
@@ -200,7 +200,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Runnable Stack and Accounts | 14/15 | In Progress | - |
+| 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
 | 2. Realtime Room Chat | 0/TBD | Not started | - |
 | 3. Message Actions and History | 0/TBD | Not started | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
