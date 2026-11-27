@@ -68,14 +68,22 @@ def test_clear_unblocks_only_that_key(clock):
     assert limiter.retry_after("b") > 0
 
 
-def test_expired_keys_are_swept_once_the_cap_is_passed(clock, monkeypatch):
+def test_distinct_keys_inside_one_window_never_exceed_the_cap(clock, monkeypatch):
+    monkeypatch.setattr(rate_limit, "MAX_KEYS", 2)
+    limiter = RateLimiter(5, 300)
+
+    for key in ("a", "b", "c", "d"):
+        limiter.record(key)
+
+    assert set(limiter.stamps) == {"c", "d"}
+
+
+def test_recording_a_known_key_at_the_cap_evicts_nothing(clock, monkeypatch):
     monkeypatch.setattr(rate_limit, "MAX_KEYS", 2)
     limiter = RateLimiter(5, 300)
     limiter.record("a")
     limiter.record("b")
 
-    clock[0] += 400
-    limiter.record("c")
-    limiter.record("d")
+    limiter.record("a")
 
-    assert set(limiter.stamps) == {"c", "d"}
+    assert set(limiter.stamps) == {"a", "b"}

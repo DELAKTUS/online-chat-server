@@ -108,6 +108,20 @@ async def test_unknown_email_requests_are_limited_too(client, send_reset):
     assert response.status_code == 429
 
 
+async def test_reset_budget_is_per_client_ip_and_email(client, send_reset):
+    for _ in range(3):
+        await client.post(REQUEST_URL, json={"email": "nobody@example.com"})
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app, client=("10.0.0.9", 50000)), base_url="http://test"
+    ) as elsewhere:
+        other_ip = await elsewhere.post(REQUEST_URL, json={"email": "nobody@example.com"})
+    other_email = await client.post(REQUEST_URL, json={"email": "other@example.com"})
+
+    assert other_ip.status_code == 202
+    assert other_email.status_code == 202
+
+
 async def test_mail_outage_still_answers_202_and_logs_no_secret(client, user, send_reset, caplog):
     send_reset.side_effect = MailUnavailable
     caplog.set_level(logging.WARNING)

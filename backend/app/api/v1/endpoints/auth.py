@@ -73,10 +73,11 @@ async def logout(
 async def request_password_reset(
     obj_in: PasswordResetRequest,
     background_tasks: BackgroundTasks,
+    ip: str | None = Depends(client_ip),
     db: AsyncSession = Depends(get_db),
 ):
     return await auth_service.request_password_reset(
-        db, obj_in=obj_in, background_tasks=background_tasks
+        db, obj_in=obj_in, background_tasks=background_tasks, ip=ip
     )
 
 

@@ -29,11 +29,8 @@ class RateLimiter:
 
     def record(self, key: str) -> None:
         now = time.monotonic()
-        if len(self.stamps) > MAX_KEYS:
-            # Spraying many distinct keys would otherwise grow memory forever.
-            self.stamps = {
-                k: v for k, v in self.stamps.items() if now - v[-1] < self.window_seconds
-            }
+        if key not in self.stamps and len(self.stamps) >= MAX_KEYS:
+            del self.stamps[next(iter(self.stamps))]
         self.stamps.setdefault(key, deque()).append(now)
 
     def clear(self, key: str) -> None:

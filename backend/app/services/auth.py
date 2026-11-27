@@ -119,10 +119,15 @@ class AuthService:
         return user, token
 
     async def request_password_reset(
-        self, db: AsyncSession, *, obj_in: PasswordResetRequest, background_tasks: BackgroundTasks
+        self,
+        db: AsyncSession,
+        *,
+        obj_in: PasswordResetRequest,
+        background_tasks: BackgroundTasks,
+        ip: str | None,
     ) -> PasswordResetRequested:
         email = obj_in.email.strip().lower()
-        enforce_limit(self.reset_limiter, email, "Too many reset requests")
+        enforce_limit(self.reset_limiter, f"{ip}|{email}", "Too many reset requests")
         answer = PasswordResetRequested(
             inbox_url="/mailpit/" if settings.SMTP_HOST == "mailpit" else None
         )
