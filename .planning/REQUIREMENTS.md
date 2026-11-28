@@ -55,7 +55,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **ROOM-02**: User can browse a catalog of public rooms showing each room's name, description and current number of members
 - [x] **ROOM-03**: User can search the public room catalog by text
 - [x] **ROOM-04**: User can join any public room unless they are banned from it
-- [ ] **ROOM-05**: A private room does not appear in the catalog and can be joined only through an invitation
+- [x] **ROOM-05**: A private room does not appear in the catalog and can be joined only through an invitation
 - [ ] **ROOM-06**: A room member can invite another user to a private room by username; the invited user sees the invitation and accepts or declines it
 - [x] **ROOM-07**: User can leave a room they are a member of; the owner cannot leave their own room
 - [ ] **ROOM-08**: The owner can delete the room, which permanently deletes all its messages, files and images
@@ -234,7 +234,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROOM-02 | Phase 2 | Complete |
 | ROOM-03 | Phase 2 | Complete |
 | ROOM-04 | Phase 2 | Complete |
-| ROOM-05 | Phase 6 | Pending |
+| ROOM-05 | Phase 6 | Complete |
 | ROOM-06 | Phase 6 | Pending |
 | ROOM-07 | Phase 2 | Complete |
 | ROOM-08 | Phase 6 | Pending |
