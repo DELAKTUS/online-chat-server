@@ -290,3 +290,34 @@ async def test_an_orphan_that_cannot_be_removed_is_logged_and_the_sweep_goes_on(
     assert stuck.is_dir()
     assert not other.exists()
     assert stuck.name in caplog.text
+
+
+async def test_the_sweep_commits_the_stale_delete_before_it_looks_keys_up(
+    db, user, upload_dir, monkeypatch
+):
+    chat_id = (await chat_repository.create(db, obj_in={"kind": "room"})).id
+    sent = await add_attachment(db, chat_id, user.id, upload_dir, age_hours=48, sent=True)
+    orphan = upload_dir / str(uuid.uuid4())
+    orphan.write_bytes(b"x")
+    calls: list[str] = []
+    for name in ("delete_stale_pending", "existing_keys"):
+        original = getattr(attachment_repository, name)
+
+        async def wrapped(*args, _original=original, _name=name, **kwargs):
+            calls.append(_name)
+            return await _original(*args, **kwargs)
+
+        monkeypatch.setattr(attachment_repository, name, wrapped)
+    commit = db.commit
+
+    async def committed():
+        calls.append("commit")
+        await commit()
+
+    monkeypatch.setattr(db, "commit", committed)
+
+    await attachment_service.sweep(db)
+
+    assert calls == ["delete_stale_pending", "commit", "existing_keys"]
+    assert (upload_dir / str(sent)).exists()
+    assert not orphan.exists()
