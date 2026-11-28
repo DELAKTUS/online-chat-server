@@ -1,7 +1,15 @@
-import { type ChangeEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { errorMessage } from "../api/errors";
 import type { Upload } from "../chats/useUpload";
 import { formatSize } from "./AttachmentView";
+import EmojiButton from "./EmojiButton";
 
 const MAX_BYTES = 3072;
 const TYPING_SEND_MS = 3000;
@@ -53,6 +61,7 @@ export default function Composer({
   const [draft, setDraft] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [seenTarget, setSeenTarget] = useState<ComposerTarget | null>(null);
+  const [caret, setCaret] = useState<number | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
@@ -81,6 +90,20 @@ export default function Composer({
   useEffect(() => {
     if (target) field.current?.focus();
   }, [target]);
+
+  useLayoutEffect(() => {
+    if (caret === null) return;
+    field.current?.focus();
+    field.current?.setSelectionRange(caret, caret);
+    setCaret(null);
+  }, [caret]);
+
+  function insertAtCaret(emoji: string) {
+    const start = field.current?.selectionStart ?? text.length;
+    const end = field.current?.selectionEnd ?? text.length;
+    setText(`${text.slice(0, start)}${emoji}${text.slice(end)}`);
+    setCaret(start + emoji.length);
+  }
 
   function send() {
     if (!canSend) return;
@@ -139,6 +162,7 @@ export default function Composer({
       )}
       <div className="flex items-end gap-2">
         <div className="flex items-center gap-2 text-sm">
+          <EmojiButton onPick={insertAtCaret} inputRef={field} />
           <input ref={picker} type="file" hidden aria-label="Attach file" onChange={onPick} />
           <button
             type="button"
