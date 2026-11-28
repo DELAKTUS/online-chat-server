@@ -20,6 +20,7 @@ def test_server_event_union_published():
         "PresenceChanged",
         "ReadStateUpdated",
         "InvitationCreated",
+        "InvitationDeleted",
     }
 
     assert union["discriminator"]["propertyName"] == "type"

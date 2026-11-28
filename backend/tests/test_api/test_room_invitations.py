@@ -1,18 +1,34 @@
 import json
 
+import pytest
 from sqlalchemy import func, select
 
 from app.models.room_invitation import RoomInvitation
 from app.realtime.hub import hub
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room_ban import room_ban_repository
-from tests.test_api.test_room_membership import ROOMS_URL, make_room, next_event, open_socket
+from app.repositories.room_invitation import room_invitation_repository
+from tests.test_api.test_room_membership import (
+    ROOMS_URL,
+    make_room,
+    next_event,
+    open_socket,
+    send,
+)
 
 INVITATIONS_URL = "/api/v1/invitations/"
 
 
 def invite_url(chat_id: int) -> str:
     return f"{ROOMS_URL}{chat_id}/invitations"
+
+
+def accept_url(chat_id: int) -> str:
+    return f"{INVITATIONS_URL}{chat_id}/accept"
+
+
+def decline_url(chat_id: int) -> str:
+    return f"{INVITATIONS_URL}{chat_id}"
 
 
 async def add_member(db, chat_id: int, user_id: int) -> None:
@@ -189,3 +205,132 @@ async def test_the_inbox_lists_only_the_callers_pending_invitations(
         sent, key=lambda item: item["chat_id"]
     )
     assert (await dave_client.get(INVITATIONS_URL)).json() == []
+
+
+async def test_accepting_joins_the_room_and_every_tab_of_the_invitee_drops_the_invitation(
+    db, carol, signed_in_client, carol_client, ws_connect
+):
+    chat_id = await make_room(signed_in_client, "core-team", "private")
+    await send(signed_in_client, chat_id, "one")
+    await send(signed_in_client, chat_id, "two")
+    await signed_in_client.post(invite_url(chat_id), json={"username": "carol"})
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    carol_tab_1 = await open_socket(ws_connect, carol_client)
+    carol_tab_2 = await open_socket(ws_connect, carol_client)
+
+    response = await carol_client.post(accept_url(chat_id))
+
+    assert response.status_code == 201
+    assert response.json()["chat_id"] == chat_id
+    assert response.json()["name"] == "core-team"
+    for socket in (carol_tab_1, carol_tab_2):
+        joined = await next_event(socket)
+        assert joined["type"] == "member.joined"
+        assert joined["member"]["user_id"] == carol.id
+        assert await next_event(socket) == {
+            "type": "invitation.deleted",
+            "invitation": {"chat_id": chat_id},
+        }
+    assert (await next_event(alice_socket))["type"] == "member.joined"
+    membership = await chat_member_repository.get(db, (chat_id, carol.id))
+    assert membership.role == "member"
+    assert membership.last_read_seq == 2
+    assert await invitation_count(db) == 0
+    await send(signed_in_client, chat_id, "three")
+    for socket in (carol_tab_1, carol_tab_2):
+        assert (await next_event(socket))["message"]["text"] == "three"
+    history = await carol_client.get(f"/api/v1/chats/{chat_id}/messages")
+    assert history.status_code == 200
+    assert {item["text"] for item in history.json()["items"]} == {"one", "two", "three"}
+    for socket in (alice_socket, carol_tab_1, carol_tab_2):
+        await socket.disconnect()
+
+
+async def test_a_second_accept_answers_404(db, carol, signed_in_client, carol_client):
+    chat_id = await make_room(signed_in_client, "core-team", "private")
+    await signed_in_client.post(invite_url(chat_id), json={"username": "carol"})
+    assert (await carol_client.post(accept_url(chat_id))).status_code == 201
+
+    again = await carol_client.post(accept_url(chat_id))
+
+    assert again.status_code == 404
+    assert again.json()["detail"] == "This invitation no longer exists"
+
+
+async def test_accept_without_an_invitation_answers_404(db, carol, signed_in_client, bob_client):
+    chat_id = await make_room(signed_in_client, "core-team", "private")
+    await signed_in_client.post(invite_url(chat_id), json={"username": "carol"})
+
+    uninvited = await bob_client.post(accept_url(chat_id))
+    missing_room = await bob_client.post(accept_url(999999))
+
+    for response in (uninvited, missing_room):
+        assert response.status_code == 404
+        assert response.json()["detail"] == "This invitation no longer exists"
+    assert await chat_member_repository.get(db, (chat_id, carol.id)) is None
+    assert await invitation_count(db) == 1
+
+
+async def test_a_banned_invitee_cannot_accept(db, user, dave, signed_in_client, dave_client):
+    chat_id = await make_room(signed_in_client, "core-team", "private")
+    await room_ban_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": dave.id, "banned_by": user.id}
+    )
+    await room_invitation_repository.create(
+        db, obj_in={"chat_id": chat_id, "invitee_id": dave.id, "inviter_id": user.id}
+    )
+    await db.commit()
+
+    response = await dave_client.post(accept_url(chat_id))
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You are banned from this room"
+    assert await chat_member_repository.get(db, (chat_id, dave.id)) is None
+    assert await invitation_count(db) == 1
+
+
+async def test_a_failure_between_the_join_and_the_invitation_delete_leaves_neither(
+    db, carol, signed_in_client, carol_client, monkeypatch
+):
+    chat_id = await make_room(signed_in_client, "core-team", "private")
+    await signed_in_client.post(invite_url(chat_id), json={"username": "carol"})
+    carol_id = carol.id
+
+    async def failing_remove(*args, **kwargs):
+        raise RuntimeError("delete failed")
+
+    monkeypatch.setattr(room_invitation_repository, "remove", failing_remove)
+
+    with pytest.raises(RuntimeError):
+        await carol_client.post(accept_url(chat_id))
+    await db.rollback()
+
+    assert await chat_member_repository.get(db, (chat_id, carol_id)) is None
+    assert await invitation_count(db) == 1
+
+
+async def test_declining_tells_only_the_invitees_tabs_and_creates_no_membership(
+    db, user, carol, signed_in_client, carol_client, ws_connect
+):
+    chat_id = await make_room(signed_in_client, "core-team", "private")
+    await signed_in_client.post(invite_url(chat_id), json={"username": "carol"})
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    carol_tab_1 = await open_socket(ws_connect, carol_client)
+    carol_tab_2 = await open_socket(ws_connect, carol_client)
+
+    response = await carol_client.delete(decline_url(chat_id))
+
+    assert response.status_code == 204
+    for socket in (carol_tab_1, carol_tab_2):
+        assert await next_event(socket) == {
+            "type": "invitation.deleted",
+            "invitation": {"chat_id": chat_id},
+        }
+    await assert_nothing_pending(alice_socket, user.id)
+    assert await chat_member_repository.get(db, (chat_id, carol.id)) is None
+    assert await invitation_count(db) == 0
+    again = await carol_client.delete(decline_url(chat_id))
+    assert again.status_code == 404
+    assert again.json()["detail"] == "This invitation no longer exists"
+    for socket in (alice_socket, carol_tab_1, carol_tab_2):
+        await socket.disconnect()
