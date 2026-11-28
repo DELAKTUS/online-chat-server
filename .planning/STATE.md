@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: Attachments
-status: executing
-stopped_at: Planned 05-14-PLAN.md
-last_updated: "2026-11-28T18:49:11.485Z"
+status: verifying
+stopped_at: Completed 05-14-PLAN.md
+last_updated: "2026-11-28T19:25:30.272Z"
 last_activity: 2026-11-28
-last_activity_desc: Phase 05 K029 gap plan ready
-state_head: 186e2e72f04d5d705ea230f75c1074b710a8f9ac
+last_activity_desc: Phase 05 execution started
+state_head: 0c98c374a4617d8f16573e800391982a521b9456
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 80
-  completed_plans: 68
+  completed_plans: 69
   percent: 0
 ---
 
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 ## Current Position
 
-Phase: 05 (Attachments) — READY TO EXECUTE
+Phase: 05 (Attachments) — EXECUTING
 Plan: 14 of 14
-Status: Ready to execute
-Last activity: 2026-11-28 — Phase 05 K029 gap plan ready
+Status: Phase complete — ready for verification
+Last activity: 2026-11-28 — Phase 05 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -124,6 +124,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P08 | 4 min | 2 tasks | 4 files |
 | Phase 05 P09 | 6 min | 2 tasks | 8 files |
 | Phase 05 P10 | 17 min | 2 tasks | 6 files |
+| Phase 05 P14 | 10 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -221,6 +222,8 @@ Recent decisions affecting current work:
 - [Phase 05]: Drop zone root is a section with aria-label Chat: Biome a11y rejects drag handlers on a bare div and K025 forbids suppression
 - [Phase 05]: EmojiPicker lazy-loads in its own Popover module and returns focus to the composer textarea.
 - [Phase 05]: One comment input serves pending uploads and attachment edits; text-only PATCH bodies omit comment.
+- [Phase 05]: 05-14: earlier default-cost EXPLAIN failures came from dead tuples left by rolled-back seeds; harness now runs VACUUM FULL and asserts n_dead_tup = 0
+- [Phase 05]: 05-14: keep the history LATERAL change (old SQL fails mixed workload); revert orphan-key batching and unread ORDER BY (old SQL passes both workloads)
 
 ### Pending Todos
 
@@ -250,6 +253,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T17:52:44.150Z
-Stopped at: Completed 05-10-PLAN.md
+Last session: 2026-11-28T19:25:29.988Z
+Stopped at: Completed 05-14-PLAN.md
 Resume file: None

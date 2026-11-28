@@ -214,7 +214,7 @@ Plans:
   3. A file over 20 MB or an image over 3 MB is refused with a clear message
   4. Only current room members can view or download an attachment; after the uploader leaves the room, the file stays for the others but the uploader can no longer see, download or manage it; files survive a restart
   5. The message input offers multiline text, an emoji picker, file attaching and a "replying to" chip that can be cancelled
-**Plans:** 13/14 plans executed
+**Plans:** 14/14 plans executed
 
 Plans:
 **Wave 1**
@@ -242,7 +242,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [x] 05-07-PLAN.md — Wave 8: Tracer part 2: Attach, upload chip with comment, send; the sent row shows the image or file box
-- [ ] 05-14-PLAN.md — Wave 8: Close the K029 gap at PostgreSQL defaults for history, orphan lookup, and unread queries
+- [x] 05-14-PLAN.md — Wave 8: Close the K029 gap at PostgreSQL defaults for history, orphan lookup, and unread queries
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [x] 05-08-PLAN.md — Wave 9: Chip x (abort or discard), chat-switch abort, size pre-check, 413 mapping, comment size check
@@ -371,7 +371,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 2. Realtime Room Chat | 18/18 | In Progress | - |
 | 3. Message Actions and History | 11/11 | In Progress | - |
 | 4. Presence and Unread Indicators | 9/9 | In Progress | - |
-| 5. Attachments | 13/14 | In Progress | - |
+| 5. Attachments | 14/14 | In Progress | - |
 | 6. Private Rooms and Moderation | 2/13 | In Progress | - |
 | 7. Friends, User Bans and Personal Dialogs | 0/TBD | Not started | - |
 | 8. Account Deletion and Release Readiness | 0/TBD | Not started | - |
