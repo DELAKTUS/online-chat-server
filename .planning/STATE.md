@@ -167,6 +167,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 | Phase | State | Resume |
 |-------|-------|--------|
 | 1 | verification_deferred_human | /gsd-verify-work 1 |
+| 2 | verification_deferred_human | /gsd-verify-work 2 |
 
 ## Session Continuity
 
