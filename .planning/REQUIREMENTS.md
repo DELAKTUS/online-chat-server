@@ -31,10 +31,10 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Presence
 
-- [ ] **PRES-01**: User sees every contact and every room member as online, AFK or offline
-- [ ] **PRES-02**: A user appears online while they are active in at least one open browser tab
-- [ ] **PRES-03**: A user appears AFK only when none of their open tabs has had any interaction for more than 1 minute
-- [ ] **PRES-04**: A user appears offline only when they have no open tab with the application
+- [x] **PRES-01**: User sees every contact and every room member as online, AFK or offline
+- [x] **PRES-02**: A user appears online while they are active in at least one open browser tab
+- [x] **PRES-03**: A user appears AFK only when none of their open tabs has had any interaction for more than 1 minute
+- [x] **PRES-04**: A user appears offline only when they have no open tab with the application
 - [x] **PRES-05**: A presence change is visible to other users within 2 seconds
 
 ### Contacts and Friends
@@ -111,7 +111,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **UI-01**: Sign in, register and forgot-password screens follow the wireframes, including the confirm-password field on registration
 - [x] **UI-02**: The main screen has a top menu (Public Rooms, Private Rooms, Contacts, Sessions, Profile, Sign out), the rooms and contacts list on the left, messages in the centre, the message input at the bottom and the room members panel on the right
 - [x] **UI-03**: After the user enters a room, the room list compacts accordion-style
-- [ ] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
+- [x] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
 - [x] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
 - [ ] **UI-06**: The message input supports multiline text, an emoji picker, attaching files and a "replying to" chip that can be cancelled
 - [ ] **UI-07**: Admin actions are reached from menus and performed in modal dialogs, with a "Manage room" dialog holding the tabs Members, Admins, Banned users, Invitations and Settings
@@ -216,10 +216,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SESS-02 | Phase 2 | Complete |
 | SESS-03 | Phase 1 | Complete |
 | SESS-04 | Phase 1 | Complete |
-| PRES-01 | Phase 4, Phase 7 | Pending |
-| PRES-02 | Phase 4 | Pending |
-| PRES-03 | Phase 4 | Pending |
-| PRES-04 | Phase 4 | Pending |
+| PRES-01 | Phase 4, Phase 7 | Complete |
+| PRES-02 | Phase 4 | Complete |
+| PRES-03 | Phase 4 | Complete |
+| PRES-04 | Phase 4 | Complete |
 | PRES-05 | Phase 4 | Complete |
 | FRND-01 | Phase 7 | Pending |
 | FRND-02 | Phase 7 | Pending |
@@ -275,7 +275,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-01 | Phase 1 | Complete |
 | UI-02 | Phase 2 | Complete |
 | UI-03 | Phase 2 | Complete |
-| UI-04 | Phase 4 | Pending |
+| UI-04 | Phase 4 | Complete |
 | UI-05 | Phase 3 | Complete |
 | UI-06 | Phase 5 | Pending |
 | UI-07 | Phase 6 | Pending |
