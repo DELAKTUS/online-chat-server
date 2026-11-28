@@ -67,6 +67,43 @@ async def test_join_answers_201_and_starts_bob_with_nothing_unread_and_live_mess
     await bob_socket.disconnect()
 
 
+async def test_an_active_joiner_shows_online_to_the_room(
+    db, bob, signed_in_client, bob_client, ws_connect
+):
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    chat_id = await make_room(signed_in_client, "general")
+    await next_event(alice_socket)
+    await bob_socket.send_text(json.dumps({"type": "activity", "activity": {"idle_ms": 0}}))
+    await asyncio.sleep(0.1)
+
+    await bob_client.post(f"{ROOMS_URL}{chat_id}/join")
+
+    frames = [await next_event(alice_socket), await next_event(alice_socket)]
+    assert {frame["type"] for frame in frames} == {"member.joined", "presence.changed"}
+    presence_frame = next(frame for frame in frames if frame["type"] == "presence.changed")
+    assert presence_frame["presence"] == {"user_id": bob.id, "status": "online"}
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
+async def test_an_offline_joiner_adds_no_presence_frame(
+    db, bob, signed_in_client, bob_client, ws_connect
+):
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    chat_id = await make_room(signed_in_client, "general")
+    await next_event(alice_socket)
+
+    await bob_client.post(f"{ROOMS_URL}{chat_id}/join")
+
+    assert (await next_event(alice_socket))["type"] == "member.joined"
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(alice_socket.outbox.get(), 0.3)
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
 async def test_joining_a_private_room_answers_403(db, bob, signed_in_client, bob_client):
     chat_id = await make_room(signed_in_client, "secret", "private")
 
