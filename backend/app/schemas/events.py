@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, TypeAdapter
 
 from app.schemas.member import Member
-from app.schemas.message import Message
+from app.schemas.message import MAX_SEQ, Message
 from app.schemas.presence import UserPresence
 
 
@@ -68,6 +68,17 @@ class PresenceChanged(BaseModel):
     presence: UserPresence
 
 
+class ReadState(BaseModel):
+    chat_id: int
+    last_read_seq: int
+    unread_count: int
+
+
+class ReadStateUpdated(BaseModel):
+    type: Literal["read_state.updated"] = "read_state.updated"
+    read_state: ReadState
+
+
 ServerEvent = Annotated[
     MessageCreated
     | MessageUpdated
@@ -76,7 +87,8 @@ ServerEvent = Annotated[
     | MemberLeft
     | MembershipRevoked
     | TypingStarted
-    | PresenceChanged,
+    | PresenceChanged
+    | ReadStateUpdated,
     Field(discriminator="type"),
 ]
 server_event_adapter: TypeAdapter[ServerEvent] = TypeAdapter(ServerEvent)
@@ -100,5 +112,15 @@ class Activity(BaseModel):
     activity: ActivityReport
 
 
-ClientMessage = Annotated[Typing | Activity, Field(discriminator="type")]
+class ReadTarget(BaseModel):
+    chat_id: int = Field(ge=1, le=2147483647)
+    seq: int = Field(ge=1, le=MAX_SEQ)
+
+
+class Read(BaseModel):
+    type: Literal["read"]
+    read: ReadTarget
+
+
+ClientMessage = Annotated[Typing | Activity | Read, Field(discriminator="type")]
 client_message_adapter: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)

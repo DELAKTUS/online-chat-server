@@ -17,6 +17,7 @@ def test_server_event_union_published():
         "MembershipRevoked",
         "TypingStarted",
         "PresenceChanged",
+        "ReadStateUpdated",
     }
 
     assert union["discriminator"]["propertyName"] == "type"
@@ -30,6 +31,6 @@ def test_client_message_union_published():
     union = schemas["ClientMessage"]
 
     assert union["discriminator"]["propertyName"] == "type"
-    assert union_names(union) == {"Typing", "Activity"}
+    assert union_names(union) == {"Typing", "Activity", "Read"}
     for tag, ref in union["discriminator"]["mapping"].items():
         assert schemas[ref.rsplit("/", 1)[1]]["properties"]["type"]["const"] == tag

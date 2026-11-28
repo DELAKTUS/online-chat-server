@@ -17,6 +17,8 @@ from app.db.base import Base, get_db
 from app.main import app
 from app.realtime.hub import hub
 from app.realtime.presence import presence
+from app.repositories.chat import chat_repository
+from app.repositories.message import message_repository
 from app.repositories.user import user_repository
 from app.services.auth import auth_service
 
@@ -117,6 +119,19 @@ async def user(db):
     )
     await db.commit()
     return created
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def add_message(db):
+    async def add(chat_id: int, author_id: int | None, text: str = "m") -> int:
+        seq = await chat_repository.next_seq(db, chat_id=chat_id)
+        await message_repository.create(
+            db, obj_in={"chat_id": chat_id, "seq": seq, "author_id": author_id, "text": text}
+        )
+        await db.commit()
+        return seq
+
+    return add
 
 
 @pytest_asyncio.fixture(loop_scope="session")

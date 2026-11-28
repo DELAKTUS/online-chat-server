@@ -14,10 +14,12 @@ from app.realtime.hub import Connection, hub
 from app.realtime.presence import presence
 from app.schemas.events import (
     Activity,
+    Read,
     TypingSignal,
     TypingStarted,
     client_message_adapter,
 )
+from app.services.chat import chat_service
 from app.services.session import session_service
 
 logger = logging.getLogger(__name__)
@@ -63,6 +65,16 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 continue
             if isinstance(message, Activity):
                 presence.activity(connection, message.activity.idle_ms)
+                continue
+            if isinstance(message, Read):
+                if f"chat:{message.read.chat_id}" in connection.topics:
+                    async with SessionLocal() as db:
+                        await chat_service.mark_read(
+                            db,
+                            user_id=connection.user_id,
+                            chat_id=message.read.chat_id,
+                            seq=message.read.seq,
+                        )
                 continue
             chat_id = message.typing.chat_id
             if f"chat:{chat_id}" not in connection.topics:

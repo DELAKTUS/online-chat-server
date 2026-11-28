@@ -1,13 +1,29 @@
 from pydantic import BaseModel
-from sqlalchemy import Row, case, exists, func, select
+from sqlalchemy import Row, case, exists, func, literal, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.chat import Chat
 from app.models.chat_member import ChatMember
+from app.models.message import Message
 from app.models.room import Room
 from app.models.user import User
 from app.repositories.base import BaseRepository
+
+UNREAD_CAP = 100
+
+_unread_rows = (
+    select(literal(1))
+    .where(
+        Message.chat_id == ChatMember.chat_id,
+        Message.seq > ChatMember.last_read_seq,
+        Message.author_id.is_distinct_from(ChatMember.user_id),
+    )
+    .limit(UNREAD_CAP)
+    .correlate(ChatMember)
+    .subquery()
+)
+unread = select(func.count().label("unread_count")).select_from(_unread_rows).lateral()
 
 
 class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
@@ -29,6 +45,32 @@ class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
             .options(joinedload(Room.owner))
         )
         return [(chat, room) for chat, room in await db.execute(stmt)]
+
+    async def advance_read_cursor(
+        self, db: AsyncSession, *, chat_id: int, user_id: int, seq: int
+    ) -> int | None:
+        target = func.least(seq, Chat.last_seq)
+        stmt = (
+            update(ChatMember)
+            .where(
+                Chat.id == ChatMember.chat_id,
+                ChatMember.chat_id == chat_id,
+                ChatMember.user_id == user_id,
+                ChatMember.last_read_seq < target,
+            )
+            .values(last_read_seq=target)
+            .returning(ChatMember.last_read_seq)
+        )
+        return (await db.execute(stmt)).scalar_one_or_none()
+
+    async def count_unread(self, db: AsyncSession, *, chat_id: int, user_id: int) -> int:
+        stmt = (
+            select(unread.c.unread_count)
+            .select_from(ChatMember)
+            .join(unread, true())
+            .where(ChatMember.chat_id == chat_id, ChatMember.user_id == user_id)
+        )
+        return (await db.execute(stmt)).scalar_one()
 
     async def list_members(self, db: AsyncSession, *, chat_id: int) -> list[Row]:
         stmt = (
