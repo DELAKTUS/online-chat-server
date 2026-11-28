@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.attachment import Attachment
 from app.repositories.base import BaseRepository
 
+EXISTING_KEYS_BATCH = 64
+
 
 class AttachmentRepository(BaseRepository[Attachment, BaseModel, BaseModel]):
     def __init__(self) -> None:
@@ -34,8 +36,16 @@ class AttachmentRepository(BaseRepository[Attachment, BaseModel, BaseModel]):
         )
 
     async def existing_keys(self, db: AsyncSession, *, keys: list[uuid.UUID]) -> set[uuid.UUID]:
-        stmt = select(Attachment.storage_key).where(Attachment.storage_key.in_(keys))
-        return set(await db.scalars(stmt))
+        unique = list(dict.fromkeys(keys))
+        known: set[uuid.UUID] = set()
+        for start in range(0, len(unique), EXISTING_KEYS_BATCH):
+            batch = unique[start : start + EXISTING_KEYS_BATCH]
+            known.update(
+                await db.scalars(
+                    select(Attachment.storage_key).where(Attachment.storage_key.in_(batch))
+                )
+            )
+        return known
 
 
 attachment_repository = AttachmentRepository()
