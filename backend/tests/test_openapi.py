@@ -11,6 +11,7 @@ def test_server_event_union_published():
     names = {
         "MessageCreated",
         "MessageUpdated",
+        "MessageDeleted",
         "MemberJoined",
         "MemberLeft",
         "MembershipRevoked",

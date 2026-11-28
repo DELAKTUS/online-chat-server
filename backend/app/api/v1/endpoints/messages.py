@@ -34,6 +34,16 @@ async def edit_message(
     )
 
 
+@router.delete("/{chat_id}/messages/{seq}", status_code=204, response_model=None)
+async def delete_message(
+    chat_id: int,
+    seq: int = Path(ge=1),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    await message_service.delete_message(db, chat_id=chat_id, seq=seq, user=user)
+
+
 @router.get("/{chat_id}/messages", response_model=MessagePage)
 async def list_messages(
     chat_id: int,

@@ -10,7 +10,7 @@ from app.models.user import User
 from app.realtime.hub import hub, run_after_commit
 from app.repositories.chat import chat_repository
 from app.repositories.message import message_repository
-from app.schemas.events import MessageCreated, MessageUpdated
+from app.schemas.events import MessageCreated, MessageDeleted, MessageRef, MessageUpdated
 from app.schemas.message import Message as MessageSchema
 from app.schemas.message import MessageCreate, MessagePage, MessageUpdate
 
@@ -86,6 +86,30 @@ class MessageService:
 
             await run_after_commit(publish)
         return loaded
+
+    async def delete_message(self, db: AsyncSession, *, chat_id: int, seq: int, user: User) -> None:
+        if await chat_repository.get(db, chat_id) is None:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        if not await policy.can_read_chat(db, user_id=user.id, chat_id=chat_id):
+            raise HTTPException(status_code=403, detail="You are not a member of this chat")
+        message = await message_repository.get_for_update(db, chat_id=chat_id, seq=seq)
+        if message is None:
+            raise HTTPException(status_code=404, detail="This message no longer exists")
+        author_id = message.author_id
+        if not await policy.can_delete_message(
+            db, user_id=user.id, chat_id=chat_id, author_id=author_id
+        ):
+            raise HTTPException(status_code=403, detail="You can delete only your own messages")
+        await message_repository.remove(db, id=message.id)
+        await db.commit()
+
+        async def publish() -> None:
+            hub.publish(
+                f"chat:{chat_id}",
+                MessageDeleted(message=MessageRef(chat_id=chat_id, seq=seq, author_id=author_id)),
+            )
+
+        await run_after_commit(publish)
 
     async def history(
         self,

@@ -16,6 +16,17 @@ class MessageUpdated(BaseModel):
     message: Message
 
 
+class MessageRef(BaseModel):
+    chat_id: int
+    seq: int
+    author_id: int | None
+
+
+class MessageDeleted(BaseModel):
+    type: Literal["message.deleted"] = "message.deleted"
+    message: MessageRef
+
+
 class MemberJoined(BaseModel):
     type: Literal["member.joined"] = "member.joined"
     member: Member
@@ -52,7 +63,13 @@ class TypingStarted(BaseModel):
 
 
 ServerEvent = Annotated[
-    MessageCreated | MessageUpdated | MemberJoined | MemberLeft | MembershipRevoked | TypingStarted,
+    MessageCreated
+    | MessageUpdated
+    | MessageDeleted
+    | MemberJoined
+    | MemberLeft
+    | MembershipRevoked
+    | TypingStarted,
     Field(discriminator="type"),
 ]
 server_event_adapter: TypeAdapter[ServerEvent] = TypeAdapter(ServerEvent)
