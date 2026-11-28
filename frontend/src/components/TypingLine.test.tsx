@@ -53,6 +53,16 @@ describe("TypingLine", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("renders no name whose expiry has passed, even on the first render", () => {
+    useChatStore.setState({
+      typing: { 7: [{ user_id: 1, username: "alice", expiresAt: Date.now() - 1 }] },
+    });
+
+    const { container } = render(<TypingLine chatId={7} />);
+
+    expect(container.textContent).toBe("");
+  });
+
   it("shows only its own chat", () => {
     const { container } = render(<TypingLine chatId={7} />);
 

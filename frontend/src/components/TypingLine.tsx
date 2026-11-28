@@ -23,7 +23,9 @@ export default function TypingLine({ chatId }: { chatId: number }) {
 
   return (
     <p aria-live="polite" className="h-5 px-3 text-sm text-gray-500">
-      {label(typists.map((typist) => typist.username))}
+      {label(
+        typists.filter((typist) => typist.expiresAt > Date.now()).map((typist) => typist.username),
+      )}
     </p>
   );
 }

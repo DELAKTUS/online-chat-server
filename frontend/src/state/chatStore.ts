@@ -74,7 +74,7 @@ export const useChatStore = create<ChatStore>()((set) => ({
   typing: {},
   noteTyping: (chatId, userId, username, now) =>
     set((state) => {
-      const current = state.typing[chatId] ?? [];
+      const current = (state.typing[chatId] ?? []).filter((typist) => typist.expiresAt > now);
       const expiresAt = now + TYPING_TTL_MS;
       const next = current.some((typist) => typist.user_id === userId)
         ? current.map((typist) => (typist.user_id === userId ? { ...typist, expiresAt } : typist))
