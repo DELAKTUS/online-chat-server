@@ -142,7 +142,7 @@ Plans:
   3. Scrolling up loads older history as the user scrolls, and a room with 10,000 or more messages stays usable
   4. A new message scrolls the chat only when the user is already at the bottom; while the user reads older messages the chat never moves
   5. User sees when another participant of the open chat is typing
-**Plans:** 5/11 plans executed
+**Plans:** 6/11 plans executed
 
 Plans:
 **Wave 1**
@@ -155,7 +155,7 @@ Plans:
 - [x] 03-05-PLAN.md — Wave 2: Tracer part 2: regenerated types; reply rows with quote or "message deleted"; gray "(edited)"
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 03-06-PLAN.md — Wave 3: Message actions menu with Reply; "Replying to" chip; replies sent with reply_to_seq
+- [x] 03-06-PLAN.md — Wave 3: Message actions menu with Reply; "Replying to" chip; replies sent with reply_to_seq
 - [ ] 03-07-PLAN.md — Wave 3: Smoke through nginx for reply, edit, typing and delete; EXPLAIN with the reply join on 10,500 messages; long-room check
 
 **Wave 4** *(blocked on Wave 3 completion)*
@@ -269,7 +269,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
 | 2. Realtime Room Chat | 18/18 | In Progress | - |
-| 3. Message Actions and History | 5/11 | In Progress | - |
+| 3. Message Actions and History | 6/11 | In Progress | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
 | 5. Attachments | 0/TBD | Not started | - |
 | 6. Private Rooms and Moderation | 0/TBD | Not started | - |
