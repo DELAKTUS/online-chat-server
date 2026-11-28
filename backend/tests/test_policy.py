@@ -97,6 +97,20 @@ async def test_join_refusal_names_a_ban_only_for_the_banned_user(db, user, bob):
     assert await policy.join_refusal(db, room=room, user_id=user.id) is None
 
 
+async def test_room_ban_refusal_names_a_ban_only_for_the_banned_user(db, user, bob):
+    chat_id = await make_room(db, user.id, "banned", "private")
+    await room_ban_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "banned_by": user.id}
+    )
+    await db.commit()
+
+    assert (
+        await policy.room_ban_refusal(db, chat_id=chat_id, user_id=bob.id)
+        == "You are banned from this room"
+    )
+    assert await policy.room_ban_refusal(db, chat_id=chat_id, user_id=user.id) is None
+
+
 async def test_presence_is_visible_when_the_topic_sets_overlap():
     assert policy.can_see_presence(
         viewer_topics={"user:1", "chat:7"}, subject_topics={"user:2", "chat:7"}
