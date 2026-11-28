@@ -1,6 +1,8 @@
 import { Accordion } from "radix-ui";
 import { useEffect, useState } from "react";
 import { NavLink, useMatch } from "react-router";
+import type { components } from "../api/schema";
+import { formatCount } from "../chats/unread";
 import { sortedRooms, useChats } from "../chats/useChats";
 import CreateRoomDialog from "./CreateRoomDialog";
 
@@ -10,6 +12,18 @@ const GROUPS: { id: Group; title: string; empty: string }[] = [
   { id: "public", title: "Public Rooms", empty: "No public rooms" },
   { id: "private", title: "Private Rooms", empty: "No private rooms" },
 ];
+
+function RoomLink({ chat }: { chat: components["schemas"]["ChatListItem"] }) {
+  return (
+    <NavLink
+      to={`/chats/${chat.chat_id}`}
+      className={({ isActive }) => `block py-1 pl-2 ${isActive ? "font-semibold text-accent" : ""}`}
+    >
+      # <span>{chat.room.name}</span>
+      {chat.unread_count > 0 && ` (${formatCount(chat.unread_count)})`}
+    </NavLink>
+  );
+}
 
 export default function Sidebar() {
   const { data: chats = [] } = useChats();
@@ -54,18 +68,14 @@ export default function Sidebar() {
             </Accordion.Header>
             <Accordion.Content>
               {rooms(id).length === 0 && <p className="py-1 text-sm">{empty}</p>}
-              {rooms(id).map(({ chat_id, room }) => (
-                <NavLink
-                  key={chat_id}
-                  to={`/chats/${chat_id}`}
-                  className={({ isActive }) =>
-                    `block py-1 pl-2 ${isActive ? "font-semibold text-accent" : ""}`
-                  }
-                >
-                  # <span>{room.name}</span>
-                </NavLink>
+              {rooms(id).map((chat) => (
+                <RoomLink key={chat.chat_id} chat={chat} />
               ))}
             </Accordion.Content>
+            {!shownOpen.includes(id) &&
+              rooms(id)
+                .filter((chat) => chat.unread_count > 0)
+                .map((chat) => <RoomLink key={chat.chat_id} chat={chat} />)}
           </Accordion.Item>
         ))}
       </Accordion.Root>
