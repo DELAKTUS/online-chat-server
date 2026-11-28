@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -278,6 +278,22 @@ describe("RightPanel", () => {
 
     expect(await screen.findByText("sessions page")).toBeTruthy();
     expect(screen.queryByText("Room info")).toBeNull();
+  });
+});
+
+describe("RightPanel manage room", () => {
+  it("shows the manage button to the owner and an admin and not to a member", async () => {
+    renderPanel(MEMBERS);
+    expect(await screen.findByRole("button", { name: "Manage room" })).toBeTruthy();
+    cleanup();
+
+    renderPanel(MEMBERS, "public", { me: { id: 2, email: "b@x.com", username: "bob" } });
+    expect(await screen.findByRole("button", { name: "Manage room" })).toBeTruthy();
+    cleanup();
+
+    renderPanel(MEMBERS, "public", { me: CARL });
+    await screen.findByText("Members (4)");
+    expect(screen.queryByRole("button", { name: "Manage room" })).toBeNull();
   });
 });
 

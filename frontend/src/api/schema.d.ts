@@ -123,6 +123,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invitations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Invitations */
+        get: operations["list_invitations_api_v1_invitations__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{chat_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Invitation */
+        post: operations["accept_invitation_api_v1_invitations__chat_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{chat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Decline Invitation */
+        delete: operations["decline_invitation_api_v1_invitations__chat_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chats/{chat_id}/messages": {
         parameters: {
             query?: never;
@@ -194,6 +245,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rooms/{chat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Room */
+        put: operations["update_room_api_v1_rooms__chat_id__put"];
+        post?: never;
+        /** Delete Room */
+        delete: operations["delete_room_api_v1_rooms__chat_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/{chat_id}/join": {
         parameters: {
             query?: never;
@@ -222,6 +291,75 @@ export interface paths {
         put?: never;
         /** Leave Room */
         post: operations["leave_room_api_v1_rooms__chat_id__leave_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rooms/{chat_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Member */
+        delete: operations["remove_member_api_v1_rooms__chat_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Role */
+        patch: operations["change_role_api_v1_rooms__chat_id__members__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/rooms/{chat_id}/bans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Bans */
+        get: operations["list_bans_api_v1_rooms__chat_id__bans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rooms/{chat_id}/bans/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unban */
+        delete: operations["unban_api_v1_rooms__chat_id__bans__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rooms/{chat_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Invite */
+        post: operations["invite_api_v1_rooms__chat_id__invitations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -357,6 +495,25 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Invitation */
+        Invitation: {
+            /** Chat Id */
+            chat_id: number;
+            room: components["schemas"]["Room"];
+            /** Inviter Id */
+            inviter_id: number;
+            inviter: components["schemas"]["UserRef"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** InvitationCreate */
+        InvitationCreate: {
+            /** Username */
+            username: string;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -468,6 +625,19 @@ export interface components {
             /** Pages */
             pages: number;
         };
+        /** PaginatedResponse[RoomBan] */
+        PaginatedResponse_RoomBan_: {
+            /** Items */
+            items: components["schemas"]["RoomBan"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Pages */
+            pages: number;
+        };
         /** PaginatedResponse[Session] */
         PaginatedResponse_Session_: {
             /** Items */
@@ -510,6 +680,14 @@ export interface components {
          * @enum {string}
          */
         PresenceStatus: "online" | "afk" | "offline";
+        /** RoleUpdate */
+        RoleUpdate: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "member";
+        };
         /** Room */
         Room: {
             /** Chat Id */
@@ -523,6 +701,22 @@ export interface components {
             owner_id: number;
             owner: components["schemas"]["UserRef"];
         };
+        /** RoomBan */
+        RoomBan: {
+            /** Chat Id */
+            chat_id: number;
+            /** User Id */
+            user_id: number;
+            user: components["schemas"]["UserRef"];
+            /** Banned By */
+            banned_by: number | null;
+            banned_by_user: components["schemas"]["UserRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** RoomCreate */
         RoomCreate: {
             /** Name */
@@ -533,6 +727,14 @@ export interface components {
              */
             description: string;
             /** @default public */
+            visibility: components["schemas"]["RoomVisibility"];
+        };
+        /** RoomUpdate */
+        RoomUpdate: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
             visibility: components["schemas"]["RoomVisibility"];
         };
         /**
@@ -613,6 +815,29 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** InvitationCreated */
+        InvitationCreated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "invitation.created";
+            invitation: components["schemas"]["Invitation"];
+        };
+        /** InvitationDeleted */
+        InvitationDeleted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "invitation.deleted";
+            invitation: components["schemas"]["InvitationRef"];
+        };
+        /** InvitationRef */
+        InvitationRef: {
+            /** Chat Id */
+            chat_id: number;
+        };
         /** MemberJoined */
         MemberJoined: {
             /**
@@ -638,10 +863,25 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** MemberUpdated */
+        MemberUpdated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "member.updated";
+            member: components["schemas"]["Member"];
+        };
+        /**
+         * MembershipCause
+         * @enum {string}
+         */
+        MembershipCause: "left" | "removed" | "banned" | "deleted";
         /** MembershipRef */
         MembershipRef: {
             /** Chat Id */
             chat_id: number;
+            cause: components["schemas"]["MembershipCause"];
         };
         /** MembershipRevoked */
         MembershipRevoked: {
@@ -715,6 +955,15 @@ export interface components {
             type: "read_state.updated";
             read_state: components["schemas"]["ReadState"];
         };
+        /** RoomUpdated */
+        RoomUpdated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "room.updated";
+            room: components["schemas"]["Room"];
+        };
         /** TypingSignal */
         TypingSignal: {
             /** Chat Id */
@@ -733,7 +982,7 @@ export interface components {
             type: "typing.started";
             typing: components["schemas"]["TypingSignal"];
         };
-        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"];
+        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberUpdated"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"] | components["schemas"]["InvitationCreated"] | components["schemas"]["InvitationDeleted"] | components["schemas"]["RoomUpdated"];
         /** Activity */
         Activity: {
             /**
@@ -987,6 +1236,86 @@ export interface operations {
             };
         };
     };
+    list_invitations_api_v1_invitations__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"][];
+                };
+            };
+        };
+    };
+    accept_invitation_api_v1_invitations__chat_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_invitation_api_v1_invitations__chat_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_messages_api_v1_chats__chat_id__messages_get: {
         parameters: {
             query?: {
@@ -1209,6 +1538,70 @@ export interface operations {
             };
         };
     };
+    update_room_api_v1_rooms__chat_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_room_api_v1_rooms__chat_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     join_room_api_v1_rooms__chat_id__join_post: {
         parameters: {
             query?: never;
@@ -1257,6 +1650,173 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_api_v1_rooms__chat_id__members__user_id__delete: {
+        parameters: {
+            query: {
+                cause: "removed" | "banned";
+            };
+            header?: never;
+            path: {
+                chat_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_role_api_v1_rooms__chat_id__members__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bans_api_v1_rooms__chat_id__bans_get: {
+        parameters: {
+            query?: {
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                chat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_RoomBan_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unban_api_v1_rooms__chat_id__bans__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_api_v1_rooms__chat_id__invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -69,7 +69,8 @@ export const useChatStore = create<ChatStore>()((set) => ({
         : { deleted: { ...state.deleted, [chatId]: [...(state.deleted[chatId] ?? []), seq] } },
     ),
   openChatId: null,
-  setOpenChatId: (chatId) => set({ openChatId: chatId }),
+  setOpenChatId: (chatId) =>
+    set(chatId === null ? { openChatId: null, revoked: {} } : { openChatId: chatId }),
   arrivals: {},
   noteArrival: (chatId) =>
     set((state) => ({

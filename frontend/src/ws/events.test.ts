@@ -55,7 +55,14 @@ let queryClient: QueryClient;
 
 beforeEach(() => {
   queryClient = new QueryClient();
-  useChatStore.setState({ pending: {}, revoked: {}, arrivals: {}, deleted: {}, typing: {} });
+  useChatStore.setState({
+    pending: {},
+    revoked: {},
+    arrivals: {},
+    deleted: {},
+    typing: {},
+    openChatId: null,
+  });
 });
 
 describe("handleServerEvent", () => {
@@ -382,12 +389,72 @@ describe("handleServerEvent", () => {
     expect(queryClient.getQueryData<Member[]>(["members", 7])?.map((m) => m.user_id)).toEqual([3]);
   });
 
+  describe("membership.revoked", () => {
+    const revoke = (cause: "left" | "removed" | "banned" | "deleted", userId = ME) =>
+      handleServerEvent(
+        queryClient,
+        { type: "membership.revoked", membership: { chat_id: 7, cause } },
+        userId,
+      );
+
+    beforeEach(() => {
+      queryClient.setQueryData(["chat-list"], [chat(7, "engineering-room"), chat(8, "other")]);
+    });
+
+    it.each([
+      ["left", ME, "You left #engineering-room"],
+      ["removed", ME, "You were removed from #engineering-room."],
+      ["banned", ME, "You were banned from #engineering-room."],
+      ["deleted", 2, "#engineering-room was deleted by its owner."],
+      ["deleted", ME, "You deleted #engineering-room."],
+    ] as const)("records the %s notice for user %s", (cause, userId, text) => {
+      useChatStore.setState({ openChatId: 7 });
+
+      revoke(cause, userId);
+
+      expect(useChatStore.getState().revoked[7]).toBe(text);
+    });
+
+    it.each([null, 8])(
+      "stores no notice when the open chat is %s but still drops the room",
+      (open) => {
+        useChatStore.setState({ openChatId: open });
+        queryClient.setQueryData(["messages", 7], { items: [message(1)], hasOlder: false });
+        queryClient.setQueryData(["members", 7], [member(2, "bob")]);
+
+        revoke("banned");
+
+        expect(useChatStore.getState().revoked[7]).toBeUndefined();
+        expect(
+          queryClient.getQueryData<{ chat_id: number }[]>(["chat-list"])?.map((c) => c.chat_id),
+        ).toEqual([8]);
+        expect(queryClient.getQueryData(["messages", 7])).toBeUndefined();
+        expect(queryClient.getQueryData(["members", 7])).toBeUndefined();
+      },
+    );
+
+    it("empties the notices when the room closes", () => {
+      useChatStore.setState({ openChatId: 7 });
+      revoke("banned");
+      expect(useChatStore.getState().revoked[7]).toBe("You were banned from #engineering-room.");
+
+      useChatStore.getState().setOpenChatId(null);
+
+      expect(useChatStore.getState().revoked).toEqual({});
+    });
+  });
+
   it("drops a revoked room everywhere and records the notice", () => {
+    useChatStore.setState({ openChatId: 7 });
     queryClient.setQueryData(["chat-list"], [chat(7, "engineering-room"), chat(8, "other")]);
     queryClient.setQueryData(["messages", 7], { items: [message(1)], hasOlder: false });
     queryClient.setQueryData(["members", 7], [member(2, "bob")]);
 
-    handleServerEvent(queryClient, { type: "membership.revoked", membership: { chat_id: 7 } }, ME);
+    handleServerEvent(
+      queryClient,
+      { type: "membership.revoked", membership: { chat_id: 7, cause: "left" } },
+      ME,
+    );
 
     expect(useChatStore.getState().revoked[7]).toBe("You left #engineering-room");
     expect(

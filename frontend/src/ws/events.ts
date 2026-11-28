@@ -54,11 +54,22 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
       );
       break;
     case "membership.revoked": {
-      const chatId = event.membership.chat_id;
-      const name = queryClient
+      const { chat_id: chatId, cause } = event.membership;
+      const room = queryClient
         .getQueryData<ChatList>(["chat-list"])
-        ?.find((chat) => chat.chat_id === chatId)?.room.name;
-      if (name !== undefined) useChatStore.getState().setRevoked(chatId, `You left #${name}`);
+        ?.find((chat) => chat.chat_id === chatId)?.room;
+      if (room && useChatStore.getState().openChatId === chatId) {
+        const notices = {
+          left: `You left #${room.name}`,
+          removed: `You were removed from #${room.name}.`,
+          banned: `You were banned from #${room.name}.`,
+          deleted:
+            room.owner_id === userId
+              ? `You deleted #${room.name}.`
+              : `#${room.name} was deleted by its owner.`,
+        };
+        useChatStore.getState().setRevoked(chatId, notices[cause]);
+      }
       queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
         old?.filter((chat) => chat.chat_id !== chatId),
       );

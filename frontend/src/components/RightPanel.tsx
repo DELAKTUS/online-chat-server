@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Virtuoso } from "react-virtuoso";
@@ -8,6 +8,8 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { messagesKey } from "../chats/messages";
 import { useChats } from "../chats/useChats";
+import { useMembers } from "../chats/useMembers";
+import ManageRoomDialog from "../rooms/ManageRoomDialog";
 import { usePresenceStore } from "../state/presenceStore";
 import ConfirmDialog from "./ConfirmDialog";
 import PresenceMarker from "./PresenceMarker";
@@ -68,18 +70,7 @@ function LeaveRoom({ chatId, name }: { chatId: number; name: string }) {
 export default function RightPanel({ chatId }: { chatId: number }) {
   const { data: me } = useMe();
   const room = useChats().data?.find((chat) => chat.chat_id === chatId)?.room;
-  const members = useQuery({
-    queryKey: ["members", chatId],
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
-    queryFn: async () => {
-      const { data, error } = await client.GET("/api/v1/chats/{chat_id}/members", {
-        params: { path: { chat_id: chatId } },
-      });
-      if (error) throw error;
-      return data;
-    },
-  });
+  const members = useMembers(chatId);
 
   const statuses = usePresenceStore((state) => state.byUser);
   const statusOf = (userId: number) => statuses[userId] ?? "offline";
@@ -104,6 +95,7 @@ export default function RightPanel({ chatId }: { chatId: number }) {
           </>
         )}
       </section>
+      <ManageRoomDialog chatId={chatId} />
       <section>
         <h2 className="font-semibold">Admins</h2>
         <ul aria-label="Admins">
