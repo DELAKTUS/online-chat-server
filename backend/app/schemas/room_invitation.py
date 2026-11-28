@@ -10,6 +10,10 @@ class InvitationCreate(BaseModel):
     username: Username
 
 
+class InvitationRef(BaseModel):
+    chat_id: int
+
+
 class Invitation(BaseModel):
     chat_id: int
     room: Room

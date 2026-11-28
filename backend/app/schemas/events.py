@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 from app.schemas.member import Member, MembershipCause
 from app.schemas.message import MAX_SEQ, Message
 from app.schemas.presence import UserPresence
-from app.schemas.room_invitation import Invitation
+from app.schemas.room_invitation import Invitation, InvitationRef
 
 
 class MessageCreated(BaseModel):
@@ -91,6 +91,11 @@ class InvitationCreated(BaseModel):
     invitation: Invitation
 
 
+class InvitationDeleted(BaseModel):
+    type: Literal["invitation.deleted"] = "invitation.deleted"
+    invitation: InvitationRef
+
+
 ServerEvent = Annotated[
     MessageCreated
     | MessageUpdated
@@ -102,7 +107,8 @@ ServerEvent = Annotated[
     | TypingStarted
     | PresenceChanged
     | ReadStateUpdated
-    | InvitationCreated,
+    | InvitationCreated
+    | InvitationDeleted,
     Field(discriminator="type"),
 ]
 server_event_adapter: TypeAdapter[ServerEvent] = TypeAdapter(ServerEvent)
