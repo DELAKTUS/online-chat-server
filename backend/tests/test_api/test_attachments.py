@@ -1,9 +1,11 @@
 import uuid
 
 import pytest_asyncio
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models.attachment import Attachment
+from app.models.chat import Chat
+from app.models.message import Message
 from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
@@ -88,3 +90,119 @@ async def test_a_sent_upload_is_bound_and_rides_the_201_the_event_and_history(
         (older, None),
         (response.json()["seq"], expected),
     ]
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def shared_chats(db, user, bob):
+    ids = []
+    for _ in range(2):
+        chat = await chat_repository.create(db, obj_in={"kind": "room"})
+        for member in (user, bob):
+            await chat_member_repository.create(
+                db, obj_in={"chat_id": chat.id, "user_id": member.id, "role": "member"}
+            )
+        ids.append(chat.id)
+    await db.commit()
+    return ids
+
+
+async def chat_state(db, chat_id: int) -> tuple[int, int]:
+    last_seq = await db.scalar(select(Chat.last_seq).where(Chat.id == chat_id))
+    count = await db.scalar(
+        select(func.count()).select_from(Message).where(Message.chat_id == chat_id)
+    )
+    return last_seq, count
+
+
+async def test_an_unknown_attachment_answers_404_and_leaves_no_seq_gap(
+    db, signed_in_client, shared_chats
+):
+    chat_id = shared_chats[0]
+    before = await chat_state(db, chat_id)
+
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=send_body(999999)
+    )
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Attachment not found")
+    assert await chat_state(db, chat_id) == before
+
+
+async def test_another_members_upload_answers_404_and_leaves_no_seq_gap(
+    db, signed_in_client, bob_client, upload, shared_chats
+):
+    chat_id = shared_chats[0]
+    bobs = (await upload(bob_client, chat_id)).json()
+    before = await chat_state(db, chat_id)
+
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=send_body(bobs["id"])
+    )
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Attachment not found")
+    assert await chat_state(db, chat_id) == before
+
+
+async def test_an_upload_from_another_chat_answers_404_and_leaves_no_seq_gap(
+    db, signed_in_client, upload, shared_chats
+):
+    chat_a, chat_b = shared_chats
+    uploaded = (await upload(signed_in_client, chat_a)).json()
+    before = await chat_state(db, chat_b)
+
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_b), json=send_body(uploaded["id"])
+    )
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Attachment not found")
+    assert await chat_state(db, chat_b) == before
+
+
+async def test_an_attachment_already_sent_answers_409_and_stays_on_its_first_message(
+    db, signed_in_client, upload, shared_chats
+):
+    chat_id = shared_chats[0]
+    url = MESSAGES_URL.format(chat_id=chat_id)
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+    first = await signed_in_client.post(url, json=send_body(uploaded["id"]))
+    before = await chat_state(db, chat_id)
+
+    second = await signed_in_client.post(url, json=send_body(uploaded["id"]))
+
+    assert (second.status_code, second.json()["detail"]) == (409, "Attachment already sent")
+    assert await chat_state(db, chat_id) == before
+    row = await db.scalar(select(Attachment).where(Attachment.id == uploaded["id"]))
+    assert row.message_seq == first.json()["seq"]
+
+
+async def test_a_retry_of_the_same_send_binds_the_attachment_to_one_message(
+    db, signed_in_client, upload, shared_chats
+):
+    chat_id = shared_chats[0]
+    url = MESSAGES_URL.format(chat_id=chat_id)
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+    body = send_body(uploaded["id"])
+
+    first = await signed_in_client.post(url, json=body)
+    retry = await signed_in_client.post(url, json=body)
+
+    assert (first.status_code, retry.status_code) == (201, 409)
+    bound = await db.scalar(
+        select(func.count()).select_from(Attachment).where(Attachment.message_seq.is_not(None))
+    )
+    assert bound == 1
+    assert (await chat_state(db, chat_id))[1] == 1
+
+
+async def test_an_attachment_of_a_deleted_message_cannot_be_sent_again(
+    db, signed_in_client, upload, shared_chats
+):
+    chat_id = shared_chats[0]
+    url = MESSAGES_URL.format(chat_id=chat_id)
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+    first = await signed_in_client.post(url, json=send_body(uploaded["id"]))
+    await signed_in_client.delete(f"{url}/{first.json()['seq']}")
+
+    again = await signed_in_client.post(url, json=send_body(uploaded["id"]))
+
+    assert (again.status_code, again.json()["detail"]) == (409, "Attachment already sent")
