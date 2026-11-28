@@ -124,7 +124,7 @@ class RoomService:
         return room
 
     async def leave_room(self, db: AsyncSession, *, chat_id: int, user: User) -> None:
-        room = await room_repository.get(db, chat_id)
+        room = await room_repository.get_for_update(db, chat_id=chat_id)
         if room is None:
             raise HTTPException(status_code=404, detail="Room not found")
         membership = await chat_member_repository.get(db, (chat_id, user.id))

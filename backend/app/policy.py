@@ -45,6 +45,14 @@ async def is_room_admin(db: AsyncSession, *, chat_id: int, user_id: int) -> bool
     return await chat_member_repository.room_role(db, chat_id=chat_id, user_id=user_id) == "admin"
 
 
+def removal_refusal(*, room: Room, actor_id: int, target_id: int, target_role: str) -> str | None:
+    if target_id == room.owner_id == actor_id:
+        return "The owner cannot leave the room"
+    if target_role == "admin" and actor_id != room.owner_id:
+        return "Only the owner can ban an admin"
+    return None
+
+
 def can_see_presence(*, viewer_topics: set[str], subject_topics: set[str]) -> bool:
     return not viewer_topics.isdisjoint(subject_topics)
 
