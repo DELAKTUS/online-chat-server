@@ -384,10 +384,7 @@ describe("Admins tab", () => {
     expect(await within(dialog).findByText("Current admins: alice, bob, dave")).toBeTruthy();
     expect(within(dialog).getByText("alice = owner (cannot lose admin rights)")).toBeTruthy();
     const lines = within(dialog).getAllByRole("listitem");
-    expect(lines.map((line) => line.textContent)).toEqual([
-      "bobRemove admin",
-      "daveRemove admin",
-    ]);
+    expect(lines.map((line) => line.textContent)).toEqual(["bobRemove admin", "daveRemove admin"]);
   });
 
   it("gives a non-owner admin no button on their own line", async () => {
@@ -401,7 +398,9 @@ describe("Admins tab", () => {
   });
 
   it("demotes with role member", async () => {
-    renderPanel([...MEMBERS, DAVE]);
+    renderPanel([...MEMBERS, DAVE], ALICE, {
+      patch: () => jsonResponse(member(5, "dave", "member"), 200),
+    });
     const dialog = await openDialog();
     openTab(dialog, "Admins");
 

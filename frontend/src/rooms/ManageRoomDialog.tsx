@@ -3,7 +3,11 @@ import { useState } from "react";
 import { useMe } from "../auth/useMe";
 import { useChats } from "../chats/useChats";
 import { useMembers } from "../chats/useMembers";
+import AdminsTab from "./AdminsTab";
+import BannedUsersTab from "./BannedUsersTab";
 import MembersTab from "./MembersTab";
+
+const TRIGGER = "rounded-sm border border-line px-3 py-1 data-[state=active]:border-accent";
 
 export default function ManageRoomDialog({ chatId }: { chatId: number }) {
   const { data: me } = useMe();
@@ -38,11 +42,14 @@ export default function ManageRoomDialog({ chatId }: { chatId: number }) {
           ) : (
             <Tabs.Root defaultValue="members">
               <Tabs.List className="mb-3 flex gap-2">
-                <Tabs.Trigger
-                  value="members"
-                  className="rounded-sm border border-line px-3 py-1 data-[state=active]:border-accent"
-                >
+                <Tabs.Trigger value="members" className={TRIGGER}>
                   Members
+                </Tabs.Trigger>
+                <Tabs.Trigger value="admins" className={TRIGGER}>
+                  Admins
+                </Tabs.Trigger>
+                <Tabs.Trigger value="banned" className={TRIGGER}>
+                  Banned users
                 </Tabs.Trigger>
               </Tabs.List>
               <Tabs.Content value="members">
@@ -52,6 +59,12 @@ export default function ManageRoomDialog({ chatId }: { chatId: number }) {
                   viewerId={me.id}
                   viewerIsOwner={role === "owner"}
                 />
+              </Tabs.Content>
+              <Tabs.Content value="admins">
+                <AdminsTab chatId={chatId} viewerId={me.id} viewerIsOwner={role === "owner"} />
+              </Tabs.Content>
+              <Tabs.Content value="banned">
+                <BannedUsersTab chatId={chatId} />
               </Tabs.Content>
             </Tabs.Root>
           )}
