@@ -4,7 +4,7 @@ import { TableVirtuoso } from "react-virtuoso";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
 import type { components } from "../api/schema";
-import { useMembers } from "../chats/useMembers";
+import { byUsername, STATUS_RANK, useMembers } from "../chats/useMembers";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { usePresenceStore } from "../state/presenceStore";
 import { type RowAction, rowActions, useRoleChange } from "./moderation";
@@ -20,6 +20,7 @@ const ACTION_LABEL: Record<RowAction, string> = {
   ban: "Ban",
   remove: "Remove from room",
 };
+const ROLE_RANK = { owner: 0, admin: 1, member: 2 } as const;
 const CELL = "px-2 py-1 text-left";
 
 export default function MembersTab({
@@ -37,6 +38,8 @@ export default function MembersTab({
   const members = useMembers(chatId);
   const statuses = usePresenceStore((state) => state.byUser);
   const roleChange = useRoleChange(chatId);
+  const [search, setSearch] = useState("");
+  const [frozen, setFrozen] = useState<{ search: string; ids: number[] } | null>(null);
   const [removing, setRemoving] = useState<{ member: Member; cause: Cause } | null>(null);
 
   const removal = useMutation({
@@ -65,12 +68,43 @@ export default function MembersTab({
     }
   };
 
+  const rows = members.data ?? [];
+  const needle = search.toLowerCase();
+  const matches = (member: Member) => member.username.toLowerCase().includes(needle);
+  if (members.data && frozen?.search !== search) {
+    const rank = (member: Member) => STATUS_RANK[statuses[member.user_id] ?? "offline"];
+    const ids = rows
+      .filter(matches)
+      .sort(
+        (a, b) =>
+          ROLE_RANK[a.role] - ROLE_RANK[b.role] ||
+          rank(a) - rank(b) ||
+          byUsername(a, b) ||
+          a.user_id - b.user_id,
+      )
+      .map((member) => member.user_id);
+    setFrozen({ search, ids });
+  }
+  const byId = new Map(rows.map((member) => [member.user_id, member]));
+  const shown = [
+    ...(frozen?.ids ?? []).flatMap((id) => byId.get(id) ?? []),
+    ...rows.filter((member) => !frozen?.ids.includes(member.user_id) && matches(member)),
+  ];
+
   return (
     <div className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1">
+        Search member
+        <input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="rounded-sm border border-line px-2 py-1"
+        />
+      </label>
       {roleChange.isError && <p className="text-red-600">{errorMessage(roleChange.error)}</p>}
       <div className="h-80">
         <TableVirtuoso
-          data={members.data ?? []}
+          data={shown}
           computeItemKey={(_, member) => member.user_id}
           fixedHeaderContent={() => (
             <tr className="bg-panel">

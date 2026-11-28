@@ -8,18 +8,13 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { messagesKey } from "../chats/messages";
 import { useChats } from "../chats/useChats";
-import { useMembers } from "../chats/useMembers";
+import { byUsername, STATUS_RANK, useMembers } from "../chats/useMembers";
 import ManageRoomDialog from "../rooms/ManageRoomDialog";
 import { usePresenceStore } from "../state/presenceStore";
 import ConfirmDialog from "./ConfirmDialog";
 import PresenceMarker from "./PresenceMarker";
 
 type Member = components["schemas"]["Member"];
-
-const byUsername = (a: Member, b: Member) =>
-  a.username.localeCompare(b.username, undefined, { sensitivity: "base" });
-
-const STATUS_RANK = { online: 0, afk: 1, offline: 2 } as const;
 
 function LeaveRoom({ chatId, name }: { chatId: number; name: string }) {
   const queryClient = useQueryClient();

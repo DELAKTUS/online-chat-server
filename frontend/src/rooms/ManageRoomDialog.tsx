@@ -33,24 +33,28 @@ export default function ManageRoomDialog({ chatId }: { chatId: number }) {
               X
             </Dialog.Close>
           </div>
-          <Tabs.Root defaultValue="members">
-            <Tabs.List className="mb-3 flex gap-2">
-              <Tabs.Trigger
-                value="members"
-                className="rounded-sm border border-line px-3 py-1 data-[state=active]:border-accent"
-              >
-                Members
-              </Tabs.Trigger>
-            </Tabs.List>
-            <Tabs.Content value="members">
-              <MembersTab
-                chatId={chatId}
-                roomName={room.name}
-                viewerId={me.id}
-                viewerIsOwner={role === "owner"}
-              />
-            </Tabs.Content>
-          </Tabs.Root>
+          {role === "member" ? (
+            <p>You are no longer an admin of #{room.name}.</p>
+          ) : (
+            <Tabs.Root defaultValue="members">
+              <Tabs.List className="mb-3 flex gap-2">
+                <Tabs.Trigger
+                  value="members"
+                  className="rounded-sm border border-line px-3 py-1 data-[state=active]:border-accent"
+                >
+                  Members
+                </Tabs.Trigger>
+              </Tabs.List>
+              <Tabs.Content value="members">
+                <MembersTab
+                  chatId={chatId}
+                  roomName={room.name}
+                  viewerId={me.id}
+                  viewerIsOwner={role === "owner"}
+                />
+              </Tabs.Content>
+            </Tabs.Root>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

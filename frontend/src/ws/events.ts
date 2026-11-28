@@ -48,6 +48,11 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
       }
       break;
     }
+    case "member.updated":
+      queryClient.setQueryData<Member[]>(["members", event.member.chat_id], (old) =>
+        old?.map((m) => (m.user_id === event.member.user_id ? event.member : m)),
+      );
+      break;
     case "member.left":
       queryClient.setQueryData<Member[]>(["members", event.member.chat_id], (old) =>
         old?.filter((m) => m.user_id !== event.member.user_id),
