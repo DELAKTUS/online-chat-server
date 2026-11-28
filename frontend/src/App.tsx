@@ -7,6 +7,7 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import LandingRedirect from "./pages/LandingRedirect";
 import LoginPage from "./pages/LoginPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
+import PrivateRoomsPage from "./pages/PrivateRoomsPage";
 import ProfilePage from "./pages/ProfilePage";
 import PublicRoomsPage from "./pages/PublicRoomsPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -45,12 +46,7 @@ export default function App() {
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/public-rooms" element={<PublicRoomsPage />} />
-          <Route
-            path="/private-rooms"
-            element={
-              <PlaceholderPage text="Private rooms are listed in the sidebar under ROOMS." />
-            }
-          />
+          <Route path="/private-rooms" element={<PrivateRoomsPage />} />
           <Route path="/contacts" element={<PlaceholderPage text="No contacts yet" />} />
         </Route>
       </Route>

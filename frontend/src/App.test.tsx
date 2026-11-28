@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { useChatStore } from "./state/chatStore";
@@ -27,6 +27,7 @@ function answerMe(response: () => Response, chats: unknown[] = []) {
     const { pathname } = new URL(url);
     if (pathname === "/api/v1/users/me") return response();
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
+    if (pathname === "/api/v1/invitations/") return jsonResponse([], 200);
     if (pathname === "/api/v1/rooms/")
       return jsonResponse({ items: [], total: 0, page: 1, size: 0, pages: 1 }, 200);
     if (/^\/api\/v1\/chats\/\d+\/messages$/.test(pathname))
@@ -131,14 +132,20 @@ describe("App routes", () => {
     expect(screen.getByRole("heading", { name: "Change password" })).toBeTruthy();
   });
 
-  it.each([
-    ["/private-rooms", "Private rooms are listed in the sidebar under ROOMS."],
-    ["/contacts", "No contacts yet"],
-  ])("shows the placeholder line at %s", async (path, text) => {
+  it("shows the placeholder line at /contacts", async () => {
     answerMe(alice);
-    renderAt(<App />, path);
+    renderAt(<App />, "/contacts");
 
-    expect((await screen.findByRole("main")).textContent).toBe(text);
+    expect((await screen.findByRole("main")).textContent).toBe("No contacts yet");
+  });
+
+  it("opens the Private Rooms page at /private-rooms", async () => {
+    answerMe(alice);
+    renderAt(<App />, "/private-rooms");
+
+    const main = await screen.findByRole("main");
+    expect(within(main).getByRole("heading", { name: "Private Rooms" })).toBeTruthy();
+    expect(await within(main).findByText("No pending invitations")).toBeTruthy();
   });
 
   it("sends the removed password path through the landing", async () => {
