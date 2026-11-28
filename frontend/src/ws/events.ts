@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "../api/schema";
 import { mergeIntoCache, messagesKey, patchMessage, removeMessage } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
-import { usePresenceStore } from "../state/presenceStore";
+import { refreshPresence, usePresenceStore } from "../state/presenceStore";
 
 type ServerEvent = components["schemas"]["ServerEvent"];
 type ChatList = components["schemas"]["ChatListItem"][];
@@ -36,7 +36,10 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
         ["members", member.chat_id],
         (old) => old && [...old.filter((m) => m.user_id !== member.user_id), member],
       );
-      if (member.user_id === userId) queryClient.invalidateQueries({ queryKey: ["chat-list"] });
+      if (member.user_id === userId) {
+        queryClient.invalidateQueries({ queryKey: ["chat-list"] });
+        void refreshPresence();
+      }
       break;
     }
     case "member.left":

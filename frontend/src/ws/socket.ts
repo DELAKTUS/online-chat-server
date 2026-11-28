@@ -3,6 +3,7 @@ import { client } from "../api/client";
 import type { components } from "../api/schema";
 import { type MessagesCache, messagesKey, rereadMessages, resyncMessages } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
+import { refreshPresence } from "../state/presenceStore";
 import { reportActivity, startActivity, stopActivity } from "./activity";
 import { handleServerEvent } from "./events";
 
@@ -60,6 +61,7 @@ function connect() {
     attempts = 0;
     useChatStore.getState().setStatus("open");
     reportActivity();
+    void refreshPresence();
     resyncOpenChats(queryClient);
   };
   ws.onmessage = (message) => handleServerEvent(queryClient, JSON.parse(message.data), userId);
