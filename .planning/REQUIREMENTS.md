@@ -56,7 +56,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **ROOM-03**: User can search the public room catalog by text
 - [x] **ROOM-04**: User can join any public room unless they are banned from it
 - [x] **ROOM-05**: A private room does not appear in the catalog and can be joined only through an invitation
-- [ ] **ROOM-06**: A room member can invite another user to a private room by username; the invited user sees the invitation and accepts or declines it
+- [x] **ROOM-06**: A room member can invite another user to a private room by username; the invited user sees the invitation and accepts or declines it
 - [x] **ROOM-07**: User can leave a room they are a member of; the owner cannot leave their own room
 - [ ] **ROOM-08**: The owner can delete the room, which permanently deletes all its messages, files and images
 - [x] **ROOM-09**: The owner can change the room's name, description and visibility; making a room private keeps its current members
@@ -67,10 +67,10 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **MOD-02**: An admin can give admin rights to a room member
 - [x] **MOD-03**: An admin can remove admin rights from another admin, but not from the owner
 - [x] **MOD-04**: An admin can delete any message in the room
-- [ ] **MOD-05**: An admin can remove a member from the room; a removed member is banned and cannot rejoin until taken off the ban list
+- [x] **MOD-05**: An admin can remove a member from the room; a removed member is banned and cannot rejoin until taken off the ban list
 - [x] **MOD-06**: An admin can ban a member from the room
-- [ ] **MOD-07**: An admin can view the room's banned users with who banned each one and when
-- [ ] **MOD-08**: An admin can remove a user from the room's ban list
+- [x] **MOD-07**: An admin can view the room's banned users with who banned each one and when
+- [x] **MOD-08**: An admin can remove a user from the room's ban list
 - [ ] **MOD-09**: A user who loses access to a room at once loses its messages, files and images in the interface, in direct requests and on already open connections
 
 ### Messaging
@@ -235,7 +235,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROOM-03 | Phase 2 | Complete |
 | ROOM-04 | Phase 2 | Complete |
 | ROOM-05 | Phase 6 | Complete |
-| ROOM-06 | Phase 6 | Pending |
+| ROOM-06 | Phase 6 | Complete |
 | ROOM-07 | Phase 2 | Complete |
 | ROOM-08 | Phase 6 | Pending |
 | ROOM-09 | Phase 6 | Complete |
@@ -243,10 +243,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MOD-02 | Phase 6 | Complete |
 | MOD-03 | Phase 6 | Complete |
 | MOD-04 | Phase 6 | Complete |
-| MOD-05 | Phase 6 | Pending |
+| MOD-05 | Phase 6 | Complete |
 | MOD-06 | Phase 6 | Complete |
-| MOD-07 | Phase 6 | Pending |
-| MOD-08 | Phase 6 | Pending |
+| MOD-07 | Phase 6 | Complete |
+| MOD-08 | Phase 6 | Complete |
 | MOD-09 | Phase 6 | Pending |
 | MSG-01 | Phase 2 | Complete |
 | MSG-02 | Phase 7 | Pending |
