@@ -63,10 +63,10 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Room Roles and Moderation
 
-- [x] **MOD-01**: Each room has exactly one owner, who is always an admin and cannot lose admin rights
-- [x] **MOD-02**: An admin can give admin rights to a room member
-- [x] **MOD-03**: An admin can remove admin rights from another admin, but not from the owner
-- [x] **MOD-04**: An admin can delete any message in the room
+- [ ] **MOD-01**: Each room has exactly one owner, who is always an admin and cannot lose admin rights
+- [ ] **MOD-02**: An admin can give admin rights to a room member
+- [ ] **MOD-03**: An admin can remove admin rights from another admin, but not from the owner
+- [ ] **MOD-04**: An admin can delete any message in the room
 - [ ] **MOD-05**: An admin can remove a member from the room; a removed member is banned and cannot rejoin until taken off the ban list
 - [ ] **MOD-06**: An admin can ban a member from the room
 - [ ] **MOD-07**: An admin can view the room's banned users with who banned each one and when
@@ -239,10 +239,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROOM-07 | Phase 2 | Complete |
 | ROOM-08 | Phase 6 | Pending |
 | ROOM-09 | Phase 6 | Pending |
-| MOD-01 | Phase 6 | Complete |
-| MOD-02 | Phase 6 | Complete |
-| MOD-03 | Phase 6 | Complete |
-| MOD-04 | Phase 6 | Complete |
+| MOD-01 | Phase 6 | Pending |
+| MOD-02 | Phase 6 | Pending |
+| MOD-03 | Phase 6 | Pending |
+| MOD-04 | Phase 6 | Pending |
 | MOD-05 | Phase 6 | Pending |
 | MOD-06 | Phase 6 | Pending |
 | MOD-07 | Phase 6 | Pending |
