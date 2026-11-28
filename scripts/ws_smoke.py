@@ -282,6 +282,68 @@ async def main() -> None:
     except InvalidStatus as refused:
         require("foreign Origin refused", refused.response.status_code == 403, refused.response)
 
+    mod = expect(
+        "A1 creates a public room to moderate",
+        a1.call("POST", "/api/v1/rooms/", {"name": f"mod-{RUN}", "visibility": "public"}),
+        201,
+    )
+    mod_id = mod["chat_id"]
+    expect("B joins the moderated room", b.call("POST", f"/api/v1/rooms/{mod_id}/join"), 201)
+    b_id = expect("B reads its profile", b.call("GET", "/api/v1/users/me"), 200)["id"]
+    mod_messages = f"/api/v1/chats/{mod_id}/messages"
+
+    async with open_socket(b) as socket_b:
+        revoked = asyncio.create_task(next_event(socket_b, "membership.revoked"))
+        await asyncio.sleep(0.2)
+        sent = time.monotonic()
+        expect(
+            "A1 bans B",
+            a1.call("DELETE", f"/api/v1/rooms/{mod_id}/members/{b_id}?cause=banned"),
+            204,
+        )
+        event = await asyncio.wait_for(revoked, 3)
+        latency = time.monotonic() - sent
+        require(
+            "B's socket got membership.revoked with cause banned",
+            event["membership"] == {"chat_id": mod_id, "cause": "banned"},
+            event,
+        )
+        require("ban reached the socket within 3 s", latency < 3, latency)
+        print(f"     ban latency {latency:.3f} s")
+        expect("B's history request is refused", b.call("GET", mod_messages), 403)
+        refused = expect("B's join is refused", b.call("POST", f"/api/v1/rooms/{mod_id}/join"), 403)
+        require(
+            "the refusal names the ban",
+            refused["detail"] == "You are banned from this room",
+            refused,
+        )
+
+        bans = expect("A1 lists the bans", a1.call("GET", f"/api/v1/rooms/{mod_id}/bans"), 200)
+        require(
+            "the ban list shows B banned by A",
+            len(bans["items"]) == 1
+            and bans["items"][0]["user"]["username"] == name_b
+            and bans["items"][0]["banned_by_user"]["username"] == name_a,
+            bans,
+        )
+        expect("A1 unbans B", a1.call("DELETE", f"/api/v1/rooms/{mod_id}/bans/{b_id}"), 204)
+        expect("B joins again", b.call("POST", f"/api/v1/rooms/{mod_id}/join"), 201)
+
+        deleted = asyncio.create_task(next_event(socket_b, "membership.revoked"))
+        await asyncio.sleep(0.2)
+        sent = time.monotonic()
+        expect("A1 deletes the room", a1.call("DELETE", f"/api/v1/rooms/{mod_id}"), 204)
+        event = await asyncio.wait_for(deleted, 3)
+        latency = time.monotonic() - sent
+        require(
+            "B's socket got membership.revoked with cause deleted",
+            event["membership"] == {"chat_id": mod_id, "cause": "deleted"},
+            event,
+        )
+        require("delete reached the socket within 3 s", latency < 3, latency)
+        print(f"     delete latency {latency:.3f} s")
+        expect("B's history request answers 404", b.call("GET", mod_messages), 404)
+
     print("WS SMOKE OK")
 
 
