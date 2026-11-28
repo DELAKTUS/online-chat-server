@@ -45,12 +45,21 @@ function mockApi(
   visibility: "public" | "private" = "public",
   { me = ME, leave = () => new Response(null, { status: 204 }) }: Options = {},
 ) {
+  let left = false;
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { pathname } = new URL((input as Request).url);
     if (pathname === "/api/v1/users/me") return jsonResponse(me, 200);
-    if (pathname === "/api/v1/rooms/7/leave") return leave();
+    if (pathname === "/api/v1/rooms/7/leave") {
+      const response = leave();
+      left = response.ok;
+      return response;
+    }
     if (pathname === "/api/v1/chats/") return jsonResponse([chatOf(visibility)], 200);
-    if (pathname === "/api/v1/chats/7/members") return jsonResponse(members, 200);
+    if (pathname === "/api/v1/chats/7/members") {
+      return left
+        ? jsonResponse({ detail: "You are not a member of this chat" }, 403)
+        : jsonResponse(members, 200);
+    }
     throw new Error(`unexpected request ${pathname}`);
   });
 }
