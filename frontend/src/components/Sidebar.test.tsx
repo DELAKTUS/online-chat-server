@@ -4,9 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import { jsonResponse, renderAt } from "../test-utils";
 import Sidebar from "./Sidebar";
 
-const chat = (chatId: number, name: string, visibility: "public" | "private") => ({
+const chat = (chatId: number, name: string, visibility: "public" | "private", unreadCount = 0) => ({
   chat_id: chatId,
   kind: "room",
+  last_read_seq: 0,
+  unread_count: unreadCount,
   room: {
     chat_id: chatId,
     name,
@@ -103,5 +105,33 @@ describe("Sidebar", () => {
 
     await waitFor(() => expect(isOpen("Public Rooms")).toBe(false));
     expect(room("core")).toBeTruthy();
+  });
+
+  it("shows the unread count in parentheses after the room name", async () => {
+    renderSidebar([
+      chat(1, "general", "public", 3),
+      chat(2, "busy", "public", 100),
+      chat(3, "quiet", "public", 0),
+    ]);
+
+    expect(await screen.findByRole("link", { name: "# general (3)" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "# busy (99+)" })).toBeTruthy();
+    expect(room("quiet")).toBeTruthy();
+  });
+
+  it("lists rooms with unread messages in a collapsed group and hides the rest", async () => {
+    renderSidebar(
+      [chat(1, "zeta", "public", 2), chat(2, "alpha", "public"), chat(3, "core", "private")],
+      "/chats/3",
+    );
+
+    await waitFor(() => expect(isOpen("Public Rooms")).toBe(false));
+    expect(screen.getByRole("link", { name: "# zeta (2)" })).toBeTruthy();
+    expect(room("alpha")).toBeNull();
+
+    fireEvent.click(group("Public Rooms"));
+
+    expect(await screen.findByRole("link", { name: "# alpha" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "# zeta (2)" })).toHaveLength(1);
   });
 });
