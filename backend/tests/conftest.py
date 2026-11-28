@@ -16,6 +16,7 @@ from app.core.security import password_hash
 from app.db.base import Base, get_db
 from app.main import app
 from app.realtime.hub import hub
+from app.realtime.presence import presence
 from app.repositories.user import user_repository
 from app.services.auth import auth_service
 
@@ -52,6 +53,12 @@ def fresh_hub():
     hub.user_locks.clear()
     hub.closers.clear()
     hub.typing_relayed.clear()
+    for handle in presence.pending_offline.values():
+        handle.cancel()
+    presence.tabs.clear()
+    presence.published.clear()
+    presence.last_topics.clear()
+    presence.pending_offline.clear()
 
 
 @pytest.fixture(scope="session")

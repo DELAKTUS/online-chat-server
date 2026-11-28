@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     PASSWORD_HASH_QUEUE_LIMIT: int = 64
     LOGIN_IP_LIMIT: int = 100
     TYPING_RELAY_INTERVAL_SECONDS: float = 2.0
+    PRESENCE_IDLE_SECONDS: int = 60
+    PRESENCE_SWEEP_SECONDS: float = 1.0
+    PRESENCE_OFFLINE_GRACE_SECONDS: float = 1.0
+    PRESENCE_FIRST_ACTIVITY_SECONDS: float = 5.0
 
     @property
     def bundled_inbox_url(self) -> str | None:

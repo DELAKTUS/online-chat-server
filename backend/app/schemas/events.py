@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from app.schemas.member import Member
 from app.schemas.message import Message
+from app.schemas.presence import UserPresence
 
 
 class MessageCreated(BaseModel):
@@ -62,6 +63,11 @@ class TypingStarted(BaseModel):
     typing: TypingSignal
 
 
+class PresenceChanged(BaseModel):
+    type: Literal["presence.changed"] = "presence.changed"
+    presence: UserPresence
+
+
 ServerEvent = Annotated[
     MessageCreated
     | MessageUpdated
@@ -69,7 +75,8 @@ ServerEvent = Annotated[
     | MemberJoined
     | MemberLeft
     | MembershipRevoked
-    | TypingStarted,
+    | TypingStarted
+    | PresenceChanged,
     Field(discriminator="type"),
 ]
 server_event_adapter: TypeAdapter[ServerEvent] = TypeAdapter(ServerEvent)
@@ -84,5 +91,14 @@ class Typing(BaseModel):
     typing: TypingTarget
 
 
-ClientMessage = Annotated[Typing, Field(discriminator="type")]
+class ActivityReport(BaseModel):
+    idle_ms: int
+
+
+class Activity(BaseModel):
+    type: Literal["activity"]
+    activity: ActivityReport
+
+
+ClientMessage = Annotated[Typing | Activity, Field(discriminator="type")]
 client_message_adapter: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)

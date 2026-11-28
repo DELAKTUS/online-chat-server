@@ -11,7 +11,13 @@ from app import policy
 from app.core.config import settings
 from app.db.base import SessionLocal
 from app.realtime.hub import Connection, hub
-from app.schemas.events import TypingSignal, TypingStarted, client_message_adapter
+from app.realtime.presence import presence
+from app.schemas.events import (
+    Activity,
+    TypingSignal,
+    TypingStarted,
+    client_message_adapter,
+)
 from app.services.session import session_service
 
 logger = logging.getLogger(__name__)
@@ -46,14 +52,19 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     hub.subscribe(connection, f"chat:{chat_id}")
         await websocket.accept()
         connection.writer = asyncio.create_task(connection.write_loop())
+        presence.opened(connection)
         while (frame := await websocket.receive())["type"] != "websocket.disconnect":
             if frame.get("text") is None:
                 continue
             try:
-                chat_id = client_message_adapter.validate_json(frame["text"]).typing.chat_id
+                message = client_message_adapter.validate_json(frame["text"])
             except ValidationError:
                 logger.debug("Ignored client frame")
                 continue
+            if isinstance(message, Activity):
+                presence.activity(connection, message.activity.idle_ms)
+                continue
+            chat_id = message.typing.chat_id
             if f"chat:{chat_id}" not in connection.topics:
                 continue
             now = time.monotonic()
@@ -76,6 +87,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
             )
     finally:
         expiry.cancel()
+        presence.closed(connection)
         hub.unregister(connection)
         if connection.writer:
             connection.writer.cancel()

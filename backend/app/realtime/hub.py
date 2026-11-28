@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from collections import defaultdict
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -88,8 +88,30 @@ class Hub:
         exclude_user_id: int | None = None,
         droppable: bool = False,
     ) -> None:
-        frame = server_event_adapter.dump_json(event).decode()
-        for connection in self.topics.get(topic, ()):
+        self._deliver(
+            server_event_adapter.dump_json(event).decode(),
+            self.topics.get(topic, ()),
+            exclude_user_id=exclude_user_id,
+            droppable=droppable,
+        )
+
+    def publish_union(self, topics: Iterable[str], event: ServerEvent) -> None:
+        self._deliver(
+            server_event_adapter.dump_json(event).decode(),
+            set().union(*(self.topics.get(topic, ()) for topic in topics)),
+            exclude_user_id=None,
+            droppable=False,
+        )
+
+    def _deliver(
+        self,
+        frame: str,
+        connections: Iterable[Connection],
+        *,
+        exclude_user_id: int | None,
+        droppable: bool,
+    ) -> None:
+        for connection in connections:
             if connection.user_id == exclude_user_id:
                 continue
             try:
