@@ -34,6 +34,12 @@ class MessageRepository(BaseRepository[Message, BaseModel, BaseModel]):
             stmt = stmt.order_by(Message.seq.desc())
         return list(await db.scalars(stmt.limit(limit + 1)))
 
+    async def get_for_update(self, db: AsyncSession, *, chat_id: int, seq: int) -> Message | None:
+        stmt = (
+            select(Message).where(Message.chat_id == chat_id, Message.seq == seq).with_for_update()
+        )
+        return await db.scalar(stmt)
+
     async def get_loaded(self, db: AsyncSession, *, chat_id: int, seq: int) -> Message | None:
         stmt = (
             select(Message)

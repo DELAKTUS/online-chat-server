@@ -10,9 +10,9 @@ from app.models.chat import Chat
 from app.models.chat_member import ChatMember
 from app.models.message import Message
 from app.models.user import User
+from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
-from app.realtime.hub import hub
 from app.repositories.message import message_repository
 
 MESSAGES_URL = "/api/v1/chats/{chat_id}/messages"

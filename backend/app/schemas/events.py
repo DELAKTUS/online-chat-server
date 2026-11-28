@@ -11,6 +11,11 @@ class MessageCreated(BaseModel):
     message: Message
 
 
+class MessageUpdated(BaseModel):
+    type: Literal["message.updated"] = "message.updated"
+    message: Message
+
+
 class MemberJoined(BaseModel):
     type: Literal["member.joined"] = "member.joined"
     member: Member
@@ -47,7 +52,7 @@ class TypingStarted(BaseModel):
 
 
 ServerEvent = Annotated[
-    MessageCreated | MemberJoined | MemberLeft | MembershipRevoked | TypingStarted,
+    MessageCreated | MessageUpdated | MemberJoined | MemberLeft | MembershipRevoked | TypingStarted,
     Field(discriminator="type"),
 ]
 server_event_adapter: TypeAdapter[ServerEvent] = TypeAdapter(ServerEvent)

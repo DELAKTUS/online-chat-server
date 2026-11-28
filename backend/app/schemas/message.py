@@ -16,10 +16,8 @@ def quote_snippet(text: str) -> str:
     return line[:SNIPPET_LENGTH] + "…" if len(line) > SNIPPET_LENGTH else line
 
 
-class MessageCreate(BaseModel):
+class MessageText(BaseModel):
     text: str
-    client_msg_id: uuid.UUID
-    reply_to_seq: int | None = Field(None, ge=1)
 
     @field_validator("text")
     @classmethod
@@ -31,6 +29,15 @@ class MessageCreate(BaseModel):
         if len(value.encode()) > MAX_MESSAGE_BYTES:
             raise PydanticCustomError("message_too_long", "Message is too long (max 3 KB)")
         return value
+
+
+class MessageCreate(MessageText):
+    client_msg_id: uuid.UUID
+    reply_to_seq: int | None = Field(None, ge=1)
+
+
+class MessageUpdate(MessageText):
+    pass
 
 
 class _WithSnippet(BaseModel):

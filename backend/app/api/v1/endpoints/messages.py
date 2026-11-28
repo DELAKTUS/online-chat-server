@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import current_user
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.message import Message as MessageSchema
-from app.schemas.message import MessageCreate, MessagePage
+from app.schemas.message import MessageCreate, MessagePage, MessageUpdate
 from app.services.message import message_service
 
 router = APIRouter()
@@ -19,6 +19,19 @@ async def send_message(
     user: User = Depends(current_user),
 ):
     return await message_service.send(db, chat_id=chat_id, obj_in=obj_in, user=user)
+
+
+@router.patch("/{chat_id}/messages/{seq}", response_model=MessageSchema)
+async def edit_message(
+    chat_id: int,
+    obj_in: MessageUpdate,
+    seq: int = Path(ge=1),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    return await message_service.edit_message(
+        db, chat_id=chat_id, seq=seq, obj_in=obj_in, user=user
+    )
 
 
 @router.get("/{chat_id}/messages", response_model=MessagePage)

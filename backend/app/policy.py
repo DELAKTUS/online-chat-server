@@ -17,6 +17,12 @@ async def can_post(db: AsyncSession, *, user_id: int, chat_id: int) -> bool:
     return await can_read_chat(db, user_id=user_id, chat_id=chat_id)
 
 
+async def can_edit_message(
+    db: AsyncSession, *, user_id: int, chat_id: int, author_id: int | None
+) -> bool:
+    return author_id == user_id and await can_post(db, user_id=user_id, chat_id=chat_id)
+
+
 async def banned_room_ids(db: AsyncSession, *, user_id: int, chat_ids: list[int]) -> set[int]:
     return await room_ban_repository.banned_chat_ids(db, user_id=user_id, chat_ids=chat_ids)
 

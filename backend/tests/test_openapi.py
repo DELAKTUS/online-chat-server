@@ -8,7 +8,14 @@ def union_names(union):
 def test_server_event_union_published():
     schemas = app.openapi()["components"]["schemas"]
     union = schemas["ServerEvent"]
-    names = {"MessageCreated", "MemberJoined", "MemberLeft", "MembershipRevoked", "TypingStarted"}
+    names = {
+        "MessageCreated",
+        "MessageUpdated",
+        "MemberJoined",
+        "MemberLeft",
+        "MembershipRevoked",
+        "TypingStarted",
+    }
 
     assert union["discriminator"]["propertyName"] == "type"
     assert union_names(union) == names
