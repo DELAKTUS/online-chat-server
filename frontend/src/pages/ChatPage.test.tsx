@@ -73,6 +73,7 @@ function renderChat(
   remove: Remove = () => {
     throw new Error("unexpected DELETE");
   },
+  role: "owner" | "admin" | "member" = "member",
 ) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { url } = input as Request;
@@ -80,6 +81,11 @@ function renderChat(
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
     if (pathname === "/api/v1/chats/8/messages") return jsonResponse(quiet, 200);
+    if (pathname === "/api/v1/chats/7/members")
+      return jsonResponse(
+        [{ chat_id: 7, user_id: 1, username: "alice", role, joined_at: "2026-11-27T09:00:00" }],
+        200,
+      );
     if ((input as Request).method === "DELETE" && pathname.startsWith("/api/v1/chats/7/messages/"))
       return remove(input as Request);
     if ((input as Request).method === "PATCH" && pathname.startsWith("/api/v1/chats/7/messages/"))
@@ -1108,6 +1114,73 @@ describe("ChatPage delete", () => {
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
       "Reply",
     ]);
+  });
+
+  const menuOf = async (text: RegExp) => {
+    const row = (await rowOf(text)).parentElement as HTMLElement;
+    const trigger = await within(row).findByRole("button", { name: "Message actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    return screen.findAllByRole("menuitem");
+  };
+  const labelsOf = (items: HTMLElement[]) => items.map((item) => item.textContent);
+  const asRoomAdmin = (role: "owner" | "admin", pages = conversation) =>
+    renderChat(pages, [CHAT], undefined, undefined, accept, role);
+
+  it.each(["admin", "owner"] as const)(
+    "offers a room %s Delete on another user's message and Edit only on their own",
+    async (role) => {
+      asRoomAdmin(role);
+
+      await waitFor(async () =>
+        expect(labelsOf(await menuOf(/bob: hello/))).toEqual(["Reply", "Delete"]),
+      );
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("menuitem")).toBeNull());
+
+      expect(labelsOf(await menuOf(/You: mine/))).toEqual(["Reply", "Edit", "Delete"]);
+    },
+  );
+
+  it("keeps Delete off other users' messages for a plain member", async () => {
+    renderChat(conversation, [CHAT], undefined, undefined, accept, "member");
+    await screen.findByText(/bob: hello/);
+
+    expect(labelsOf(await menuOf(/bob: hello/))).toEqual(["Reply"]);
+  });
+
+  it("names the author in the admin's confirmation and deletes through the same route", async () => {
+    asRoomAdmin("admin");
+
+    await chooseDelete(/bob: hello/);
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete bob's message?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(screen.queryByText(/bob: hello/)).toBeNull());
+    expect(removals().map((request) => new URL(request.url).pathname)).toEqual([
+      "/api/v1/chats/7/messages/1",
+    ]);
+  });
+
+  it("keeps Delete message? on the admin's own message", async () => {
+    asRoomAdmin("admin");
+
+    await chooseDelete(/You: mine/);
+
+    expect(await screen.findByRole("alertdialog", { name: "Delete message?" })).toBeTruthy();
+  });
+
+  it("names a deleted author as deleted user", async () => {
+    asRoomAdmin("admin", () => ({
+      items: [message(1, "gone", at("09:05"), null)],
+      has_more: false,
+    }));
+
+    await chooseDelete(/deleted user: gone/);
+
+    expect(
+      await screen.findByRole("alertdialog", { name: "Delete deleted user's message?" }),
+    ).toBeTruthy();
   });
 
   it("opens Delete message? with Cancel focused, and Cancel sends nothing", async () => {
