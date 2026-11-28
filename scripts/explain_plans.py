@@ -1,5 +1,4 @@
 import asyncio
-import re
 import sys
 import uuid
 from typing import Any
@@ -14,13 +13,9 @@ from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
 
 USERS, ROOMS, BIG_MEMBERS, BIG_MESSAGES, PAGE, JOINED = 5000, 2000, 1000, 10500, 50, 10
-UNSENT, KEYS = 200, 1000
-FORBIDDEN = (
-    "Seq Scan on messages",
-    "Seq Scan on chat_members",
-    "Seq Scan on attachments",
-    "temp written",
-)
+UNSENT, KEYS, SECONDARY_MESSAGES = 200, 1000, 3
+LARGE_TABLES = {"messages", "attachments", "chat_members"}
+JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
 
 
 async def seed(db) -> tuple[int, list[int], list[int], int]:
@@ -142,7 +137,76 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
     return probe, chat_ids, user_ids, big
 
 
-async def main() -> None:
+async def seed_secondary_rooms(db, chat_ids: list[int], user_ids: list[int]) -> None:
+    secondary = {"chat_ids": chat_ids[1:], "owner_ids": user_ids[1:ROOMS], "n": SECONDARY_MESSAGES}
+    await db.execute(
+        text(
+            "INSERT INTO messages (chat_id, seq, author_id, text, client_msg_id) "
+            "SELECT c, n, u, 'secondary ' || n, gen_random_uuid() "
+            "FROM unnest(CAST(:chat_ids AS int[]), CAST(:owner_ids AS int[])) AS t(c, u) "
+            "CROSS JOIN generate_series(1, :n) AS n"
+        ),
+        secondary,
+    )
+    await db.execute(
+        text(
+            "INSERT INTO attachments "
+            "(chat_id, uploader_id, message_seq, storage_key, original_name, size, mime, sent_at) "
+            "SELECT chat_id, author_id, seq, gen_random_uuid(), 'file-' || seq || '.bin', 1024, "
+            "'application/octet-stream', now() "
+            "FROM messages WHERE chat_id = ANY(CAST(:chat_ids AS int[]))"
+        ),
+        {"chat_ids": chat_ids[1:]},
+    )
+    await db.execute(
+        text("UPDATE chats SET last_seq = :n WHERE id = ANY(CAST(:chat_ids AS int[]))"),
+        {"n": SECONDARY_MESSAGES, "chat_ids": chat_ids[1:]},
+    )
+    await db.execute(text("ANALYZE"))
+
+
+def render(node: dict[str, Any], depth: int = 0) -> list[str]:
+    index = f" using {node['Index Name']}" if "Index Name" in node else ""
+    relation = f" on {node['Relation Name']}" if "Relation Name" in node else ""
+    batches = f" batches={node['Hash Batches']}" if "Hash Batches" in node else ""
+    line = (
+        f"{'  ' * depth}{node['Node Type']}{index}{relation} (estimated rows={node['Plan Rows']} "
+        f"actual rows={node['Actual Rows']} loops={node['Actual Loops']}{batches})"
+    )
+    return [line, *(row for child in node.get("Plans", []) for row in render(child, depth + 1))]
+
+
+def violations(node: dict[str, Any], path: str = "", truncated: bool = False) -> list[str]:
+    name = f"{path}/{node['Node Type']}" + (
+        f" on {node['Relation Name']}" if "Relation Name" in node else ""
+    )
+    found = []
+    if "Seq Scan" in node["Node Type"] and node.get("Relation Name") in LARGE_TABLES:
+        found.append(f"{name}: sequential scan of a large table")
+    if node.get("Hash Batches", 1) > 1:
+        found.append(f"{name}: hash spilled into {node['Hash Batches']} batches")
+    if node.get("Temp Written Blocks", 0) > 0:
+        found.append(f"{name}: {node['Temp Written Blocks']} temporary blocks written")
+    children = node.get("Plans", [])
+    if node["Node Type"] in JOINS and not truncated:
+        for child in children:
+            estimated, actual = child["Plan Rows"], child["Actual Rows"]
+            if child["Actual Loops"] == 0:
+                continue
+            if actual == 0 and estimated > 1 or actual > 0 and not (
+                actual / 10 <= estimated <= actual * 10
+            ):
+                found.append(
+                    f"{name}/{child['Node Type']}: join input estimated {estimated} rows, "
+                    f"actual {actual}"
+                )
+    capped = node["Node Type"] == "Limit" and node["Actual Rows"] >= node["Plan Rows"]
+    for child in children:
+        found += violations(child, name, truncated or capped)
+    return found
+
+
+async def run(workload: str, mixed: bool) -> bool:
     captured: list[tuple[str, str, Any]] = []
     current: list[str] = []
 
@@ -150,9 +214,16 @@ async def main() -> None:
         if current:
             captured.append((current[0], statement, parameters))
 
+    failed = False
     async with SessionLocal() as db:
         try:
-            probe, chat_ids, _, big = await seed(db)
+            cost = await db.scalar(text("SHOW random_page_cost"))
+            print(f"##### workload: {workload}, random_page_cost={cost}")
+            if cost != "4":
+                raise SystemExit(f"random_page_cost is {cost}, expected the Compose default 4")
+            probe, chat_ids, user_ids, big = await seed(db)
+            if mixed:
+                await seed_secondary_rooms(db, chat_ids, user_ids)
             page_ids = chat_ids[:PAGE]
             sent_keys = await db.scalars(
                 text("SELECT storage_key FROM attachments WHERE sent_at IS NOT NULL LIMIT :n"),
@@ -229,23 +300,28 @@ async def main() -> None:
             event.remove(engine.sync_engine, "before_cursor_execute", capture)
 
             connection = await db.connection()
-            # SSD-grade cost: the default 4.0 prices an index probe as a disk seek
-            await connection.exec_driver_sql("SET LOCAL random_page_cost = 1.1")
-            failed = False
+            orphan = [c for c in captured if c[0] == "orphan key lookup"]
+            print(f"orphan key lookup: {len(orphan)} statements for {len(keys)} keys")
             for label, statement, parameters in captured:
                 rows = await connection.exec_driver_sql(
-                    "EXPLAIN (ANALYZE, BUFFERS) " + statement, parameters
+                    "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement, parameters
                 )
-                plan = "\n".join(rows.scalars())
-                print(f"=== {label}\n{plan}\n")
-                bad = [word for word in FORBIDDEN if word in plan]
-                bad += [f"Batches: {n}" for n in re.findall(r"Batches: (\d+)", plan) if int(n) > 1]
-                if bad:
+                plan = rows.scalar_one()[0]["Plan"]
+                print(f"=== {workload} / {label}\nSQL: {statement}\nPARAMETERS: {parameters}")
+                print("\n".join(render(plan)))
+                for problem in violations(plan):
                     failed = True
-                    print(f"FAIL {label}: {bad}")
+                    print(f"FAIL {workload} / {label}: {problem}")
+                print()
+            print(f"{workload}: {len(captured)} statements explained")
         finally:
             await db.rollback()
-    if failed:
+    return not failed
+
+
+async def main() -> None:
+    results = [await run("concentrated", mixed=False), await run("mixed", mixed=True)]
+    if not all(results):
         sys.exit(1)
     print("EXPLAIN OK")
 
