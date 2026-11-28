@@ -362,6 +362,32 @@ describe("Composer attachment", () => {
     expect(discard).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a red comment error and disables Send above 3,072 bytes after trimming", () => {
+    const { send } = setup(
+      null,
+      undefined,
+      uploaded({
+        pending: { file: FILE, attachment: STORED, comment: "a".repeat(3073) },
+      }),
+    );
+
+    expect(screen.getByText("Comment is too long (max 3 KB)").className).toContain("text-red-600");
+    expect(send.disabled).toBe(true);
+  });
+
+  it("keeps Send enabled for a 3,072-byte comment inside surrounding spaces", () => {
+    const { send } = setup(
+      null,
+      undefined,
+      uploaded({
+        pending: { file: FILE, attachment: STORED, comment: `  ${"a".repeat(3072)}  ` },
+      }),
+    );
+
+    expect(screen.queryByText("Comment is too long (max 3 KB)")).toBeNull();
+    expect(send.disabled).toBe(false);
+  });
+
   it("shows the reply target and the chip together", () => {
     setup(REPLY, undefined, uploaded());
 

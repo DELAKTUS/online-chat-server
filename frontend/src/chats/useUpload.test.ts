@@ -7,6 +7,9 @@ import { useUpload } from "./useUpload";
 const FILE = new File(["hello"], "notes.txt", { type: "text/plain" });
 const STORED = { id: 51, original_name: "notes.txt", size: 5, mime: "text/plain", comment: null };
 
+const sized = (name: string, type: string, size: number) =>
+  new File([new Uint8Array(size)], name, { type });
+
 const setup = () => renderHook(() => useUpload(7));
 
 function hangUntilAborted() {
@@ -229,5 +232,73 @@ describe("useUpload", () => {
     unmount();
 
     expect(signals[0].aborted).toBe(true);
+  });
+
+  it("refuses an image over 3 MB before any request and uploads one of exactly 3 MB", async () => {
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    const { result } = setup();
+
+    await act(() => result.current.attach(sized("big.png", "image/png", 3145729)));
+
+    expect(result.current.error).toBe("big.png is an image larger than 3 MB");
+    expect(result.current.pending).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+
+    act(() => {
+      void result.current.attach(sized("ok.png", "image/png", 3145728));
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses any file over 20 MB before any request and uploads one of exactly 20 MB", async () => {
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    const { result } = setup();
+
+    await act(() => result.current.attach(sized("huge.bin", "application/octet-stream", 20971521)));
+
+    expect(result.current.error).toBe("huge.bin is larger than 20 MB");
+    expect(fetch).not.toHaveBeenCalled();
+
+    act(() => {
+      void result.current.attach(sized("ok.bin", "application/octet-stream", 20971520));
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("names an image over 20 MB an image, not just a large file", async () => {
+    const { result } = setup();
+
+    await act(() => result.current.attach(sized("huge.png", "image/png", 20971521)));
+
+    expect(result.current.error).toBe("huge.png is an image larger than 3 MB");
+  });
+
+  it("shows the detail of a 413 answer with a JSON body", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ detail: "x.png is an image larger than 3 MB" }, 413),
+    );
+    const { result } = setup();
+
+    await act(() => result.current.attach(FILE));
+
+    expect(result.current.error).toBe("x.png is an image larger than 3 MB");
+  });
+
+  it("maps a 413 answer without a JSON body to the 20 MB text for the file", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response("<html>413 Request Entity Too Large</html>", {
+        status: 413,
+        headers: { "Content-Type": "text/html" },
+      }),
+    );
+    const { result } = setup();
+
+    await act(() => result.current.attach(FILE));
+
+    expect(result.current.error).toBe("notes.txt is larger than 20 MB");
+    expect(result.current.pending).toBeNull();
   });
 });
