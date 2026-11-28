@@ -103,7 +103,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 - [ ] **NOTF-01**: A room with unread messages shows an unread indicator next to its name
 - [ ] **NOTF-02**: A contact with unread personal messages shows an unread indicator next to their name
-- [ ] **NOTF-03**: The unread indicator of a chat clears when the user opens that chat
+- [x] **NOTF-03**: The unread indicator of a chat clears when the user opens that chat
 - [ ] **NOTF-04**: The browser tab title shows the number of unread messages
 
 ### User Interface
@@ -270,7 +270,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ATT-09 | Phase 5 | Pending |
 | NOTF-01 | Phase 4 | Pending |
 | NOTF-02 | Phase 7 | Pending |
-| NOTF-03 | Phase 4 | Pending |
+| NOTF-03 | Phase 4 | Complete |
 | NOTF-04 | Phase 4 | Pending |
 | UI-01 | Phase 1 | Complete |
 | UI-02 | Phase 2 | Complete |

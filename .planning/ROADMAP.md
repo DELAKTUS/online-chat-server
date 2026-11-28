@@ -181,7 +181,7 @@ Plans:
   3. Another user sees each presence change within 2 seconds
   4. A room with unread messages shows an unread indicator next to its name that clears when the user opens the room, and the browser tab title shows the number of unread messages
 **Scope note**: PRES-01 is split between Phase 4 and Phase 7. This phase marks every room member; the contacts half arrives with the contacts list in Phase 7.
-**Plans:** 7/9 plans executed
+**Plans:** 8/9 plans executed
 
 Plans:
 **Wave 1**
@@ -200,7 +200,7 @@ Plans:
 - [x] 04-07-PLAN.md — Wave 4: Unread cache rules for new, deleted and read messages; formatCount; open-chat marker
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 04-08-PLAN.md — Wave 5: Read on open, on arrival while visible, on becoming visible and after reconnect
+- [x] 04-08-PLAN.md — Wave 5: Read on open, on arrival while visible, on becoming visible and after reconnect
 - [ ] 04-09-PLAN.md — Wave 5: Sidebar "(N)" also in collapsed groups; tab title "(N) Chat"
 **UI hint**: yes
 
@@ -292,7 +292,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
 | 2. Realtime Room Chat | 18/18 | In Progress | - |
 | 3. Message Actions and History | 11/11 | In Progress | - |
-| 4. Presence and Unread Indicators | 7/9 | In Progress | - |
+| 4. Presence and Unread Indicators | 8/9 | In Progress | - |
 | 5. Attachments | 0/TBD | Not started | - |
 | 6. Private Rooms and Moderation | 0/TBD | Not started | - |
 | 7. Friends, User Bans and Personal Dialogs | 0/TBD | Not started | - |
