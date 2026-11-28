@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Private Rooms and Moderation
 status: executing
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-11-28T16:06:56.861Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-11-28T16:11:03.749Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 06 execution started
-state_head: 4275870fcb4b7526420b59e9b46eea0fe9d0bdac
+state_head: 17e0615a57e96eea66f84afdf75bb87f1ee5f646
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 54
+  completed_plans: 55
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Private Rooms and Moderation) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 06 execution started
 
@@ -110,6 +110,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P08 | 3 min | 1 tasks | 2 files |
 | Phase 04 P09 | 2 min | 2 tasks | 5 files |
 | Phase 06 P01 | 4 min | 2 tasks | 14 files |
+| Phase 06 P02 | 4 min | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -189,6 +190,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Tab title set by a document.title effect in AppLayout, not a rendered title element
 - [Phase 06]: Ban and Remove from room share one DELETE route and RoomModerationService.remove_member, differing only in the cause carried by membership.revoked
 - [Phase 06]: leave_room takes the rooms row lock (get_for_update) like join and removal; revoke_membership unsubscribes open sockets before waiting for the user lock
+- [Phase 06]: Plan 06-02 migrations are 0007 (room_invitations) and 0008 (owner pin) because the real head was 0006; Phase 5's 0007 must renumber
+- [Phase 06]: owner_role is a String(8) with CHECK and a composite FK to chat_members (chat_id, user_id, role) via uq_chat_members_chat_user_role
 
 ### Pending Todos
 
@@ -218,6 +221,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:06:56.676Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-11-28T16:11:03.543Z
+Stopped at: Completed 06-02-PLAN.md
 Resume file: None

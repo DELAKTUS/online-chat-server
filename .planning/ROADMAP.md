@@ -263,14 +263,14 @@ Plans:
   3. An admin gives admin rights to a member and removes them from another admin, but never from the owner, who stays an admin
   4. An admin deletes any message in the room, removes or bans a member who then cannot rejoin, views the banned users with who banned each one and when, and takes a user off the ban list
   5. A user who is removed or banned loses the room's messages, files and images at once in the interface, through direct requests and on already open connections
-**Plans:** 1/13 plans executed
+**Plans:** 2/13 plans executed
 
 Plans:
 **Wave 1**
 - [x] 06-01-PLAN.md — Wave 1: Tracer part 1: ban or remove a member over REST; membership.revoked with cause; removal matrix and refusal texts; leave locks the room
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 06-02-PLAN.md — Wave 2: room_invitations table (0008) and username lookup; owner row pinned to admin by fk_rooms_owner_admin (0009)
+- [x] 06-02-PLAN.md — Wave 2: room_invitations table (0008) and username lookup; owner row pinned to admin by fk_rooms_owner_admin (0009)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 06-03-PLAN.md — Wave 3: Make and remove admin with member.updated; admin branch of message delete (rooms only)
@@ -371,7 +371,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 3. Message Actions and History | 11/11 | In Progress | - |
 | 4. Presence and Unread Indicators | 9/9 | In Progress | - |
 | 5. Attachments | 0/TBD | Not started | - |
-| 6. Private Rooms and Moderation | 1/13 | In Progress | - |
+| 6. Private Rooms and Moderation | 2/13 | In Progress | - |
 | 7. Friends, User Bans and Personal Dialogs | 0/TBD | Not started | - |
 | 8. Account Deletion and Release Readiness | 0/TBD | Not started | - |
 | 9. Jabber Client Access | 0/TBD | Not started | - |
