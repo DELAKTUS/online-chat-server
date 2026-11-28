@@ -23,6 +23,7 @@ const message = (seq: number, text = `v1-${seq}`): Message => ({
   edited_at: null,
   reply_to_seq: null,
   reply_to: null,
+  attachment: null,
 });
 
 const page = (items: Message[], hasMore: boolean) =>

@@ -1,5 +1,6 @@
 import type { Message } from "../chats/messages";
 import type { PendingMessage } from "../state/chatStore";
+import AttachmentView from "./AttachmentView";
 import MessageActionsMenu from "./MessageActionsMenu";
 
 const TIME = new Intl.DateTimeFormat("en-GB", {
@@ -86,11 +87,13 @@ export default function MessageRow({
               &gt; {reply.reply_to ? reply.reply_to.snippet : "message deleted"}
             </div>
             <div>{body}</div>
+            {reply.attachment && <AttachmentView attachment={reply.attachment} />}
           </>
         ) : (
           <>
             {time}
             {name}: {body}
+            {confirmed?.attachment && <AttachmentView attachment={confirmed.attachment} />}
           </>
         )}
       </div>

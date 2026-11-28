@@ -25,6 +25,7 @@ const message = (seq: number, clientMsgId: string | null = null): Message => ({
   edited_at: null,
   reply_to_seq: null,
   reply_to: null,
+  attachment: null,
 });
 
 const member = (userId: number, username: string): Member => ({
@@ -387,7 +388,11 @@ describe("handleServerEvent", () => {
     queryClient.setQueryData(["messages", 7], { items: [message(1)], hasOlder: false });
     queryClient.setQueryData(["members", 7], [member(2, "bob")]);
 
-    handleServerEvent(queryClient, { type: "membership.revoked", membership: { chat_id: 7 } }, ME);
+    handleServerEvent(
+      queryClient,
+      { type: "membership.revoked", membership: { chat_id: 7, cause: "left" } },
+      ME,
+    );
 
     expect(useChatStore.getState().revoked[7]).toBe("You left #engineering-room");
     expect(

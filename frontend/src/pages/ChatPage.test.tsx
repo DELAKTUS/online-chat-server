@@ -40,6 +40,7 @@ const message = (seq: number, text: string, createdAt: string, author: string | 
   edited_at: null,
   reply_to_seq: null,
   reply_to: null,
+  attachment: null,
 });
 
 const at = (hhmm: string, day = "2026-11-27") => `${day}T${hhmm}:00`;
@@ -184,6 +185,44 @@ describe("ChatPage", () => {
     expect((await timeOf("[09:05]")).getAttribute("title")).toContain("27 Nov 2026");
   });
 
+  it("shows a file box with a download link and an image with its file name as alt", async () => {
+    renderChat(() => ({
+      items: [
+        {
+          ...message(1, "see attached", at("09:05")),
+          attachment: {
+            id: 41,
+            original_name: "specs.pdf",
+            size: 2048,
+            mime: "application/pdf",
+            comment: "latest requirements",
+          },
+        },
+        {
+          ...message(2, "", at("09:06")),
+          attachment: {
+            id: 42,
+            original_name: "shot.png",
+            size: 100,
+            mime: "image/png",
+            comment: null,
+          },
+        },
+      ],
+      has_more: false,
+    }));
+
+    const pdfRow = (await timeOf("[09:05]")).closest("[data-seq]") as HTMLElement;
+    expect(within(pdfRow).getByText("Download").getAttribute("href")).toBe(
+      "/api/v1/attachments/41/file",
+    );
+    expect(within(pdfRow).getByText("comment: latest requirements")).toBeTruthy();
+    const pngRow = (await timeOf("[09:06]")).closest("[data-seq]") as HTMLElement;
+    expect(within(pngRow).getByAltText("shot.png").getAttribute("src")).toBe(
+      "/api/v1/attachments/42/file",
+    );
+    expect(within(pngRow).queryByText(/comment:/)).toBeNull();
+  });
   it("keeps line breaks and renders markup as plain text", async () => {
     renderChat((query) =>
       query.has("after_seq")
