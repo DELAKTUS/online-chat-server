@@ -6,6 +6,7 @@ import { client } from "../api/client";
 import { dropOtherUsersData, useMe } from "../auth/useMe";
 import { formatCount } from "../chats/unread";
 import { useChats } from "../chats/useChats";
+import { useInvitations } from "../chats/useInvitations";
 import { startSocket, stopSocket } from "../ws/socket";
 import RightPanel from "./RightPanel";
 import Sidebar from "./Sidebar";
@@ -16,6 +17,7 @@ export default function AppLayout() {
   const { data: me } = useMe();
   const chatMatch = useMatch("/chats/:chatId");
   const { data: chats } = useChats();
+  const { data: invitations } = useInvitations();
   const meId = me?.id;
   const unread = chats?.reduce((sum, chat) => sum + chat.unread_count, 0) ?? 0;
   useEffect(() => {
@@ -51,7 +53,9 @@ export default function AppLayout() {
         </Link>
         <nav className="flex flex-1 items-center gap-4">
           <Link to="/public-rooms">Public Rooms</Link>
-          <Link to="/private-rooms">Private Rooms</Link>
+          <Link to="/private-rooms">
+            Private Rooms{invitations?.length ? ` (${invitations.length})` : ""}
+          </Link>
           <Link to="/contacts">Contacts</Link>
           <Link to="/sessions">Sessions</Link>
           <DropdownMenu.Root>

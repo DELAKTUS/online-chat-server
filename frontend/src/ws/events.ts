@@ -9,6 +9,7 @@ import { refreshPresence, usePresenceStore } from "../state/presenceStore";
 type ServerEvent = components["schemas"]["ServerEvent"];
 type ChatList = components["schemas"]["ChatListItem"][];
 type Member = components["schemas"]["Member"];
+type Invitation = components["schemas"]["Invitation"];
 
 export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, userId: number) {
   switch (event.type) {
@@ -79,6 +80,19 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
       dropChat(queryClient, chatId);
       break;
     }
+    case "invitation.created": {
+      const { invitation } = event;
+      queryClient.setQueryData<Invitation[]>(
+        ["invitations"],
+        (old) => old && [...old.filter((item) => item.chat_id !== invitation.chat_id), invitation],
+      );
+      break;
+    }
+    case "invitation.deleted":
+      queryClient.setQueryData<Invitation[]>(["invitations"], (old) =>
+        old?.filter((item) => item.chat_id !== event.invitation.chat_id),
+      );
+      break;
     case "room.updated":
       queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
         old?.map((chat) =>

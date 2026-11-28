@@ -34,6 +34,7 @@ function schedule() {
 
 function resyncOpenChats(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: ["chat-list"] });
+  queryClient.invalidateQueries({ queryKey: ["invitations"] });
   for (const query of queryClient.getQueryCache().findAll({ queryKey: ["messages"] })) {
     const chatId = query.queryKey[1] as number;
     if (query.isActive()) {
