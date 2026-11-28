@@ -58,6 +58,7 @@ function mockApi(
       return response;
     }
     if (pathname === "/api/v1/presence/") return jsonResponse([], 200);
+    if (pathname === "/api/v1/invitations/") return jsonResponse([], 200);
     if (pathname === "/api/v1/chats/") return jsonResponse([chatOf(visibility)], 200);
     if (pathname === "/api/v1/chats/7/members") {
       return left

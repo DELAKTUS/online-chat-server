@@ -474,6 +474,67 @@ describe("handleServerEvent", () => {
     expect(list?.[0].unread_count).toBe(0);
   });
 
+  describe("invitations", () => {
+    const invitation = (chatId: number, name: string) => ({
+      chat_id: chatId,
+      room: { ...chat(chatId, name).room, visibility: "private" as const },
+      inviter_id: 2,
+      inviter: { id: 2, username: "bob" },
+      created_at: "2026-11-27T14:05:00",
+    });
+    const cached = () =>
+      queryClient
+        .getQueryData<ReturnType<typeof invitation>[]>(["invitations"])
+        ?.map((i) => i.room.name);
+
+    it("adds an invitation and keeps one row per chat", () => {
+      queryClient.setQueryData(["invitations"], [invitation(8, "other")]);
+
+      handleServerEvent(
+        queryClient,
+        { type: "invitation.created", invitation: invitation(9, "core-team") },
+        ME,
+      );
+      handleServerEvent(
+        queryClient,
+        { type: "invitation.created", invitation: invitation(9, "renamed") },
+        ME,
+      );
+
+      expect(cached()).toEqual(["other", "renamed"]);
+    });
+
+    it("removes an invitation by chat id on invitation.deleted", () => {
+      queryClient.setQueryData(
+        ["invitations"],
+        [invitation(8, "other"), invitation(9, "core-team")],
+      );
+
+      handleServerEvent(
+        queryClient,
+        { type: "invitation.deleted", invitation: { chat_id: 9 } },
+        ME,
+      );
+
+      expect(cached()).toEqual(["other"]);
+    });
+
+    it("leaves an unloaded invitations cache unset", () => {
+      handleServerEvent(
+        queryClient,
+        { type: "invitation.created", invitation: invitation(9, "core-team") },
+        ME,
+      );
+      handleServerEvent(
+        queryClient,
+        { type: "invitation.deleted", invitation: { chat_id: 9 } },
+        ME,
+      );
+
+      expect(queryClient.getQueryData(["invitations"])).toBeUndefined();
+    });
+  });
+
   it("leaves an uncached chat list alone on room.updated", () => {
     handleServerEvent(queryClient, { type: "room.updated", room: chat(7, "core-team").room }, ME);
 

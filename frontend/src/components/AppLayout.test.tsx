@@ -22,7 +22,15 @@ const chat = (chatId: number, unreadCount: number) => ({
   },
 });
 
-function renderLayout(counts: number[]) {
+const invitation = (chatId: number) => ({
+  chat_id: chatId,
+  room: { ...chat(chatId, 0).room, visibility: "private" },
+  inviter_id: 2,
+  inviter: { id: 2, username: "bob" },
+  created_at: "2026-11-27T14:05:00",
+});
+
+function renderLayout(counts: number[], invitations: unknown[] = []) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { pathname } = new URL((input as Request).url);
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
@@ -33,6 +41,7 @@ function renderLayout(counts: number[]) {
       );
     }
     if (pathname === "/api/v1/presence/") return jsonResponse([], 200);
+    if (pathname === "/api/v1/invitations/") return jsonResponse(invitations, 200);
     throw new Error(`unexpected request ${pathname}`);
   });
   return renderAt(
@@ -90,5 +99,29 @@ describe("AppLayout tab title", () => {
     cleanup();
 
     expect(title()).toBe("Chat");
+  });
+});
+
+describe("AppLayout Private Rooms link", () => {
+  it("shows the plain count of pending invitations and follows the cache", async () => {
+    const queryClient = renderLayout([0], [invitation(8)]);
+    await screen.findByRole("link", { name: "Private Rooms (1)" });
+
+    act(() => {
+      queryClient.setQueryData(["invitations"], [invitation(8), invitation(9)]);
+    });
+    await screen.findByRole("link", { name: "Private Rooms (2)" });
+
+    act(() => {
+      queryClient.setQueryData(["invitations"], []);
+    });
+    await screen.findByRole("link", { name: "Private Rooms" });
+  });
+
+  it("keeps the plain label without invitations", async () => {
+    renderLayout([0]);
+
+    await screen.findByText("sessions page");
+    await waitFor(() => expect(screen.getByRole("link", { name: "Private Rooms" })).toBeTruthy());
   });
 });
