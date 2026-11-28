@@ -53,10 +53,45 @@ let queryClient: QueryClient;
 
 beforeEach(() => {
   queryClient = new QueryClient();
-  useChatStore.setState({ pending: {}, revoked: {}, arrivals: {}, deleted: {} });
+  useChatStore.setState({ pending: {}, revoked: {}, arrivals: {}, deleted: {}, typing: {} });
 });
 
 describe("handleServerEvent", () => {
+  it("notes who is typing from typing.started and keeps the chats apart", () => {
+    handleServerEvent(
+      queryClient,
+      { type: "typing.started", typing: { chat_id: 7, user_id: 2, username: "bob" } },
+      ME,
+    );
+    handleServerEvent(
+      queryClient,
+      { type: "typing.started", typing: { chat_id: 8, user_id: 3, username: "carol" } },
+      ME,
+    );
+
+    const { typing } = useChatStore.getState();
+    expect(typing[7].map((t) => t.username)).toEqual(["bob"]);
+    expect(typing[8].map((t) => t.username)).toEqual(["carol"]);
+  });
+
+  it("drops a typist at once when her message arrives in that chat only", () => {
+    useChatStore.setState({
+      typing: {
+        7: [
+          { user_id: 2, username: "bob", expiresAt: Date.now() + 6000 },
+          { user_id: 3, username: "carol", expiresAt: Date.now() + 6000 },
+        ],
+        8: [{ user_id: 2, username: "bob", expiresAt: Date.now() + 6000 }],
+      },
+    });
+
+    handleServerEvent(queryClient, { type: "message.created", message: message(1) }, ME);
+
+    const { typing } = useChatStore.getState();
+    expect(typing[7].map((t) => t.username)).toEqual(["carol"]);
+    expect(typing[8].map((t) => t.username)).toEqual(["bob"]);
+  });
+
   it("merges a message into a cached chat once and clears its pending row", () => {
     queryClient.setQueryData<MessagesCache>(["messages", 7], {
       items: [message(1)],
