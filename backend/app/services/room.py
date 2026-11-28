@@ -7,11 +7,13 @@ from app import policy
 from app.models.room import Room
 from app.models.user import User
 from app.realtime.hub import AfterCommit, hub, run_after_commit
+from app.realtime.presence import presence
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
-from app.schemas.events import MemberJoined
+from app.schemas.events import MemberJoined, PresenceChanged
 from app.schemas.member import Member, MemberRole
+from app.schemas.presence import UserPresence
 from app.schemas.room import CatalogRoom, RoomCreate
 from app.schemas.room import Room as RoomSchema
 
@@ -95,6 +97,12 @@ class RoomService:
             topic = f"chat:{chat_id}"
             hub.subscribe_user(member.user_id, topic)
             hub.publish(topic, MemberJoined(member=member))
+            status = presence.published.get(member.user_id)
+            if status is not None:
+                hub.publish(
+                    topic,
+                    PresenceChanged(presence=UserPresence(user_id=member.user_id, status=status)),
+                )
 
         return room, after_commit
 
