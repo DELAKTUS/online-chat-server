@@ -8,6 +8,12 @@ from app.schemas.user import PasswordChange
 
 
 class UserService:
+    async def get_by_username(self, db: AsyncSession, *, username: str) -> User:
+        user = await user_repository.get_by_username(db, username=username)
+        if user is None:
+            raise HTTPException(status_code=404, detail=f'No user named "{username}"')
+        return user
+
     async def change_password(
         self, db: AsyncSession, *, user: User, obj_in: PasswordChange
     ) -> None:

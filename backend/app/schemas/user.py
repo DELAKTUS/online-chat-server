@@ -47,7 +47,18 @@ def _normalize_email(value: str) -> str:
     return (normalized.removesuffix(stand_in) + tld if stand_in else normalized).lower()
 
 
+def _normalize_username(value: str) -> str:
+    value = value.lower()
+    if not USERNAME_PATTERN.fullmatch(value):
+        raise PydanticCustomError(
+            "username_format",
+            "Username must be 3-32 characters: a-z, 0-9, dot, underscore or hyphen",
+        )
+    return value
+
+
 Email = Annotated[str, AfterValidator(_normalize_email)]
+Username = Annotated[str, AfterValidator(_normalize_username)]
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 
 
@@ -58,17 +69,12 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     email: Email
+    username: Username
     password: Password
 
     @field_validator("username")
     @classmethod
     def _validate_username(cls, value: str) -> str:
-        value = value.lower()
-        if not USERNAME_PATTERN.fullmatch(value):
-            raise PydanticCustomError(
-                "username_format",
-                "Username must be 3-32 characters: a-z, 0-9, dot, underscore or hyphen",
-            )
         if value in RESERVED_USERNAMES:
             raise PydanticCustomError("username_reserved", "This username is reserved")
         return value
