@@ -22,6 +22,8 @@ type ChatStore = {
   removePending: (chatId: number, clientMsgIds: string[]) => void;
   deleted: Record<number, number[]>;
   markDeleted: (chatId: number, seq: number) => void;
+  openChatId: number | null;
+  setOpenChatId: (chatId: number | null) => void;
   arrivals: Record<number, number>;
   noteArrival: (chatId: number) => void;
   typing: Record<number, Typist[]>;
@@ -66,6 +68,8 @@ export const useChatStore = create<ChatStore>()((set) => ({
         ? state
         : { deleted: { ...state.deleted, [chatId]: [...(state.deleted[chatId] ?? []), seq] } },
     ),
+  openChatId: null,
+  setOpenChatId: (chatId) => set({ openChatId: chatId }),
   arrivals: {},
   noteArrival: (chatId) =>
     set((state) => ({
