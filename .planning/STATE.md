@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 06
-current_phase_name: Private Rooms and Moderation
+current_phase: 05
+current_phase_name: Attachments
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-11-28T16:11:03.749Z"
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-11-28T16:21:37.224Z"
 last_activity: 2026-11-28
-last_activity_desc: Phase 06 execution started
-state_head: 17e0615a57e96eea66f84afdf75bb87f1ee5f646
+last_activity_desc: Phase 05 execution started
+state_head: deb5a8f2a9ee7bba576cc9ffd864f185bef68020
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 55
+  completed_plans: 56
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 06 — Private Rooms and Moderation
+**Current focus:** Phase 05 — Attachments
 
 ## Current Position
 
-Phase: 06 (Private Rooms and Moderation) — EXECUTING
-Plan: 3 of 13
+Phase: 05 (Attachments) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-11-28 — Phase 06 execution started
+Last activity: 2026-11-28 — Phase 05 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -111,6 +111,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P09 | 2 min | 2 tasks | 5 files |
 | Phase 06 P01 | 4 min | 2 tasks | 14 files |
 | Phase 06 P02 | 4 min | 2 tasks | 13 files |
+| Phase 05 P01 | 10 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -192,6 +193,7 @@ Recent decisions affecting current work:
 - [Phase 06]: leave_room takes the rooms row lock (get_for_update) like join and removal; revoke_membership unsubscribes open sockets before waiting for the user lock
 - [Phase 06]: Plan 06-02 migrations are 0007 (room_invitations) and 0008 (owner pin) because the real head was 0006; Phase 5's 0007 must renumber
 - [Phase 06]: owner_role is a String(8) with CHECK and a composite FK to chat_members (chat_id, user_id, role) via uq_chat_members_chat_user_role
+- [Phase 05]: python-multipart 0.0.34 human-approved and pinned; emoji-picker-react 5.1.4 (shipstyles 1.0.0) pinned lockfile-only
 
 ### Pending Todos
 
@@ -221,6 +223,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:11:03.543Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-11-28T16:21:37.039Z
+Stopped at: Completed 05-01-PLAN.md
 Resume file: None
