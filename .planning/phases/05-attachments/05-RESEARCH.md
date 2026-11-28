@@ -623,7 +623,7 @@ None. Every locked decision checked this session works as written. Two need care
 
 ## Decisions awaiting user confirmation
 
-- **D-03** (advisor's reading; confirm if wrong: the source does not say whether 1 MB is 1,000,000 or 1,048,576 bytes.) Limits are binary and inclusive: 20,971,520 bytes per file and 3,145,728 bytes per image. Changing this later means changing two `Settings` defaults, the two CHECK literals in a new migration, and the Phase 8 README line. The decimal reading would refuse files the binary reading accepts, so binary is the reviewer-friendly side.
+- **D-03** CONFIRMED by the user on 2026-11-28. (advisor's reading; confirm if wrong: the source does not say whether 1 MB is 1,000,000 or 1,048,576 bytes.) Limits are binary and inclusive: 20,971,520 bytes per file and 3,145,728 bytes per image. Changing this later means changing two `Settings` defaults, the two CHECK literals in a new migration, and the Phase 8 README line. The decimal reading would refuse files the binary reading accepts, so binary is the reviewer-friendly side.
 
 ## Assumptions Log
 
@@ -639,20 +639,24 @@ None. Every locked decision checked this session works as written. Two need care
 | A8 | Browsers encode `"` as `%22` in multipart filenames, and office apps put an image on the clipboard beside text | Pitfalls 5, 6 | Cosmetic name issue; surprising paste behaviour (Open Question 1) |
 | A9 | Phase 2's message schema and history endpoint return ORM objects through `MessageSchema`, which gains `attachment: AttachmentSchema \| None` | Pattern 4 | The field is added wherever Phase 2 builds the message object |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Paste from office apps (D-13).**
    - What we know: D-13 attaches any file in the paste and drops the text.
    - What's unclear: whether a spreadsheet/word-processor copy (text plus image) should insert text instead. Not tested in a real browser here.
    - Recommendation: build D-13 as written; check it once by hand in the end-of-phase browser verification; raise with the user only if it bites.
+   - RESOLVED: plan 05-09 Task 1 builds D-13 as written; its human check records what a spreadsheet paste does and reports it to the user only if it attaches an image (T-05-22 accepted).
 2. **Who may discard a pending upload, and through which function?**
    - What we know: D-11 says only the uploader, only while unbound. D-27 says every right on a file goes through `app/policy.py`, and D-09 already answers 404 for someone else's attachment.
    - Recommendation: scope the repository query by `uploader_id` (404 otherwise), as D-09 does for binding. This is a scoping filter, not a role decision. If the plan checker reads D-27 strictly, add a one-line `policy.can_discard_upload`.
+   - RESOLVED: the strict reading. Plan 05-11 Task 1 adds the one-line `policy.can_use_upload` (the uploader right) and asks it at bind; plan 05-05 Task 1 asks the same function for the discard. The lookup is by id under a row lock, and a refusal answers 404 as D-09 requires.
 3. **Edit request: comment absent vs null.**
    - Recommendation: touch `attachments.comment` only when `"comment" in body.model_fields_set`; null clears it. A comment on a message without an attachment → 422.
+   - RESOLVED: plan 05-04 Task 2 touches the comment only when `"comment" in obj_in.model_fields_set`, and null clears it. A comment sent for a message without an attachment is ignored rather than refused, because no client sends one (05-04 Task 2 action).
 4. **Strict reading of "reaches disk" (discretion item 2).**
    - What we know: with `UploadFile`, Starlette spools the whole body (≤ 21 MiB, the nginx cap) to a temp file before the endpoint runs (probe: `rolled: True`). Only limit + one chunk reaches the uploads volume.
    - Recommendation: the discretion text names `UploadFile` as acceptable, so use it; switch to stream parsing only if the user objects.
+   - RESOLVED: plan 05-02 Task 1 takes the file as `UploadFile`; plan 05-03 Tasks 1 and 2 replace its copy with the bounded copy, so at most the limit plus one 64 KiB chunk reaches the uploads volume (05-03 Decisions recorded).
 
 ## Environment Availability
 
