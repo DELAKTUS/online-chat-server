@@ -462,6 +462,24 @@ describe("handleServerEvent", () => {
     });
   });
 
+  it("replaces the room of the same chat in the chat list on room.updated", () => {
+    queryClient.setQueryData(["chat-list"], [chat(7, "engineering-room"), chat(8, "other")]);
+    const updated = { ...chat(7, "core-team").room, visibility: "private" as const };
+
+    handleServerEvent(queryClient, { type: "room.updated", room: updated }, ME);
+
+    const list = queryClient.getQueryData<ReturnType<typeof chat>[]>(["chat-list"]);
+    expect(list?.map((c) => c.room.name)).toEqual(["core-team", "other"]);
+    expect(list?.[0].room.visibility).toBe("private");
+    expect(list?.[0].unread_count).toBe(0);
+  });
+
+  it("leaves an uncached chat list alone on room.updated", () => {
+    handleServerEvent(queryClient, { type: "room.updated", room: chat(7, "core-team").room }, ME);
+
+    expect(queryClient.getQueryData(["chat-list"])).toBeUndefined();
+  });
+
   it("drops a revoked room everywhere and records the notice", () => {
     useChatStore.setState({ openChatId: 7 });
     queryClient.setQueryData(["chat-list"], [chat(7, "engineering-room"), chat(8, "other")]);

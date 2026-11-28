@@ -1,5 +1,5 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { Route, Routes } from "react-router";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { Route, Routes, useLocation } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RightPanel from "../components/RightPanel";
@@ -14,7 +14,7 @@ const BOB = user(2, "bob");
 const room = {
   chat_id: 7,
   name: "engineering-room",
-  description: "",
+  description: "Where engineers talk",
   visibility: "public",
   owner_id: 1,
   owner: { id: 1, username: "alice" },
@@ -40,6 +40,9 @@ type Handlers = {
   patch?: () => Response;
   bans?: (request: Request) => Response;
   unban?: () => Response;
+  visibility?: "public" | "private";
+  put?: (request: Request) => Response | Promise<Response>;
+  deleteRoom?: () => Response;
 };
 
 function mockApi(
@@ -50,6 +53,9 @@ function mockApi(
     patch,
     bans = () => jsonResponse({ items: [], total: 0 }, 200),
     unban = () => new Response(null, { status: 204 }),
+    visibility = "public",
+    put = async (request) => jsonResponse({ ...room, visibility, ...(await request.json()) }, 200),
+    deleteRoom = () => new Response(null, { status: 204 }),
   }: Handlers = {},
 ) {
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -59,11 +65,21 @@ function mockApi(
     if (pathname === "/api/v1/presence/") return jsonResponse([], 200);
     if (pathname === "/api/v1/chats/") {
       return jsonResponse(
-        [{ chat_id: 7, kind: "room", room, last_read_seq: 0, unread_count: 0 }],
+        [
+          {
+            chat_id: 7,
+            kind: "room",
+            room: { ...room, visibility },
+            last_read_seq: 0,
+            unread_count: 0,
+          },
+        ],
         200,
       );
     }
     if (pathname === "/api/v1/chats/7/members") return jsonResponse(members, 200);
+    if (request.method === "PUT" && pathname === "/api/v1/rooms/7") return put(request);
+    if (request.method === "DELETE" && pathname === "/api/v1/rooms/7") return deleteRoom();
     if (request.method === "GET" && pathname === "/api/v1/rooms/7/bans") return bans(request);
     if (request.method === "DELETE" && pathname.startsWith("/api/v1/rooms/7/bans/")) return unban();
     if (request.method === "DELETE" && pathname.startsWith("/api/v1/rooms/7/members/"))
@@ -78,12 +94,18 @@ function mockApi(
   });
 }
 
+function Landing() {
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  return <p data-testid="landing">{notice}</p>;
+}
+
 function renderPanel(members: unknown[], me = ALICE, handlers: Handlers = {}) {
   mockApi(members, me, handlers);
   return renderAt(
     <VirtuosoMockContext.Provider value={{ viewportHeight: 600, itemHeight: 30 }}>
       <Routes>
         <Route path="/chats/:chatId" element={<RightPanel chatId={7} />} />
+        <Route path="/public-rooms" element={<Landing />} />
       </Routes>
     </VirtuosoMockContext.Provider>,
     "/chats/7",
@@ -262,17 +284,18 @@ describe("Manage room dialog", () => {
   });
 });
 
+const live = (
+  queryClient: ReturnType<typeof renderPanel>,
+  event: Parameters<typeof handleServerEvent>[1],
+) =>
+  act(async () => {
+    handleServerEvent(queryClient, event, 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
 describe("Members tab order, search and live updates", () => {
   const search = (dialog: HTMLElement, text: string) =>
     fireEvent.change(within(dialog).getByLabelText("Search member"), { target: { value: text } });
-  const live = (
-    queryClient: ReturnType<typeof renderPanel>,
-    event: Parameters<typeof handleServerEvent>[1],
-  ) =>
-    act(async () => {
-      handleServerEvent(queryClient, event, 1);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
 
   it("orders by role, then status, then name on open and keeps it when presence changes", async () => {
     usePresenceStore.setState({ byUser: { 4: "online" } });
@@ -541,5 +564,132 @@ describe("Banned users tab", () => {
     openTab(dialog, "Banned users");
 
     await waitFor(() => expect(banRequests("GET")).toHaveLength(2));
+  });
+});
+
+describe("Settings tab", () => {
+  const triggers = (dialog: HTMLElement) =>
+    within(dialog)
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent);
+  const putRequests = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => input as Request)
+      .filter((request) => request.method === "PUT");
+
+  it("shows Settings last to the owner and not to a non-owner admin", async () => {
+    renderPanel(MEMBERS);
+    let dialog = await openDialog();
+    expect(triggers(dialog)).toEqual(["Members", "Admins", "Banned users", "Settings"]);
+    cleanup();
+
+    renderPanel(MEMBERS, BOB);
+    dialog = await openDialog();
+    expect(triggers(dialog)).toEqual(["Members", "Admins", "Banned users"]);
+  });
+
+  it("starts from the room, lowercases the name and saves all three fields in one PUT", async () => {
+    renderPanel(MEMBERS, ALICE, { visibility: "private" });
+    const dialog = await openDialog();
+    openTab(dialog, "Settings");
+
+    const name = (await within(dialog).findByLabelText("Room name")) as HTMLInputElement;
+    expect(name.value).toBe("engineering-room");
+    expect((within(dialog).getByLabelText("Description") as HTMLInputElement).value).toBe(
+      "Where engineers talk",
+    );
+    expect(
+      (within(dialog).getByRole("radio", { name: "Private" }) as HTMLInputElement).checked,
+    ).toBe(true);
+
+    fireEvent.change(name, { target: { value: "Core-Team" } });
+    expect(name.value).toBe("core-team");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Public" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(await within(dialog).findByText("Changes saved.")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(putRequests()).toHaveLength(1);
+    expect(await putRequests()[0].json()).toEqual({
+      name: "core-team",
+      description: "Where engineers talk",
+      visibility: "public",
+    });
+    expect(screen.getByRole("dialog", { name: "Manage Room: #core-team" })).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText("Description"), { target: { value: "New" } });
+    expect(within(dialog).queryByText("Changes saved.")).toBeNull();
+  });
+
+  it("shows a refusal under the form", async () => {
+    renderPanel(MEMBERS, ALICE, {
+      put: () => jsonResponse({ detail: "This room name is taken" }, 409),
+    });
+    const dialog = await openDialog();
+    openTab(dialog, "Settings");
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Save changes" }));
+
+    expect(await within(dialog).findByText("This room name is taken")).toBeTruthy();
+    expect(within(dialog).queryByText("Changes saved.")).toBeNull();
+  });
+
+  it("deletes after a confirmation and lands on the catalog with a notice", async () => {
+    const queryClient = renderPanel(MEMBERS);
+    const dialog = await openDialog();
+    openTab(dialog, "Settings");
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Delete room" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete #engineering-room?" });
+
+    expect(
+      within(confirm).getByText(
+        "All messages, files and images in this room will be deleted permanently.",
+      ),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(within(confirm).getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete room" }));
+
+    expect((await screen.findByTestId("landing")).textContent).toBe(
+      "You deleted #engineering-room.",
+    );
+    const [request] = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => input as Request)
+      .filter((call) => call.method === "DELETE");
+    expect(new URL(request.url).pathname).toBe("/api/v1/rooms/7");
+    expect(
+      queryClient.getQueryData<{ chat_id: number }[]>(["chat-list"])?.map((chat) => chat.chat_id),
+    ).toEqual([]);
+  });
+
+  it("shows a delete refusal inside the confirmation", async () => {
+    renderPanel(MEMBERS, ALICE, {
+      deleteRoom: () => jsonResponse({ detail: "Only the owner can delete the room" }, 403),
+    });
+    const dialog = await openDialog();
+    openTab(dialog, "Settings");
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Delete room" }));
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete room" }));
+
+    expect(await within(confirm).findByText("Only the owner can delete the room")).toBeTruthy();
+    expect(screen.queryByTestId("landing")).toBeNull();
+  });
+
+  it("follows room.updated in the dialog title and the right panel", async () => {
+    const queryClient = renderPanel(MEMBERS);
+    await openDialog();
+
+    await live(queryClient, {
+      type: "room.updated",
+      room: { ...room, name: "core-team", visibility: "private" },
+    });
+
+    expect(screen.getByRole("dialog", { name: "Manage Room: #core-team" })).toBeTruthy();
+    expect(screen.getByText("Private room", { selector: "p" })).toBeTruthy();
   });
 });
