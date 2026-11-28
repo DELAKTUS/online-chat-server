@@ -36,15 +36,19 @@ class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
 
     async def list_chats_for_user(
         self, db: AsyncSession, *, user_id: int
-    ) -> list[tuple[Chat, Room]]:
+    ) -> list[tuple[Chat, Room, int, int]]:
         stmt = (
-            select(Chat, Room)
+            select(Chat, Room, ChatMember.last_read_seq, unread.c.unread_count)
             .join(ChatMember, ChatMember.chat_id == Chat.id)
             .join(Room, Room.chat_id == Chat.id)
+            .join(unread, true())
             .where(ChatMember.user_id == user_id)
             .options(joinedload(Room.owner))
         )
-        return [(chat, room) for chat, room in await db.execute(stmt)]
+        return [
+            (chat, room, last_read_seq, unread_count)
+            for chat, room, last_read_seq, unread_count in await db.execute(stmt)
+        ]
 
     async def advance_read_cursor(
         self, db: AsyncSession, *, chat_id: int, user_id: int, seq: int

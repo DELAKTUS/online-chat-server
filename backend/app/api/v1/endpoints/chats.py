@@ -20,9 +20,13 @@ async def list_chats(
     chats = await chat_service.list_for_user(db, user_id=user.id)
     return [
         ChatListItem(
-            chat_id=chat.id, kind=ChatKind(chat.kind), room=RoomSchema.model_validate(room)
+            chat_id=chat.id,
+            kind=ChatKind(chat.kind),
+            room=RoomSchema.model_validate(room),
+            last_read_seq=last_read_seq,
+            unread_count=unread_count,
         )
-        for chat, room in chats
+        for chat, room, last_read_seq, unread_count in chats
     ]
 
 

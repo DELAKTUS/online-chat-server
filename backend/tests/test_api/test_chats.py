@@ -1,6 +1,6 @@
 import pytest
 
-from app.repositories.chat_member import chat_member_repository
+from app.repositories.chat_member import UNREAD_CAP, chat_member_repository
 
 CHATS_URL = "/api/v1/chats/"
 ROOMS_URL = "/api/v1/rooms/"
@@ -40,6 +40,82 @@ async def test_chat_list_drops_a_room_the_caller_left(db, bob, signed_in_client,
     await chat_member_repository.remove(db, id=(alpha, bob.id))
 
     assert (await bob_client.get(CHATS_URL)).json() == []
+
+
+async def shared_room(client, other) -> int:
+    chat_id = await make_room(client, "alpha")
+    assert (await other.post(f"{ROOMS_URL}{chat_id}/join")).status_code == 201
+    return chat_id
+
+
+async def unread_of(client, chat_id: int) -> dict:
+    items = (await client.get(CHATS_URL)).json()
+    return next(item for item in items if item["chat_id"] == chat_id)
+
+
+async def test_unread_counts_skip_own_messages_and_keep_author_less_ones(
+    user, bob, signed_in_client, bob_client, add_message
+):
+    chat_id = await shared_room(signed_in_client, bob_client)
+    for author_id in (user.id, user.id, user.id, bob.id, None):
+        await add_message(chat_id, author_id)
+
+    bob_item = await unread_of(bob_client, chat_id)
+    alice_item = await unread_of(signed_in_client, chat_id)
+
+    assert (bob_item["last_read_seq"], bob_item["unread_count"]) == (0, 4)
+    assert (alice_item["last_read_seq"], alice_item["unread_count"]) == (0, 2)
+
+
+async def test_a_deleted_message_stops_counting_as_unread(
+    user, signed_in_client, bob_client, add_message
+):
+    chat_id = await shared_room(signed_in_client, bob_client)
+    first = await add_message(chat_id, user.id)
+    await add_message(chat_id, user.id)
+    assert (await unread_of(bob_client, chat_id))["unread_count"] == 2
+
+    response = await signed_in_client.delete(f"{CHATS_URL}{chat_id}/messages/{first}")
+
+    assert response.status_code == 204
+    assert (await unread_of(bob_client, chat_id))["unread_count"] == 1
+
+
+async def test_unread_count_stops_at_the_cap(user, signed_in_client, bob_client, add_message):
+    chat_id = await shared_room(signed_in_client, bob_client)
+    for _ in range(UNREAD_CAP + 5):
+        await add_message(chat_id, user.id)
+
+    assert (await unread_of(bob_client, chat_id))["unread_count"] == UNREAD_CAP
+
+
+async def test_a_multi_byte_message_counts_as_one_unread(
+    user, signed_in_client, bob_client, add_message
+):
+    chat_id = await shared_room(signed_in_client, bob_client)
+    await add_message(chat_id, user.id, "é" * 1536)
+
+    assert (await unread_of(bob_client, chat_id))["unread_count"] == 1
+
+
+async def test_a_member_who_joins_or_rejoins_starts_with_nothing_unread(
+    user, signed_in_client, bob_client, add_message
+):
+    chat_id = await make_room(signed_in_client, "alpha")
+    await add_message(chat_id, user.id)
+    await add_message(chat_id, user.id)
+
+    assert (await bob_client.post(f"{ROOMS_URL}{chat_id}/join")).status_code == 201
+    assert (await unread_of(bob_client, chat_id))["unread_count"] == 0
+
+    await add_message(chat_id, user.id)
+    assert (await unread_of(bob_client, chat_id))["unread_count"] == 1
+    assert (await bob_client.post(f"{ROOMS_URL}{chat_id}/leave")).status_code == 204
+    await add_message(chat_id, user.id)
+    assert (await bob_client.post(f"{ROOMS_URL}{chat_id}/join")).status_code == 201
+
+    item = await unread_of(bob_client, chat_id)
+    assert (item["last_read_seq"], item["unread_count"]) == (4, 0)
 
 
 async def test_members_carry_the_computed_owner_role(db, user, bob, signed_in_client, bob_client):
