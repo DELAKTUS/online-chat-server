@@ -81,3 +81,11 @@ async def test_an_attachment_id_above_the_integer_column_answers_422_on_a_downlo
     response = await signed_in_client.get(f"/api/v1/attachments/{INT_OVER}/file")
 
     assert response.status_code == 422
+
+
+async def test_an_attachment_id_above_the_integer_column_answers_422_on_a_discard(
+    signed_in_client,
+):
+    response = await signed_in_client.delete(f"/api/v1/attachments/{INT_OVER}")
+
+    assert response.status_code == 422

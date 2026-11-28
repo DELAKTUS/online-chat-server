@@ -1,13 +1,16 @@
+import logging
+import shutil
 import struct
 import uuid
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.core.config import settings
 from app.models.attachment import Attachment
 from app.models.chat import Chat
+from app.models.chat_member import ChatMember
 from app.models.message import Message
 from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
@@ -15,6 +18,7 @@ from app.repositories.chat_member import chat_member_repository
 
 MESSAGES_URL = "/api/v1/chats/{chat_id}/messages"
 FILE_URL = "/api/v1/attachments/{attachment_id}/file"
+ATTACHMENT_URL = "/api/v1/attachments/{attachment_id}"
 
 
 def send_body(attachment_id: int | None = None, comment: str | None = None) -> dict:
@@ -441,3 +445,85 @@ async def test_a_non_ascii_name_with_spaces_quotes_and_semicolons_downloads_perc
         response.headers["content-disposition"]
         == "attachment; filename*=UTF-8''r%C3%A9sum%C3%A9%201%3B%22x%22.pdf"
     )
+
+
+async def test_the_uploader_discards_an_unsent_upload_and_its_blob(
+    db, signed_in_client, upload, upload_dir, chat_id
+):
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+
+    response = await signed_in_client.delete(ATTACHMENT_URL.format(attachment_id=uploaded["id"]))
+
+    assert response.status_code == 204
+    assert await db.scalar(select(Attachment).where(Attachment.id == uploaded["id"])) is None
+    assert list(upload_dir.iterdir()) == []
+
+
+async def test_another_users_discard_answers_404_and_keeps_row_and_blob(
+    db, bob_client, signed_in_client, upload, upload_dir, shared_chats
+):
+    alices = (await upload(signed_in_client, shared_chats[0])).json()
+
+    response = await bob_client.delete(ATTACHMENT_URL.format(attachment_id=alices["id"]))
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Attachment not found")
+    assert await db.scalar(select(Attachment).where(Attachment.id == alices["id"])) is not None
+    assert len(list(upload_dir.iterdir())) == 1
+
+
+async def test_discarding_an_unknown_attachment_answers_404(signed_in_client):
+    response = await signed_in_client.delete(ATTACHMENT_URL.format(attachment_id=999999))
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Attachment not found")
+
+
+async def test_discarding_a_sent_attachment_answers_409_and_keeps_row_and_blob(
+    db, signed_in_client, upload, upload_dir, chat_id
+):
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+    await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=send_body(uploaded["id"])
+    )
+
+    response = await signed_in_client.delete(ATTACHMENT_URL.format(attachment_id=uploaded["id"]))
+
+    assert (response.status_code, response.json()["detail"]) == (409, "Attachment already sent")
+    assert await db.scalar(select(Attachment).where(Attachment.id == uploaded["id"])) is not None
+    assert len(list(upload_dir.iterdir())) == 1
+
+
+async def test_an_uploader_who_left_the_room_still_discards_their_unsent_upload(
+    db, signed_in_client, upload, upload_dir, chat_id, user
+):
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+    await db.execute(
+        delete(ChatMember).where(ChatMember.chat_id == chat_id, ChatMember.user_id == user.id)
+    )
+    await db.commit()
+
+    response = await signed_in_client.delete(ATTACHMENT_URL.format(attachment_id=uploaded["id"]))
+
+    assert response.status_code == 204
+    assert list(upload_dir.iterdir()) == []
+
+
+async def test_a_blob_that_cannot_be_removed_is_logged_and_the_discard_still_answers_204(
+    db, signed_in_client, upload, upload_dir, chat_id, caplog
+):
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+    row = await db.scalar(select(Attachment).where(Attachment.id == uploaded["id"]))
+    key = str(row.storage_key)
+    blob = upload_dir / key
+    blob.unlink()
+    blob.mkdir()
+    (blob / "inside").write_bytes(b"x")
+
+    with caplog.at_level(logging.WARNING):
+        response = await signed_in_client.delete(
+            ATTACHMENT_URL.format(attachment_id=uploaded["id"])
+        )
+
+    assert response.status_code == 204
+    assert await db.scalar(select(Attachment).where(Attachment.id == uploaded["id"])) is None
+    assert key in caplog.text
+    shutil.rmtree(blob)
