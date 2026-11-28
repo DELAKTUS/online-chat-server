@@ -7,6 +7,7 @@ from fastapi import WebSocket
 
 from app.realtime.hub import Connection, Hub
 from app.schemas.events import MemberLeft, MemberRef, TypingSignal, TypingStarted
+from app.schemas.member import MembershipCause
 
 
 class FakeSocket:
@@ -160,8 +161,27 @@ async def test_revoke_membership_tells_the_leaver_and_the_rest_and_drops_the_top
     hub.subscribe(leaver, "chat:7")
     hub.subscribe(member, "chat:7")
 
-    await hub.revoke_membership(1, 7)
+    await hub.revoke_membership(1, 7, MembershipCause.left)
 
-    assert frames(leaver) == [{"type": "membership.revoked", "membership": {"chat_id": 7}}]
+    assert frames(leaver) == [
+        {"type": "membership.revoked", "membership": {"chat_id": 7, "cause": "left"}}
+    ]
     assert frames(member) == [{"type": "member.left", "member": {"chat_id": 7, "user_id": 1}}]
     assert hub.topics["chat:7"] == {member}
+
+
+async def test_revoke_membership_unsubscribes_open_sockets_before_waiting_for_the_user_lock(hub):
+    banned = connect(hub, user_id=1, session_id=1)
+    hub.subscribe(banned, "chat:7")
+
+    async with hub.user_locks[1]:
+        revoke = asyncio.create_task(hub.revoke_membership(1, 7, MembershipCause.banned))
+        await asyncio.sleep(0)
+        assert not revoke.done()
+        assert "chat:7" not in hub.topics
+        assert frames(banned) == []
+
+    await revoke
+    assert frames(banned) == [
+        {"type": "membership.revoked", "membership": {"chat_id": 7, "cause": "banned"}}
+    ]

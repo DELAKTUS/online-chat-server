@@ -41,6 +41,10 @@ async def join_refusal(db: AsyncSession, *, room: Room, user_id: int) -> str | N
     return None
 
 
+async def is_room_admin(db: AsyncSession, *, chat_id: int, user_id: int) -> bool:
+    return await chat_member_repository.room_role(db, chat_id=chat_id, user_id=user_id) == "admin"
+
+
 def can_see_presence(*, viewer_topics: set[str], subject_topics: set[str]) -> bool:
     return not viewer_topics.isdisjoint(subject_topics)
 

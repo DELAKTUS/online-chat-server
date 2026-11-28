@@ -12,7 +12,7 @@ from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
 from app.schemas.events import MemberJoined, PresenceChanged
-from app.schemas.member import Member, MemberRole
+from app.schemas.member import Member, MemberRole, MembershipCause
 from app.schemas.presence import UserPresence
 from app.schemas.room import CatalogRoom, RoomCreate
 from app.schemas.room import Room as RoomSchema
@@ -134,7 +134,9 @@ class RoomService:
             raise HTTPException(status_code=403, detail="The owner cannot leave the room")
         await chat_member_repository.remove(db, id=(chat_id, user.id))
         await db.commit()
-        await run_after_commit(lambda: hub.revoke_membership(user.id, chat_id))
+        await run_after_commit(
+            lambda: hub.revoke_membership(user.id, chat_id, MembershipCause.left)
+        )
 
     async def list_catalog(
         self, db: AsyncSession, *, q: str, skip: int, limit: int, user: User

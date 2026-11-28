@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from app.schemas.member import Member
+from app.schemas.member import Member, MembershipCause
 from app.schemas.message import MAX_SEQ, Message
 from app.schemas.presence import UserPresence
 
@@ -40,6 +40,7 @@ class MemberRef(BaseModel):
 
 class MembershipRef(BaseModel):
     chat_id: int
+    cause: MembershipCause
 
 
 class MemberLeft(BaseModel):

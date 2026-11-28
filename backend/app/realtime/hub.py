@@ -13,6 +13,7 @@ from app.schemas.events import (
     ServerEvent,
     server_event_adapter,
 )
+from app.schemas.member import MembershipCause
 
 logger = logging.getLogger(__name__)
 
@@ -138,11 +139,13 @@ class Hub:
         for connection in list(self.topics.get(f"user:{user_id}", ())):
             self.close(connection, code)
 
-    async def revoke_membership(self, user_id: int, chat_id: int) -> None:
+    async def revoke_membership(self, user_id: int, chat_id: int, cause: MembershipCause) -> None:
         topic = f"chat:{chat_id}"
+        self.unsubscribe_user(user_id, topic)
         async with self.user_locks[user_id]:
             self.publish(
-                f"user:{user_id}", MembershipRevoked(membership=MembershipRef(chat_id=chat_id))
+                f"user:{user_id}",
+                MembershipRevoked(membership=MembershipRef(chat_id=chat_id, cause=cause)),
             )
             self.unsubscribe_user(user_id, topic)
         self.publish(topic, MemberLeft(member=MemberRef(chat_id=chat_id, user_id=user_id)))

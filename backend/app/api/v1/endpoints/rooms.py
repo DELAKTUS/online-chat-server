@@ -1,13 +1,17 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import RowId, current_user
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.member import MembershipCause
 from app.schemas.pagination import PaginatedResponse
 from app.schemas.room import CatalogRoom, RoomCreate
 from app.schemas.room import Room as RoomSchema
 from app.services.room import room_service
+from app.services.room_moderation import room_moderation_service
 
 router = APIRouter()
 
@@ -37,6 +41,19 @@ async def leave_room(
     user: User = Depends(current_user),
 ):
     await room_service.leave_room(db, chat_id=chat_id, user=user)
+
+
+@router.delete("/{chat_id}/members/{user_id}", status_code=204, response_model=None)
+async def remove_member(
+    chat_id: RowId,
+    user_id: RowId,
+    cause: Literal[MembershipCause.removed, MembershipCause.banned] = Query(),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    await room_moderation_service.remove_member(
+        db, chat_id=chat_id, target_id=user_id, cause=cause, actor=user
+    )
 
 
 @router.get("/", response_model=PaginatedResponse[CatalogRoom])

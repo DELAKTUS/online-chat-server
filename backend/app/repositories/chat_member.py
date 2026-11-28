@@ -93,6 +93,18 @@ class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
         )
         return list(await db.execute(stmt))
 
+    async def room_role(self, db: AsyncSession, *, chat_id: int, user_id: int) -> str | None:
+        stmt = (
+            select(ChatMember.role)
+            .join(Chat, Chat.id == ChatMember.chat_id)
+            .where(
+                ChatMember.chat_id == chat_id,
+                ChatMember.user_id == user_id,
+                Chat.kind == "room",
+            )
+        )
+        return await db.scalar(stmt)
+
     async def exists(self, db: AsyncSession, *, chat_id: int, user_id: int) -> bool:
         stmt = select(exists().where(ChatMember.chat_id == chat_id, ChatMember.user_id == user_id))
         return bool(await db.scalar(stmt))

@@ -10,6 +10,13 @@ class MemberRole(StrEnum):
     member = "member"
 
 
+class MembershipCause(StrEnum):
+    left = "left"
+    removed = "removed"
+    banned = "banned"
+    deleted = "deleted"
+
+
 class Member(BaseModel):
     chat_id: int
     user_id: int

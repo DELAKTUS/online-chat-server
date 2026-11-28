@@ -14,6 +14,7 @@ from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.schemas.events import MessageCreated
+from app.schemas.member import MembershipCause
 from app.schemas.message import Message
 from app.schemas.user import UserRef
 
@@ -355,7 +356,7 @@ async def test_revocation_during_the_handshake_waits_and_then_removes_the_subscr
     socket = await ws_connect(bob_client.cookies["session"])
     await asyncio.wait_for(reading.wait(), 2)
 
-    revoke = asyncio.create_task(hub.revoke_membership(bob.id, chat_id))
+    revoke = asyncio.create_task(hub.revoke_membership(bob.id, chat_id, MembershipCause.banned))
     await asyncio.sleep(0.05)
     assert not revoke.done()
 
@@ -364,7 +365,7 @@ async def test_revocation_during_the_handshake_waits_and_then_removes_the_subscr
     assert (await socket.recv())["type"] == "websocket.accept"
     assert json.loads((await socket.recv())["text"]) == {
         "type": "membership.revoked",
-        "membership": {"chat_id": chat_id},
+        "membership": {"chat_id": chat_id, "cause": "banned"},
     }
     assert f"chat:{chat_id}" not in hub.topics
     await socket.disconnect()

@@ -170,7 +170,7 @@ async def test_leave_answers_204_cuts_bobs_sockets_and_tells_the_others(
     assert response.status_code == 204
     assert await next_event(bob_socket) == {
         "type": "membership.revoked",
-        "membership": {"chat_id": chat_id},
+        "membership": {"chat_id": chat_id, "cause": "left"},
     }
     assert await next_event(alice_socket) == {
         "type": "member.left",
