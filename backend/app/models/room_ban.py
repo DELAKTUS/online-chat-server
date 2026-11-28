@@ -1,9 +1,10 @@
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, PrimaryKeyConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.user import User
 
 
 class RoomBan(Base):
@@ -16,3 +17,6 @@ class RoomBan(Base):
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+    banned_by_user: Mapped[User | None] = relationship(foreign_keys=[banned_by])

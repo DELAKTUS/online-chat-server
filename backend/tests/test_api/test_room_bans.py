@@ -55,9 +55,7 @@ async def test_the_list_shows_user_banner_and_time_for_a_ban_and_a_removal(
         assert item["created_at"]
 
 
-async def test_bans_list_oldest_first_and_paginate(
-    db, user, bob, carol, dave, signed_in_client
-):
+async def test_bans_list_oldest_first_and_paginate(db, user, bob, carol, dave, signed_in_client):
     chat_id = await make_room(signed_in_client, "general")
     await ban_at(db, chat_id, bob.id, user.id, at(10))
     await ban_at(db, chat_id, carol.id, user.id, at(9))

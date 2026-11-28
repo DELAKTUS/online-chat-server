@@ -1,6 +1,7 @@
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.models.room_ban import RoomBan
 from app.repositories.base import BaseRepository
@@ -17,6 +18,23 @@ class RoomBanRepository(BaseRepository[RoomBan, BaseModel, BaseModel]):
             RoomBan.user_id == user_id, RoomBan.chat_id.in_(chat_ids)
         )
         return set(await db.scalars(stmt))
+
+    async def list_by_room(
+        self, db: AsyncSession, *, chat_id: int, skip: int, limit: int
+    ) -> list[RoomBan]:
+        stmt = (
+            select(RoomBan)
+            .where(RoomBan.chat_id == chat_id)
+            .options(joinedload(RoomBan.user), joinedload(RoomBan.banned_by_user))
+            .order_by(RoomBan.created_at, RoomBan.user_id)
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(await db.scalars(stmt))
+
+    async def count_by_room(self, db: AsyncSession, *, chat_id: int) -> int:
+        stmt = select(func.count()).select_from(RoomBan).where(RoomBan.chat_id == chat_id)
+        return await db.scalar(stmt) or 0
 
 
 room_ban_repository = RoomBanRepository()

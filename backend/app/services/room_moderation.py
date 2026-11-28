@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import policy
 from app.models.chat_member import ChatMember
 from app.models.room import Room
+from app.models.room_ban import RoomBan
 from app.models.user import User
 from app.realtime.hub import hub, run_after_commit
 from app.repositories.chat_member import chat_member_repository
@@ -31,6 +32,16 @@ class RoomModerationService:
         if membership is None:
             raise HTTPException(status_code=404, detail=f"{username} is not a member of this room")
         return room, username, membership
+
+    async def list_bans(
+        self, db: AsyncSession, *, chat_id: int, skip: int, limit: int, actor: User
+    ) -> tuple[list[RoomBan], int]:
+        if await room_repository.get(db, chat_id) is None:
+            raise HTTPException(status_code=404, detail="Room not found")
+        if not await policy.is_room_admin(db, chat_id=chat_id, user_id=actor.id):
+            raise HTTPException(status_code=403, detail="Only room admins can do this")
+        bans = await room_ban_repository.list_by_room(db, chat_id=chat_id, skip=skip, limit=limit)
+        return bans, await room_ban_repository.count_by_room(db, chat_id=chat_id)
 
     async def remove_member(
         self,

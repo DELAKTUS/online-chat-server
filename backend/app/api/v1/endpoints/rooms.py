@@ -10,6 +10,7 @@ from app.schemas.member import Member, MembershipCause, RoleUpdate
 from app.schemas.pagination import PaginatedResponse
 from app.schemas.room import CatalogRoom, RoomCreate
 from app.schemas.room import Room as RoomSchema
+from app.schemas.room_ban import RoomBan as RoomBanSchema
 from app.services.room import room_service
 from app.services.room_moderation import room_moderation_service
 
@@ -66,6 +67,23 @@ async def change_role(
 ):
     return await room_moderation_service.change_role(
         db, chat_id=chat_id, target_id=user_id, role=obj_in.role, actor=user
+    )
+
+
+@router.get("/{chat_id}/bans", response_model=PaginatedResponse[RoomBanSchema])
+async def list_bans(
+    chat_id: RowId,
+    skip: int = Query(0, ge=0, le=2147483647),
+    limit: int = Query(100, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    items, total = await room_moderation_service.list_bans(
+        db, chat_id=chat_id, skip=skip, limit=limit, actor=user
+    )
+    pages = (total + limit - 1) // limit if total else 1
+    return PaginatedResponse(
+        items=items, total=total, page=skip // limit + 1, size=len(items), pages=pages
     )
 
 
