@@ -52,12 +52,16 @@ function Landing() {
 type Page = { items: unknown[]; has_more: boolean };
 
 type Post = (request: Request) => Response | Promise<Response>;
+type Patch = (request: Request) => Response | Promise<Response>;
 
 function renderChat(
   pages: (query: URLSearchParams) => Page | Response | Promise<Page | Response>,
   chats: unknown[] = [CHAT],
   post: Post = () => {
     throw new Error("unexpected POST");
+  },
+  patch: Patch = () => {
+    throw new Error("unexpected PATCH");
   },
 ) {
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -66,6 +70,8 @@ function renderChat(
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
     if (pathname === "/api/v1/chats/8/messages") return jsonResponse(quiet, 200);
+    if ((input as Request).method === "PATCH" && pathname.startsWith("/api/v1/chats/7/messages/"))
+      return patch(input as Request);
     if (pathname === "/api/v1/chats/7/messages") {
       if ((input as Request).method === "POST") return post(input as Request);
       const result = await pages(searchParams);
@@ -757,6 +763,131 @@ describe("ChatPage reply", () => {
 
     fireEvent.click(screen.getByText("Go back"));
     await rowOf(/hello/);
+    expect(screen.queryByText("Replying to: bob")).toBeNull();
+  });
+});
+
+describe("ChatPage edit", () => {
+  const conversation = (query: URLSearchParams) =>
+    query.has("after_seq")
+      ? quiet
+      : {
+          items: [message(1, "hello", at("09:05")), message(2, "mine", at("09:06"), "alice")],
+          has_more: false,
+        };
+  const input = () => screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line") as HTMLTextAreaElement;
+  const openMenu = async (text: RegExp) => {
+    const row = (await rowOf(text)).parentElement as HTMLElement;
+    const trigger = await within(row).findByRole("button", { name: "Message actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+  };
+  const choose = async (text: RegExp, item: string) => {
+    await openMenu(text);
+    fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+  };
+  const patches = () =>
+    Promise.all(
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([request], index) => ({ method: (request as Request).method, index }))
+        .filter(({ method }) => method === "PATCH")
+        .map(({ index }) => sentRequest(index)),
+    );
+  const accept: Patch = async (request) =>
+    jsonResponse(
+      { ...message(2, (await request.clone().json()).text, at("09:06"), "alice"), edited_at: at("09:20") },
+      200,
+    );
+
+  it("lists Reply then Edit on the viewer's own message", async () => {
+    renderChat(conversation);
+
+    await openMenu(/mine/);
+
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Reply",
+      "Edit",
+    ]);
+  });
+
+  it("loads the message into the input with the chip, Save and focus, keeping the draft aside", async () => {
+    renderChat(conversation);
+    await rowOf(/mine/);
+    fireEvent.change(input(), { target: { value: "draft" } });
+
+    await choose(/mine/, "Edit");
+
+    expect(await screen.findByText("Editing message")).toBeTruthy();
+    expect(input().value).toBe("mine");
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(input()));
+  });
+
+  it("patches the text, shows (edited) and brings the draft back", async () => {
+    renderChat(conversation, [CHAT], undefined, accept);
+    await rowOf(/mine/);
+    fireEvent.change(input(), { target: { value: "draft" } });
+    await choose(/mine/, "Edit");
+    await screen.findByText("Editing message");
+
+    fireEvent.change(input(), { target: { value: "mine!" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+
+    expect((await screen.findByText("(edited)")).parentElement?.textContent).toBe("mine! (edited)");
+    const [{ url, body }] = await patches();
+    expect(new URL(url).pathname).toBe("/api/v1/chats/7/messages/2");
+    expect(body).toEqual({ text: "mine!" });
+    expect(screen.queryByText("Editing message")).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+    expect(input().value).toBe("draft");
+  });
+
+  it("cancels on Esc and on Cancel edit, restores the draft and sends nothing", async () => {
+    renderChat(conversation);
+    await rowOf(/mine/);
+    fireEvent.change(input(), { target: { value: "draft" } });
+
+    await choose(/mine/, "Edit");
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(input().value).toBe("draft");
+
+    await choose(/mine/, "Edit");
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel edit" }));
+    expect(input().value).toBe("draft");
+    expect(await patches()).toEqual([]);
+  });
+
+  it("keeps the edited text and shows the server's reason when the message was deleted", async () => {
+    renderChat(conversation, [CHAT], undefined, () =>
+      jsonResponse({ detail: "This message no longer exists" }, 404),
+    );
+    await choose(/mine/, "Edit");
+    await screen.findByText("Editing message");
+
+    fireEvent.change(input(), { target: { value: "mine!" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+
+    expect(await screen.findByText("This message no longer exists")).toBeTruthy();
+    expect(input().value).toBe("mine!");
+    expect(screen.getByText("Editing message")).toBeTruthy();
+  });
+
+  it("ends the edit when Reply is chosen, and ends the reply when Edit is chosen", async () => {
+    renderChat(conversation);
+    await rowOf(/mine/);
+    fireEvent.change(input(), { target: { value: "draft" } });
+
+    await choose(/mine/, "Edit");
+    await screen.findByText("Editing message");
+    await choose(/hello/, "Reply");
+
+    expect(await screen.findByText("Replying to: bob")).toBeTruthy();
+    expect(screen.queryByText("Editing message")).toBeNull();
+    expect(input().value).toBe("draft");
+
+    await choose(/mine/, "Edit");
+    expect(await screen.findByText("Editing message")).toBeTruthy();
     expect(screen.queryByText("Replying to: bob")).toBeNull();
   });
 });

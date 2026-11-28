@@ -4,14 +4,20 @@ import Composer, { type ComposerTarget } from "./Composer";
 
 const PLACEHOLDER = "Enter to send, Shift+Enter for a new line";
 
-function setup(target: ComposerTarget | null = null) {
+function setup(target: ComposerTarget | null = null, onSave = vi.fn().mockResolvedValue(undefined)) {
   const onSend = vi.fn();
   const onCancelTarget = vi.fn();
-  render(<Composer onSend={onSend} target={target} onCancelTarget={onCancelTarget} />);
+  const view = render(
+    <Composer onSend={onSend} onSave={onSave} target={target} onCancelTarget={onCancelTarget} />,
+  );
+  const retarget = (next: ComposerTarget | null) =>
+    view.rerender(
+      <Composer onSend={onSend} onSave={onSave} target={next} onCancelTarget={onCancelTarget} />,
+    );
   const field = screen.getByPlaceholderText(PLACEHOLDER) as HTMLTextAreaElement;
   const type = (value: string) => fireEvent.change(field, { target: { value } });
   const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
-  return { onSend, onCancelTarget, field, type, send };
+  return { onSend, onSave, onCancelTarget, field, type, send, retarget };
 }
 
 const REPLY: ComposerTarget = { kind: "reply", seq: 4, name: "bob" };
@@ -65,6 +71,108 @@ describe("Composer reply target", () => {
     fireEvent.keyDown(field, { key: "Enter" });
 
     expect(onSend).toHaveBeenCalledExactlyOnceWith("agreed");
+  });
+});
+
+describe("Composer edit mode", () => {
+  const EDIT: ComposerTarget = { kind: "edit", seq: 4, text: "mine" };
+  const saveButton = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+
+  it("loads the message, shows the chip and Save, and focuses the input", () => {
+    const { field } = setup(EDIT);
+
+    expect(field.value).toBe("mine");
+    expect(screen.getByText("Editing message")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel edit" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("sets the draft aside when editing starts and restores it when editing ends", () => {
+    const { field, type, retarget } = setup();
+
+    type("draft");
+    retarget(EDIT);
+    expect(field.value).toBe("mine");
+    retarget(null);
+
+    expect(field.value).toBe("draft");
+    expect(screen.queryByText("Editing message")).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+  });
+
+  it("restores the draft when a reply replaces the edit, and sets it aside when an edit replaces a reply", () => {
+    const { field, type, retarget } = setup();
+
+    type("draft");
+    retarget(EDIT);
+    retarget({ kind: "reply", seq: 9, name: "bob" });
+    expect(field.value).toBe("draft");
+    expect(screen.getByText("Replying to: bob")).toBeTruthy();
+
+    retarget(EDIT);
+    expect(field.value).toBe("mine");
+    expect(screen.queryByText("Replying to: bob")).toBeNull();
+  });
+
+  it("keeps the first draft when another edit replaces the edit", () => {
+    const { field, type, retarget } = setup();
+
+    type("draft");
+    retarget(EDIT);
+    retarget({ kind: "edit", seq: 5, text: "other" });
+    expect(field.value).toBe("other");
+    retarget(null);
+
+    expect(field.value).toBe("draft");
+  });
+
+  it("saves the edited text on Enter and on Save, and never sends", () => {
+    const { onSave, onSend, field, type } = setup(EDIT);
+
+    type("mine!");
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.click(saveButton());
+
+    expect(onSave).toHaveBeenNthCalledWith(1, "mine!");
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("cancels on Esc and on the Cancel edit button", () => {
+    const { onCancelTarget, field } = setup(EDIT);
+
+    fireEvent.keyDown(field, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
+
+    expect(onCancelTarget).toHaveBeenCalledTimes(2);
+  });
+
+  it("disables Save for blank text and above 3,072 bytes", () => {
+    const { onSave, field, type } = setup(EDIT);
+
+    type("  ");
+    expect(saveButton().disabled).toBe(true);
+    type("a".repeat(3073));
+    expect(saveButton().disabled).toBe(true);
+    expect(screen.getByText("Message is too long (max 3 KB)")).toBeTruthy();
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("keeps the text and shows the reason when the save is refused, then clears it on typing", async () => {
+    const { field, type } = setup(EDIT, vi.fn().mockRejectedValue({ detail: "This message no longer exists" }));
+
+    type("mine!");
+    fireEvent.click(saveButton());
+
+    const reason = await screen.findByText("This message no longer exists");
+    expect(reason.className).toContain("text-red-600");
+    expect(field.value).toBe("mine!");
+    expect(screen.getByText("Editing message")).toBeTruthy();
+    type("mine!!");
+    expect(screen.queryByText("This message no longer exists")).toBeNull();
   });
 });
 
