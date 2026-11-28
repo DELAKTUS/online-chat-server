@@ -220,9 +220,7 @@ async def test_oversize_comment_answers_422_and_leaves_the_upload_unsent(
 ):
     uploaded = (await upload(signed_in_client, chat_id)).json()
 
-    response = await send_attachment(
-        signed_in_client, chat_id, uploaded["id"], comment="a" * 3073
-    )
+    response = await send_attachment(signed_in_client, chat_id, uploaded["id"], comment="a" * 3073)
 
     assert response.status_code == 422
     assert response.json()["detail"][0]["msg"] == "Comment is too long (max 3 KB)"
