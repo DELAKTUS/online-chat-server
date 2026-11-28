@@ -558,32 +558,35 @@ function lostAccessNotice(cause: Cause, room: string, mine: boolean): string {
 
 | # | Claim | Section | Risk if Wrong |
 |---|-------|---------|---------------|
-| A1 | Phase 2's join and leave write steps take the same `rooms` row lock first (rests on `02-CONTEXT.md` D-51 and S-07; Phase 2 states no lock) | Pattern 1 | The join-vs-ban race of the Summary probe stays live; Phase 6 must add the lock to the Phase 2 join step |
-| A2 | The Phase 2 join write step is separable from `policy.can_join` (D-51 describes it as flush plus after-commit work) | Pattern 2, Pitfall 2 | Accept would always answer 403; small refactor of Phase 2 code |
-| A3 | Phase 2's 2-column owner FK exists under a name and deferrability readable from its migration (D-08) | Pattern 5 | The D-35 migration must drop it by its real name |
-| A4 | The Phase 2 hub exposes a synchronous unsubscribe and a lost-access function that takes a cause, and its handshake can skip live-touched chats (D-38, D-44) | Pattern 6, Pitfall 1 | Handshake race keeps a banned socket subscribed; needs a hub change |
-| A5 | Phase 5's attachment-to-message reference is indexed (rule file; `05-CONTEXT.md` D-25) | Pitfall 7 | Room delete about 8x slower in the probe shape |
+| A1 | Phase 2's join and leave write steps take the same `rooms` row lock first (rests on `02-CONTEXT.md` D-51 and S-07; Phase 2 states no lock) | Pattern 1 | The join-vs-ban race of the Summary probe stays live; Phase 6 must add the lock to the Phase 2 join step **Corrected 2026-11-28 (built code):** half right. Join locks the rooms row (services/room.py:73); `leave_room` does not (room.py:127). Plan 06-01 adds the lock to leave. |
+| A2 | The Phase 2 join write step is separable from `policy.can_join` (D-51 describes it as flush plus after-commit work) | Pattern 2, Pitfall 2 | Accept would always answer 403; small refactor of Phase 2 code **Corrected 2026-11-28 (built code):** wrong. There is no `can_join`; `join_write_step` calls `policy.join_refusal` itself (room.py:76), which refuses every private room. Plan 06-06 moves the policy call to `join_room` and makes the step write only. |
+| A3 | Phase 2's 2-column owner FK exists under a name and deferrability readable from its migration (D-08) | Pattern 5 | The D-35 migration must drop it by its real name **Confirmed 2026-11-28:** `fk_rooms_owner_member` in migration 0005 and models/room.py, not deferrable, no ondelete. Plan 06-02 drops it by that name. |
+| A4 | The Phase 2 hub exposes a synchronous unsubscribe and a lost-access function that takes a cause, and its handshake can skip live-touched chats (D-38, D-44) | Pattern 6, Pitfall 1 | Handshake race keeps a banned socket subscribed; needs a hub change **Corrected 2026-11-28 (built code):** half right. `unsubscribe_user` is synchronous, but `revoke_membership(user_id, chat_id)` is async and takes no cause (realtime/hub.py:141). It runs under `hub.user_locks[user_id]`, which the handshake holds while it subscribes (realtime/ws.py:47), and tests/test_realtime/test_ws.py already proves a revocation during the handshake unsubscribes the new socket. Plan 06-01 adds the cause; Pitfall 1 needs no hub change. |
+| A5 | Phase 5's attachment-to-message reference is indexed (rule file; `05-CONTEXT.md` D-25) | Pitfall 7 | Room delete about 8x slower in the probe shape **Confirmed 2026-11-28 (05-02-PLAN):** `uq_attachments_message (chat_id, message_seq)` indexes the reference that `fk_attachments_message` (ON DELETE SET NULL (message_seq)) looks up. Plan 06-13 confirms it in the built model. |
 | A6 | Remove admin on a plain member answers 409 with a text such as "bob is not an admin" (D-03 lists none) | Pattern 3 | Wrong status or text only; the UI never offers it |
 | A7 | Ban/remove of the owner answers 403 "Only the owner can ban an admin" for a non-owner admin and 403 "The owner cannot leave the room" (Phase 2 D-37) for the owner on themself (D-03 lists none) | Pattern 3 | Text only; the FK blocks the write anyway |
 | A8 | Accept returns the Phase 2 room/chat-list object so the client adds it and navigates to `/chats/:chatId` | Routes | Client may refetch the chat list instead |
-| A9 | Phase 5's download route ships `Cache-Control: private, no-cache` as `05-RESEARCH.md` chooses; Phase 6 verification only checks the header after a ban | Pitfall 8 | A cached image survives a ban for direct requests |
+| A9 | Phase 5's download route ships `Cache-Control: private, no-cache` as `05-RESEARCH.md` chooses; Phase 6 verification only checks the header after a ban | Pitfall 8 | A cached image survives a ban for direct requests **Confirmed 2026-11-28 (05-02-PLAN decision):** the download route sets `Cache-Control: private, no-cache`. Plan 06-13 asserts the header next to the 403 after a ban. |
 | A10 | The 404 "bob is not a member of this room" needs the target's username, so the service loads the user by id | Code Examples | Message would show an id |
 | A11 | A non-member inviting gets Phase 2's generic non-member 403; D-23 names no text | Pattern 3 | Text only |
 | A12 | Proposed constraint names `ck_rooms_owner_role_admin`, `uq_chat_members_chat_user_role`, `fk_rooms_owner_admin` and the route paths | Patterns 5, routes | Names only; pick once and use in model, migration and error mapping |
 | A13 | Browser heuristic freshness per RFC 9111 §4.2.2 can serve a cached download without revalidation | Pitfall 8 | If browsers always revalidated, the header is merely belt and braces |
-| A14 | `chat_members.role` is a varchar or text column (`02-RESEARCH.md` names a `ck_chat_members_role` CHECK, which suggests a string, not a native enum); the D-35 migration task checks the type in the Phase 2 migration and gives `owner_role` the same type | Pattern 5 | The composite FK cannot be created (type mismatch); the migration fails |
+| A14 | `chat_members.role` is a varchar or text column (`02-RESEARCH.md` names a `ck_chat_members_role` CHECK, which suggests a string, not a native enum); the D-35 migration task checks the type in the Phase 2 migration and gives `owner_role` the same type | Pattern 5 | The composite FK cannot be created (type mismatch); the migration fails **Confirmed 2026-11-28:** `chat_members.role` is `String(8)` with CHECK `ck_chat_members_role` (migration 0004:34, 43); plan 06-02 gives `owner_role` the same type. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Texts for the refusals D-03 does not list (A6, A7, A11).**
+1. **Texts for the refusals D-03 does not list (A6, A7, A11).** RESOLVED
    - What we know: D-03 lists six texts; the matrix has three more refusal cells.
    - Recommendation: use the texts in A6/A7/A11; none is reachable from the UI.
-2. **Paging of `GET /invitations`.**
+   - Resolution: plan 06-01 refuses the owner on their own row with 403 "The owner cannot leave the room" and a non-owner admin on any admin row (their own and the owner's included) with 403 "Only the owner can ban an admin", and answers 404 "User not found" for an unknown user id; plan 06-03 answers 409 "{username} is not an admin" for removing admin rights from a plain member (A6); plan 06-05 answers 403 "You are not a member of this room" to a non-member inviter (A11); plan 06-04 answers 404 "This user is not banned from this room" to an unban without a ban row; plan 06-06 answers 404 "This invitation no longer exists" to accept or decline of a missing invitation.
+2. **Paging of `GET /invitations`.** RESOLVED
    - What we know: the rule file wants `PaginatedResponse`; Phase 7 D-08 records unpaged lists for the page that copies this one.
    - Recommendation: unpaged, recorded as a departure (Pitfall 10).
-3. **Where the room lock lives for Phase 2's join.**
+   - Resolution: plan 06-05 ships `GET /api/v1/invitations/` as an unpaged `list[Invitation]` and records the departure from the PaginatedResponse rule; no order is pinned (no decision names one, and the research's `created_at, chat_id` order is not adopted).
+3. **Where the room lock lives for Phase 2's join.** RESOLVED
    - What we know: Phase 2 is unbuilt; Phase 8 race pairs (1) and (2) assume a lock.
    - Recommendation: a Phase 6 task adds `get_for_update` to the join and leave write steps if Phase 2 did not.
+   - Resolution: the built join already locks (`join_write_step` calls `room_repository.get_for_update`, backend/app/services/room.py:73); leave does not (room.py:127). Plan 06-01 makes `leave_room` lock first, and plan 06-06 moves the lock and the policy call out of `join_write_step` into `join_room`, so every membership writer (join, accept, leave, remove_member, change_role, unban, settings, delete) takes the rooms row lock before reading.
 
 ## Environment Availability
 
