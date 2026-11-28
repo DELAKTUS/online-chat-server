@@ -10,8 +10,10 @@ from app.repositories.chat_member import chat_member_repository
 from app.repositories.message import message_repository
 from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
+from app.repositories.room_invitation import room_invitation_repository
 
 USERS, ROOMS, BIG_MEMBERS, BIG_MESSAGES, PAGE, JOINED = 5000, 2000, 1000, 10500, 50, 10
+BIG_BANS, PROBE_INVITATIONS = 300, 40
 FORBIDDEN = ("Seq Scan on messages", "Seq Scan on chat_members", "temp written")
 
 
@@ -109,6 +111,28 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
         ),
         {"probe": probe, "chats": chat_ids[1:4] + chat_ids[PAGE : PAGE + 10]},
     )
+    await db.execute(
+        text(
+            "INSERT INTO room_bans (chat_id, user_id, banned_by) "
+            "SELECT :chat_id, u, :owner FROM unnest(CAST(:banned AS int[])) AS u"
+        ),
+        {
+            "chat_id": big,
+            "owner": user_ids[0],
+            "banned": user_ids[BIG_MEMBERS : BIG_MEMBERS + BIG_BANS],
+        },
+    )
+    await db.execute(
+        text(
+            "INSERT INTO room_invitations (chat_id, invitee_id, inviter_id) "
+            "SELECT c, :probe, :inviter FROM unnest(CAST(:chats AS int[])) AS c"
+        ),
+        {
+            "probe": probe,
+            "inviter": user_ids[0],
+            "chats": chat_ids[100 : 100 + PROBE_INVITATIONS],
+        },
+    )
     await db.execute(text("ANALYZE"))
     return probe, chat_ids, user_ids, big
 
@@ -160,6 +184,21 @@ async def main() -> None:
                 ),
                 "bans of a page": lambda: room_ban_repository.banned_chat_ids(
                     db, user_id=probe, chat_ids=page_ids
+                ),
+                "ban list page of the 1,000-member room": lambda: room_ban_repository.list_by_room(
+                    db, chat_id=big, skip=0, limit=PAGE
+                ),
+                "ban count of the 1,000-member room": lambda: room_ban_repository.count_by_room(
+                    db, chat_id=big
+                ),
+                "pending invitations of a user": lambda: (
+                    room_invitation_repository.list_for_invitee(db, invitee_id=probe)
+                ),
+                "member ids of the 1,000-member room": lambda: chat_member_repository.user_ids(
+                    db, chat_id=big
+                ),
+                "room role of a member": lambda: chat_member_repository.room_role(
+                    db, chat_id=big, user_id=probe
                 ),
                 "chat list of a member": lambda: chat_member_repository.list_chats_for_user(
                     db, user_id=probe
