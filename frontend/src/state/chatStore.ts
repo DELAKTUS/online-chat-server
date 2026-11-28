@@ -16,6 +16,8 @@ type ChatStore = {
   addPending: (chatId: number, message: PendingMessage) => void;
   setPendingStatus: (chatId: number, clientMsgId: string, status: PendingMessage["status"]) => void;
   removePending: (chatId: number, clientMsgIds: string[]) => void;
+  deleted: Record<number, number[]>;
+  markDeleted: (chatId: number, seq: number) => void;
   arrivals: Record<number, number>;
   noteArrival: (chatId: number) => void;
 };
@@ -49,6 +51,13 @@ export const useChatStore = create<ChatStore>()((set) => ({
         ),
       },
     })),
+  deleted: {},
+  markDeleted: (chatId, seq) =>
+    set((state) =>
+      state.deleted[chatId]?.includes(seq)
+        ? state
+        : { deleted: { ...state.deleted, [chatId]: [...(state.deleted[chatId] ?? []), seq] } },
+    ),
   arrivals: {},
   noteArrival: (chatId) =>
     set((state) => ({

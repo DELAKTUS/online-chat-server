@@ -31,9 +31,11 @@ export function mergeIntoCache(
   items: Message[],
   hasOlder?: boolean,
 ) {
+  const gone = useChatStore.getState().deleted[chatId] ?? [];
+  const alive = items.filter((message) => !gone.includes(message.seq));
   queryClient.setQueryData<MessagesCache>(
     messagesKey(chatId),
-    (old) => old && { items: mergeMessages(old.items, items), hasOlder: hasOlder ?? old.hasOlder },
+    (old) => old && { items: mergeMessages(old.items, alive), hasOlder: hasOlder ?? old.hasOlder },
   );
   useChatStore.getState().removePending(
     chatId,
@@ -43,6 +45,7 @@ export function mergeIntoCache(
 
 export function patchMessage(queryClient: QueryClient, message: Message) {
   const { seq, author_id, author, snippet } = message;
+  if (useChatStore.getState().deleted[message.chat_id]?.includes(seq)) return;
   queryClient.setQueryData<MessagesCache>(
     messagesKey(message.chat_id),
     (old) =>
@@ -55,6 +58,20 @@ export function patchMessage(queryClient: QueryClient, message: Message) {
               ? { ...item, reply_to: { seq, author_id, author, snippet } }
               : item,
         ),
+      },
+  );
+}
+
+export function removeMessage(queryClient: QueryClient, chatId: number, seq: number) {
+  useChatStore.getState().markDeleted(chatId, seq);
+  queryClient.setQueryData<MessagesCache>(
+    messagesKey(chatId),
+    (old) =>
+      old && {
+        ...old,
+        items: old.items
+          .filter((item) => item.seq !== seq)
+          .map((item) => (item.reply_to_seq === seq ? { ...item, reply_to: null } : item)),
       },
   );
 }

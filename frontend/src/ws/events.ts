@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "../api/schema";
-import { mergeIntoCache, messagesKey, patchMessage } from "../chats/messages";
+import { mergeIntoCache, messagesKey, patchMessage, removeMessage } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
 
 type ServerEvent = components["schemas"]["ServerEvent"];
@@ -15,6 +15,9 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
       break;
     case "message.updated":
       patchMessage(queryClient, event.message);
+      break;
+    case "message.deleted":
+      removeMessage(queryClient, event.message.chat_id, event.message.seq);
       break;
     case "member.joined": {
       const { member } = event;

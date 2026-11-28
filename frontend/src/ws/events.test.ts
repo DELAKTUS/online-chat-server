@@ -199,7 +199,9 @@ describe("handleServerEvent", () => {
     it("still clears the pending row of a deleted message that a late answer carries", () => {
       seed();
       useChatStore.setState({
-        pending: { 7: [{ client_msg_id: "c-1", text: "m1", reply_to_seq: null, status: "sending" }] },
+        pending: {
+          7: [{ client_msg_id: "c-1", text: "m1", reply_to_seq: null, status: "sending" }],
+        },
       });
       handleServerEvent(queryClient, deleted(7, 1), ME);
 
