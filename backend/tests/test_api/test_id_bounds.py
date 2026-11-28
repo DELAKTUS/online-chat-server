@@ -63,3 +63,21 @@ async def test_a_session_id_above_the_integer_column_answers_422(signed_in_clien
     response = await signed_in_client.delete(f"/api/v1/sessions/{INT_OVER}")
 
     assert response.status_code == 422
+
+
+async def test_a_chat_id_above_the_integer_column_answers_422_on_an_upload(signed_in_client):
+    response = await signed_in_client.post(
+        "/api/v1/attachments",
+        data={"chat_id": str(INT_OVER)},
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+    )
+
+    assert response.status_code == 422
+
+
+async def test_an_attachment_id_above_the_integer_column_answers_422_on_a_download(
+    signed_in_client,
+):
+    response = await signed_in_client.get(f"/api/v1/attachments/{INT_OVER}/file")
+
+    assert response.status_code == 422

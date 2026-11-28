@@ -11,6 +11,7 @@ from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 
 MESSAGES_URL = "/api/v1/chats/{chat_id}/messages"
+FILE_URL = "/api/v1/attachments/{attachment_id}/file"
 
 
 def send_body(attachment_id: int | None = None, comment: str | None = None) -> dict:
@@ -208,19 +209,81 @@ async def test_an_attachment_of_a_deleted_message_cannot_be_sent_again(
     assert (again.status_code, again.json()["detail"]) == (409, "Attachment already sent")
 
 
+async def send_upload(client, upload, chat_id: int) -> int:
+    uploaded = (await upload(client, chat_id)).json()
+    response = await client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=send_body(uploaded["id"])
+    )
+    assert response.status_code == 201
+    return uploaded["id"]
+
+
 async def test_a_member_downloads_a_sent_file_with_the_disposition_nosniff_and_no_cache_headers(
     signed_in_client, bob_client, upload, shared_chats
 ):
-    chat_id = shared_chats[0]
-    uploaded = (await upload(signed_in_client, chat_id)).json()
-    await signed_in_client.post(
-        MESSAGES_URL.format(chat_id=chat_id), json=send_body(uploaded["id"])
-    )
+    attachment_id = await send_upload(signed_in_client, upload, shared_chats[0])
 
-    response = await bob_client.get(f"/api/v1/attachments/{uploaded['id']}/file")
+    response = await bob_client.get(FILE_URL.format(attachment_id=attachment_id))
 
     assert response.status_code == 200
     assert response.content == b"hello"
     assert response.headers["content-disposition"] == "attachment; filename*=UTF-8''notes.txt"
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["cache-control"] == "private, no-cache"
+
+
+async def test_an_unknown_attachment_download_answers_404(signed_in_client):
+    response = await signed_in_client.get(FILE_URL.format(attachment_id=999999))
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Attachment not found")
+
+
+async def test_an_unsent_upload_download_answers_404_even_for_its_uploader(
+    signed_in_client, upload, shared_chats
+):
+    uploaded = (await upload(signed_in_client, shared_chats[0])).json()
+
+    response = await signed_in_client.get(FILE_URL.format(attachment_id=uploaded["id"]))
+
+    assert response.status_code == 404
+
+
+async def test_a_non_member_download_answers_403(
+    signed_in_client, carol_client, upload, shared_chats
+):
+    attachment_id = await send_upload(signed_in_client, upload, shared_chats[0])
+
+    response = await carol_client.get(FILE_URL.format(attachment_id=attachment_id))
+
+    assert (response.status_code, response.json()["detail"]) == (
+        403,
+        "You are not a member of this chat",
+    )
+
+
+async def test_a_member_who_joined_after_the_send_downloads_the_file(
+    signed_in_client, bob_client, upload
+):
+    room = await signed_in_client.post(
+        "/api/v1/rooms/", json={"name": "late", "visibility": "public"}
+    )
+    chat_id = room.json()["chat_id"]
+    attachment_id = await send_upload(signed_in_client, upload, chat_id)
+    assert (await bob_client.get(FILE_URL.format(attachment_id=attachment_id))).status_code == 403
+
+    await bob_client.post(f"/api/v1/rooms/{chat_id}/join")
+
+    response = await bob_client.get(FILE_URL.format(attachment_id=attachment_id))
+    assert (response.status_code, response.content) == (200, b"hello")
+
+
+async def test_a_blob_missing_from_disk_answers_404(
+    signed_in_client, upload, upload_dir, shared_chats
+):
+    attachment_id = await send_upload(signed_in_client, upload, shared_chats[0])
+    [blob] = upload_dir.iterdir()
+    blob.unlink()
+
+    response = await signed_in_client.get(FILE_URL.format(attachment_id=attachment_id))
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Attachment not found")
