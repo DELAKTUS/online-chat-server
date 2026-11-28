@@ -30,3 +30,20 @@ async def test_check_constraints_refuse_bad_rows(db, email, username, constraint
         await user_repository.create(
             db, obj_in={"email": email, "username": username, "password_hash": "x"}
         )
+
+
+async def test_get_by_username_finds_the_exact_name_and_none_for_an_unknown_one(db):
+    created = await user_repository.create(
+        db, obj_in={"email": "bob@example.com", "username": "bob", "password_hash": "x"}
+    )
+
+    assert (await user_repository.get_by_username(db, username="bob")).id == created.id
+    assert await user_repository.get_by_username(db, username="nobody") is None
+
+
+async def test_get_by_username_finds_a_reserved_name_like_any_other(db):
+    created = await user_repository.create(
+        db, obj_in={"email": "admin@example.com", "username": "admin", "password_hash": "x"}
+    )
+
+    assert (await user_repository.get_by_username(db, username="admin")).id == created.id
