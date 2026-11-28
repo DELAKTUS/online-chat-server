@@ -172,5 +172,28 @@ class AttachmentService:
         except OSError:
             logger.warning("Could not remove blob %s after discard", key, exc_info=True)
 
+    async def sweep(self, db: AsyncSession) -> None:
+        await attachment_repository.delete_stale_pending(
+            db, older_than_hours=settings.PENDING_UPLOAD_TTL_HOURS
+        )
+        await db.commit()
+        names = await asyncio.to_thread(list, settings.UPLOAD_DIR.glob("*"))
+        blobs = {}
+        for path in names:
+            try:
+                key = uuid.UUID(path.name)
+            except ValueError:
+                continue
+            if str(key) == path.name:
+                blobs[key] = path
+        known = await attachment_repository.existing_keys(db, keys=list(blobs))
+        for key, path in blobs.items():
+            if key in known:
+                continue
+            try:
+                await asyncio.to_thread(path.unlink, missing_ok=True)
+            except OSError:
+                logger.warning("Could not remove orphan blob %s", key, exc_info=True)
+
 
 attachment_service = AttachmentService()

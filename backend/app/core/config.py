@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     UPLOAD_DIR: Path = Path("/data/uploads")
     MAX_FILE_BYTES: int = 20971520
     MAX_IMAGE_BYTES: int = 3145728
+    PENDING_UPLOAD_TTL_HOURS: int = 24
 
     @property
     def bundled_inbox_url(self) -> str | None:

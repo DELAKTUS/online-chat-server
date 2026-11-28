@@ -250,12 +250,14 @@ async def test_the_sweep_removes_stale_unsent_uploads_and_orphan_blobs_and_nothi
     orphan = upload_dir / str(uuid.uuid4())
     orphan.write_bytes(b"x")
     (upload_dir / "notes.txt").write_bytes(b"x")
+    hex_name = uuid.uuid4().hex
+    (upload_dir / hex_name).write_bytes(b"x")
 
     await attachment_service.sweep(db)
 
     assert await row_keys(db) == {fresh, sent, deleted_message}
     assert sorted(path.name for path in upload_dir.iterdir()) == sorted(
-        ["notes.txt", str(fresh), str(sent), str(deleted_message)]
+        ["notes.txt", hex_name, str(fresh), str(sent), str(deleted_message)]
     )
     assert not (upload_dir / str(stale)).exists()
     assert not orphan.exists()
