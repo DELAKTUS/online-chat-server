@@ -1191,6 +1191,25 @@ describe("ChatPage edit", () => {
       },
       200,
     );
+  const conversationWithAttachment = (query: URLSearchParams) =>
+    query.has("after_seq")
+      ? quiet
+      : {
+          items: [
+            message(1, "hello", at("09:05")),
+            {
+              ...message(2, "mine", at("09:06"), "alice"),
+              attachment: {
+                id: 51,
+                original_name: "report.pdf",
+                size: 2048,
+                mime: "application/pdf",
+                comment: "latest",
+              },
+            },
+          ],
+          has_more: false,
+        };
 
   it("lists Reply then Edit on the viewer's own message", async () => {
     renderChat(conversation);
@@ -1236,6 +1255,17 @@ describe("ChatPage edit", () => {
     expect(screen.queryByText("Editing message")).toBeNull();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     expect(input().value).toBe("draft");
+  });
+
+  it("patches an attachment edit with its changed comment", async () => {
+    renderChat(conversationWithAttachment, [CHAT], undefined, accept);
+    await choose(/mine/, "Edit");
+    const comment = await screen.findByPlaceholderText("Comment (optional)");
+
+    fireEvent.change(comment, { target: { value: "final" } });
+    fireEvent.keyDown(comment, { key: "Enter" });
+
+    expect((await patches())[0].body).toEqual({ text: "mine", comment: "final" });
   });
 
   it("cancels on Esc and on Cancel edit, restores the draft and sends nothing", async () => {

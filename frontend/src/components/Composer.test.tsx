@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Upload } from "../chats/useUpload";
 import Composer, { type ComposerTarget } from "./Composer";
@@ -115,6 +115,19 @@ describe("Composer reply target", () => {
 
 describe("Composer edit mode", () => {
   const EDIT: ComposerTarget = { kind: "edit", seq: 4, text: "mine" };
+  const EDIT_ATTACHMENT = {
+    id: 51,
+    original_name: "report.pdf",
+    size: 2048,
+    mime: "application/pdf",
+    comment: "latest",
+  };
+  const EDIT_WITH_ATTACHMENT: ComposerTarget = {
+    kind: "edit",
+    seq: 4,
+    text: "mine",
+    attachment: EDIT_ATTACHMENT,
+  };
   const saveButton = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
 
   it("loads the message, shows the chip and Save, and focuses the input", () => {
@@ -216,6 +229,44 @@ describe("Composer edit mode", () => {
     type("mine!!");
     expect(screen.queryByText("This message no longer exists")).toBeNull();
   });
+
+  it("edits an attachment comment and saves an empty message body", () => {
+    const { onSave, field, retarget } = setup(EDIT_WITH_ATTACHMENT);
+    const comment = screen.getByPlaceholderText("Comment (optional)") as HTMLInputElement;
+
+    expect(comment.value).toBe("latest");
+    fireEvent.change(field, { target: { value: "" } });
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.change(comment, { target: { value: "final" } });
+    fireEvent.keyDown(comment, { key: "Enter" });
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("", "final");
+    retarget(null);
+    expect(screen.queryByPlaceholderText("Comment (optional)")).toBeNull();
+  });
+
+  it("keeps text-only edit saves and the blank-text guard unchanged", () => {
+    const { onSave, field } = setup(EDIT);
+
+    expect(screen.queryByPlaceholderText("Comment (optional)")).toBeNull();
+    fireEvent.change(field, { target: { value: "" } });
+    expect(saveButton().disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "mine!" } });
+    fireEvent.click(saveButton());
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("mine!");
+  });
+
+  it("checks the attachment edit comment byte limit", () => {
+    const edit = {
+      ...EDIT_WITH_ATTACHMENT,
+      attachment: { ...EDIT_ATTACHMENT, comment: "a".repeat(3073) },
+    };
+    setup(edit);
+
+    expect(screen.getByText("Comment is too long (max 3 KB)")).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+  });
 });
 
 describe("Composer", () => {
@@ -305,6 +356,7 @@ describe("Composer emoji picker", () => {
   const open = async () => {
     fireEvent.click(screen.getByRole("button", { name: "Emoji" }));
     fireEvent.click(await screen.findByRole("button", { name: "Pick emoji" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Pick emoji" })).toBeNull());
   };
 
   it("puts Emoji before Attach and replaces the selected text", async () => {
@@ -474,6 +526,24 @@ describe("Composer attachment", () => {
 
     expect(attachButton().disabled).toBe(false);
     expect(attach).toHaveBeenCalledExactlyOnceWith(FILE);
+  });
+
+  it("hides a pending upload during an edit and restores it unchanged afterwards", () => {
+    const upload = uploading({ pending: { file: FILE, attachment: null, comment: "latest" } });
+    const { retarget } = setup(
+      { kind: "edit", seq: 4, text: "mine", attachment: STORED } as ComposerTarget,
+      undefined,
+      upload,
+    );
+
+    expect(screen.queryByText("report.pdf")).toBeNull();
+    expect(attachButton().disabled).toBe(true);
+    retarget(null);
+
+    expect((screen.getByPlaceholderText("Comment (optional)") as HTMLInputElement).value).toBe(
+      "latest",
+    );
+    expect(upload.setComment).not.toHaveBeenCalled();
   });
 });
 
