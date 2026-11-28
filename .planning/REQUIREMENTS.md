@@ -89,15 +89,15 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Attachments
 
-- [x] **ATT-01**: User can attach images and files of any type to a message with an upload button
-- [x] **ATT-02**: User can attach an image or file by pasting it into the message input
-- [x] **ATT-03**: User can attach a file by dragging it onto the chat
-- [x] **ATT-04**: An attachment keeps its original file name, and the sender can add an optional comment to it
-- [x] **ATT-05**: A file larger than 20 MB or an image larger than 3 MB is refused with a clear message
-- [x] **ATT-06**: An attachment can be viewed or downloaded only by current members of its room or the two participants of its personal dialog
-- [x] **ATT-07**: A file stays stored after its uploader loses access to the room; the uploader can then no longer see, download or manage it
-- [x] **ATT-08**: Uploaded files are stored on the server's local file system and survive a restart
-- [x] **ATT-09**: Images are shown inside the message; other files are shown as a card with name and comment and are downloaded instead of opened in the browser
+- [ ] **ATT-01**: User can attach images and files of any type to a message with an upload button
+- [ ] **ATT-02**: User can attach an image or file by pasting it into the message input
+- [ ] **ATT-03**: User can attach a file by dragging it onto the chat
+- [ ] **ATT-04**: An attachment keeps its original file name, and the sender can add an optional comment to it
+- [ ] **ATT-05**: A file larger than 20 MB or an image larger than 3 MB is refused with a clear message
+- [ ] **ATT-06**: An attachment can be viewed or downloaded only by current members of its room or the two participants of its personal dialog
+- [ ] **ATT-07**: A file stays stored after its uploader loses access to the room; the uploader can then no longer see, download or manage it
+- [ ] **ATT-08**: Uploaded files are stored on the server's local file system and survive a restart
+- [ ] **ATT-09**: Images are shown inside the message; other files are shown as a card with name and comment and are downloaded instead of opened in the browser
 
 ### Notifications
 
@@ -113,7 +113,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **UI-03**: After the user enters a room, the room list compacts accordion-style
 - [x] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
 - [x] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
-- [x] **UI-06**: The message input supports multiline text, an emoji picker, attaching files and a "replying to" chip that can be cancelled
+- [ ] **UI-06**: The message input supports multiline text, an emoji picker, attaching files and a "replying to" chip that can be cancelled
 - [ ] **UI-07**: Admin actions are reached from menus and performed in modal dialogs, with a "Manage room" dialog holding the tabs Members, Admins, Banned users, Invitations and Settings
 - [x] **UI-08**: The application looks like a classic web chat, not a social network or collaboration suite
 
@@ -259,15 +259,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MSG-09 | Phase 2 | Complete |
 | MSG-10 | Phase 2 | Complete |
 | MSG-11 | Phase 3 | Complete |
-| ATT-01 | Phase 5 | Complete |
-| ATT-02 | Phase 5 | Complete |
-| ATT-03 | Phase 5 | Complete |
-| ATT-04 | Phase 5 | Complete |
-| ATT-05 | Phase 5 | Complete |
-| ATT-06 | Phase 5 | Complete |
-| ATT-07 | Phase 5 | Complete |
-| ATT-08 | Phase 5 | Complete |
-| ATT-09 | Phase 5 | Complete |
+| ATT-01 | Phase 5 | Gaps Found |
+| ATT-02 | Phase 5 | Gaps Found |
+| ATT-03 | Phase 5 | Gaps Found |
+| ATT-04 | Phase 5 | Gaps Found |
+| ATT-05 | Phase 5 | Gaps Found |
+| ATT-06 | Phase 5 | Gaps Found |
+| ATT-07 | Phase 5 | Gaps Found |
+| ATT-08 | Phase 5 | Gaps Found |
+| ATT-09 | Phase 5 | Gaps Found |
 | NOTF-01 | Phase 4 | Complete |
 | NOTF-02 | Phase 7 | Pending |
 | NOTF-03 | Phase 4 | Complete |
@@ -277,7 +277,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-03 | Phase 2 | Complete |
 | UI-04 | Phase 4 | Complete |
 | UI-05 | Phase 3 | Complete |
-| UI-06 | Phase 5 | Complete |
+| UI-06 | Phase 5 | Gaps Found |
 | UI-07 | Phase 6 | Pending |
 | UI-08 | Phase 2 | Complete |
 | PERF-01 | Phase 8 | Pending |
