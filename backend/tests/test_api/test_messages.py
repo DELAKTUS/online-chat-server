@@ -527,3 +527,136 @@ async def test_a_reply_quotes_the_edited_text_of_its_original(signed_in_client, 
 
     answer = (await signed_in_client.get(url)).json()["items"][1]
     assert answer["reply_to"]["snippet"] == "after"
+
+
+async def remove(client, chat_id: int, seq: int):
+    return await client.delete(MESSAGE_URL.format(chat_id=chat_id, seq=seq))
+
+
+async def test_author_delete_answers_204_and_reaches_another_members_socket(
+    db, user, bob_client, signed_in_client, shared_chat_id, ws_connect
+):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=shared_chat_id), json=payload("bye"))
+    socket = await ws_connect(bob_client.cookies["session"])
+    assert (await socket.recv())["type"] == "websocket.accept"
+
+    response = await remove(signed_in_client, shared_chat_id, 1)
+
+    assert response.status_code == 204
+    assert await stored_count(db, shared_chat_id) == 0
+    frame = await socket.recv()
+    assert json.loads(frame["text"]) == {
+        "type": "message.deleted",
+        "message": {"chat_id": shared_chat_id, "seq": 1, "author_id": user.id},
+    }
+    await socket.disconnect()
+
+
+async def test_delete_is_published_only_after_the_commit(
+    db, signed_in_client, shared_chat_id, monkeypatch
+):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=shared_chat_id), json=payload("bye"))
+    calls: list[str] = []
+    commit, publish = db.commit, hub.publish
+
+    async def spy_commit() -> None:
+        calls.append("commit")
+        await commit()
+
+    def spy_publish(topic, event) -> None:
+        calls.append("publish")
+        publish(topic, event)
+
+    monkeypatch.setattr(db, "commit", spy_commit)
+    monkeypatch.setattr(hub, "publish", spy_publish)
+
+    response = await remove(signed_in_client, shared_chat_id, 1)
+
+    assert response.status_code == 204
+    assert calls == ["commit", "publish"]
+
+
+async def test_deleting_twice_answers_404_the_second_time(signed_in_client, chat_id):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload("bye"))
+
+    first = await remove(signed_in_client, chat_id, 1)
+    second = await remove(signed_in_client, chat_id, 1)
+
+    assert first.status_code == 204
+    assert second.status_code == 404
+    assert second.json()["detail"] == "This message no longer exists"
+
+
+async def test_delete_of_another_members_message_answers_403(
+    db, bob_client, signed_in_client, shared_chat_id
+):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=shared_chat_id), json=payload("mine"))
+
+    response = await remove(bob_client, shared_chat_id, 1)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You can delete only your own messages"
+    assert await stored_count(db, shared_chat_id) == 1
+
+
+async def test_delete_by_a_non_member_answers_403_even_for_a_missing_seq(bob_client, chat_id):
+    response = await remove(bob_client, chat_id, 999)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You are not a member of this chat"
+
+
+async def test_delete_in_an_unknown_chat_answers_404(signed_in_client):
+    response = await remove(signed_in_client, 999999, 1)
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Chat not found"
+
+
+async def test_delete_without_a_cookie_answers_401(client, chat_id):
+    assert (await remove(client, chat_id, 1)).status_code == 401
+
+
+async def test_delete_of_seq_zero_answers_422(signed_in_client, chat_id):
+    assert (await remove(signed_in_client, chat_id, 0)).status_code == 422
+
+
+async def test_delete_in_one_chat_leaves_the_same_seq_in_another(
+    db, user, signed_in_client, chat_id
+):
+    other = await chat_repository.create(db, obj_in={"kind": "room"})
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": other.id, "user_id": user.id, "role": "member"}
+    )
+    await db.commit()
+    for target in (chat_id, other.id):
+        await signed_in_client.post(MESSAGES_URL.format(chat_id=target), json=payload("same"))
+
+    response = await remove(signed_in_client, chat_id, 1)
+
+    assert response.status_code == 204
+    assert (await stored_count(db, chat_id), await stored_count(db, other.id)) == (0, 1)
+
+
+async def test_a_deleted_seq_is_never_reused(signed_in_client, chat_id):
+    url = MESSAGES_URL.format(chat_id=chat_id)
+    await signed_in_client.post(url, json=payload("one"))
+    await signed_in_client.post(url, json=payload("two"))
+    await remove(signed_in_client, chat_id, 2)
+
+    response = await signed_in_client.post(url, json=payload("three"))
+
+    assert response.json()["seq"] == 3
+
+
+async def test_a_reply_to_a_message_deleted_through_the_route_reads_a_null_quote(
+    signed_in_client, chat_id
+):
+    url = MESSAGES_URL.format(chat_id=chat_id)
+    await signed_in_client.post(url, json=payload("original"))
+    await signed_in_client.post(url, json=payload("answer", reply_to_seq=1))
+
+    await remove(signed_in_client, chat_id, 1)
+
+    answer = (await signed_in_client.get(url)).json()["items"][0]
+    assert (answer["reply_to_seq"], answer["reply_to"]) == (1, None)
