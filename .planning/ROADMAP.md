@@ -266,18 +266,6 @@ Plans:
 **Plans:** 13 plans
 
 Plans:
-
-**Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 06-10-PLAN.md — Wave 10: Invitations cache, menu count "Private Rooms (1)", Private Rooms page with Accept and Decline
-
-**Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 06-11-PLAN.md — Wave 11: Invite form, [Invite user] and the Invitations tab; admin "Delete" in the message menu
-
-**Wave 12** *(blocked on Wave 11 completion)*
-- [ ] 06-12-PLAN.md — Wave 12: EXPLAIN for the new reads; lost-access smoke through nginx (ban, unban, delete with an open socket)
-
-**Wave 13** *(blocked on Wave 12 completion)*
-- [ ] 06-13-PLAN.md — Wave 13: Room delete unlinks the room's blobs; file downloads refused after a ban (needs Phase 5)
 **Wave 1**
 - [ ] 06-01-PLAN.md — Wave 1: Tracer part 1: ban or remove a member over REST; membership.revoked with cause; removal matrix and refusal texts; leave locks the room
 
@@ -304,6 +292,19 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 06-09-PLAN.md — Wave 9: Admins, Banned users and Settings tabs; room delete in the UI; room.updated in every tab
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 06-10-PLAN.md — Wave 10: Invitations cache, menu count "Private Rooms (1)", Private Rooms page with Accept and Decline
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 06-11-PLAN.md — Wave 11: Invite form, [Invite user] and the Invitations tab; admin "Delete" in the message menu
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 06-12-PLAN.md — Wave 12: EXPLAIN for the new reads; lost-access smoke through nginx (ban, unban, delete with an open socket)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 06-13-PLAN.md — Wave 13: Room delete unlinks the room's blobs; file downloads refused after a ban (needs Phase 5)
+
 **UI hint**: yes
 
 ### Phase 7: Friends, User Bans and Personal Dialogs
