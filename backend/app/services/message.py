@@ -76,7 +76,8 @@ class MessageService:
             )
             await db.commit()
         loaded = await message_repository.get_loaded(db, chat_id=chat_id, seq=seq)
-        assert loaded is not None
+        if loaded is None:
+            raise HTTPException(status_code=404, detail="This message no longer exists")
         if changed:
 
             async def publish() -> None:

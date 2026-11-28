@@ -129,6 +129,36 @@ async def test_edit_waiting_on_a_delete_answers_404_once_the_delete_commits(
     )
 
 
+async def test_edit_answers_404_when_the_message_is_deleted_before_the_re_read(
+    db_engine, committed_message, monkeypatch
+):
+    chat_id, author_id, seq = committed_message
+    get_loaded = message_repository.get_loaded
+
+    async def get_loaded_after_delete(db, *, chat_id, seq):
+        async with db_engine.begin() as connection:
+            await connection.execute(text("DELETE FROM messages"))
+        return await get_loaded(db, chat_id=chat_id, seq=seq)
+
+    monkeypatch.setattr(message_repository, "get_loaded", get_loaded_after_delete)
+
+    async with AsyncSession(db_engine, expire_on_commit=False) as session:
+        author = await session.get(User, author_id)
+        with pytest.raises(HTTPException) as raised:
+            await message_service.edit_message(
+                session,
+                chat_id=chat_id,
+                seq=seq,
+                obj_in=MessageUpdate(text="edited"),
+                user=author,
+            )
+
+    assert (raised.value.status_code, raised.value.detail) == (
+        404,
+        "This message no longer exists",
+    )
+
+
 async def test_two_concurrent_deletes_end_in_one_success_and_one_404(db_engine, committed_message):
     chat_id, author_id, seq = committed_message
 
