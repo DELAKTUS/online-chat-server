@@ -103,3 +103,21 @@ async def test_a_failing_publish_is_logged_and_the_request_stays(
     assert response.json()["recipient_id"] == bob.id
     assert "Post-commit step failed" in caplog.text
     assert await request_count(db) == 1
+
+
+async def test_blank_text_is_stored_and_returned_as_null(db, signed_in_client, bob):
+    response = await signed_in_client.post(REQUESTS_URL, json={"username": "bob", "text": "   "})
+
+    assert response.status_code == 201
+    assert response.json()["text"] is None
+    assert (await db.scalar(select(FriendRequest.text))) is None
+
+
+async def test_text_over_500_characters_answers_422(db, signed_in_client, bob):
+    response = await signed_in_client.post(
+        REQUESTS_URL, json={"username": "bob", "text": "x" * 501}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Message is too long (max 500 characters)"
+    assert await request_count(db) == 0
