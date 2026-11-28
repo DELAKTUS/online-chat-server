@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../api/errors";
 
 const MAX_BYTES = 3072;
+const TYPING_SEND_MS = 3000;
 const encoder = new TextEncoder();
 
 export type ComposerTarget =
@@ -13,17 +14,20 @@ export default function Composer({
   onSave,
   target,
   onCancelTarget,
+  onTyping,
 }: {
   onSend: (text: string) => void;
   onSave: (text: string) => Promise<void>;
   target: ComposerTarget | null;
   onCancelTarget: () => void;
+  onTyping?: () => void;
 }) {
   const [text, setText] = useState("");
   const [draft, setDraft] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [seenTarget, setSeenTarget] = useState<ComposerTarget | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const lastTyping = useRef(0);
   const editing = target?.kind === "edit";
   const bytes = encoder.encode(text).length;
   const tooLong = bytes > MAX_BYTES;
@@ -94,6 +98,14 @@ export default function Composer({
           onChange={(event) => {
             setText(event.target.value);
             setSaveError(null);
+            if (
+              !editing &&
+              event.target.value.trim() !== "" &&
+              Date.now() - lastTyping.current >= TYPING_SEND_MS
+            ) {
+              lastTyping.current = Date.now();
+              onTyping?.();
+            }
           }}
           onKeyDown={onKeyDown}
         />

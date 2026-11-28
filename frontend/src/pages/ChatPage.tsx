@@ -22,6 +22,7 @@ import MessageList from "../components/MessageList";
 import { displayName } from "../components/MessageRow";
 import TypingLine from "../components/TypingLine";
 import { type PendingMessage, useChatStore } from "../state/chatStore";
+import { sendTyping } from "../ws/socket";
 
 function newClientMsgId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -194,6 +195,7 @@ export default function ChatPage() {
             onSave={save}
             target={target}
             onCancelTarget={() => setTarget(null)}
+            onTyping={() => sendTyping(chatId)}
           />
         </>
       )}

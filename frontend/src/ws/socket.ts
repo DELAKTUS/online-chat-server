@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { client } from "../api/client";
+import type { components } from "../api/schema";
 import { messagesKey, resyncMessages } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
 import { handleServerEvent } from "./events";
@@ -83,6 +84,15 @@ export function startSocket(queryClient: QueryClient, userId: number) {
   window.addEventListener("online", onOnline);
   document.addEventListener("visibilitychange", onVisible);
   connect();
+}
+
+export function sendTyping(chatId: number) {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  const frame: components["schemas"]["ClientMessage"] = {
+    type: "typing",
+    typing: { chat_id: chatId },
+  };
+  socket.send(JSON.stringify(frame));
 }
 
 export function stopSocket() {
