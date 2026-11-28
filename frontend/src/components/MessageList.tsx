@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
-import { errorMessage } from "../api/errors";
 import {
   fetchMessagePage,
   type Message,
@@ -16,17 +15,23 @@ const FIRST_INDEX = 1_000_000;
 const NO_PENDING: PendingMessage[] = [];
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-type ListContext = { loadOlder: (() => void) | null; pending: boolean; error: string | null };
+type ListContext = { beginning: string; hasOlder: boolean; failed: boolean; retry: () => void };
 
-function LoadOlder({ context }: { context: ListContext }) {
+function HistoryRow({ context }: { context: ListContext }) {
   return (
-    <div className="px-3 py-1">
-      {context.loadOlder && (
-        <button type="button" onClick={context.loadOlder} disabled={context.pending}>
-          Load older
-        </button>
+    <div className="flex h-8 items-center justify-center gap-2 text-sm text-gray-500">
+      {context.failed ? (
+        <>
+          Couldn't load older messages.
+          <button type="button" onClick={context.retry}>
+            Retry
+          </button>
+        </>
+      ) : context.hasOlder ? (
+        "Loading older messages…"
+      ) : (
+        context.beginning
       )}
-      {context.error && <p className="text-red-600">{context.error}</p>}
     </div>
   );
 }
@@ -35,11 +40,13 @@ export default function MessageList({
   chatId,
   cache,
   meId,
+  beginning,
   onRetry,
 }: {
   chatId: number;
   cache: MessagesCache;
   meId: number;
+  beginning: string;
   onRetry: (message: PendingMessage) => void;
 }) {
   const queryClient = useQueryClient();
@@ -62,6 +69,10 @@ export default function MessageList({
     },
   });
 
+  function fetchOlder() {
+    if (hasOlder && oldestSeq !== undefined) loadOlder.mutate(oldestSeq);
+  }
+
   const rows = useMemo<{ message: Message | PendingMessage; day: string | null }[]>(
     () => [
       ...items.map((message, index) => ({
@@ -82,10 +93,9 @@ export default function MessageList({
     <Virtuoso
       style={{ flex: 1 }}
       data={rows}
-      context={{
-        loadOlder: hasOlder && oldestSeq !== undefined ? () => loadOlder.mutate(oldestSeq) : null,
-        pending: loadOlder.isPending,
-        error: loadOlder.isError ? errorMessage(loadOlder.error) : null,
+      context={{ beginning, hasOlder, failed: loadOlder.isError, retry: fetchOlder }}
+      startReached={() => {
+        if (!loadOlder.isPending && !loadOlder.isError) fetchOlder();
       }}
       firstItemIndex={anchor.firstIndex}
       initialTopMostItemIndex={{ index: "LAST", align: "end" }}
@@ -94,7 +104,7 @@ export default function MessageList({
       computeItemKey={(_, { message }) =>
         "seq" in message ? message.seq : `pending-${message.client_msg_id}`
       }
-      components={{ Header: LoadOlder }}
+      components={{ Header: HistoryRow }}
       itemContent={(_, { message, day }) => (
         <>
           {day && <p className="py-1 text-center text-sm">— {day} —</p>}

@@ -113,6 +113,7 @@ export default function ChatPage() {
             chatId={chatId}
             cache={messages.data}
             meId={me.id}
+            beginning={room ? `Beginning of #${room.name}` : "Beginning of conversation"}
             onRetry={retry}
           />
           {reconnecting && (
