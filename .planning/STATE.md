@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: Attachments
 status: executing
-stopped_at: Completed 05-04-PLAN.md
-last_updated: "2026-11-28T16:46:50.755Z"
+stopped_at: Completed 05-05-PLAN.md
+last_updated: "2026-11-28T16:51:09.766Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 05 execution started
-state_head: 02f58aac1543e427d1081289f6ffdd9b395f4f20
+state_head: 5f780e454345353fe013eeb41d0187ced3c16142
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 61
+  completed_plans: 62
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 05 (Attachments) — EXECUTING
-Plan: 7 of 13
+Plan: 8 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 05 execution started
 
@@ -117,6 +117,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P12 | 3 min | 3 tasks | 5 files |
 | Phase 05 P03 | 5 min | 2 tasks | 3 files |
 | Phase 05 P04 | 4 min | 2 tasks | 6 files |
+| Phase 05 P05 | 4 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -204,6 +205,8 @@ Recent decisions affecting current work:
 - [Phase 05]: Downloads answer Cache-Control: private, no-cache; open_download serves only rows with message_seq set, so unsent and deleted-message files answer 404
 - [Phase 05]: 05-03: store_blob unlinks only inside its open block, so an existing blob is never deleted by FileExistsError
 - [Phase 05]: 05-04: edit PATCH keeps the stored comment when the comment key is absent and clears it on null; a comment for a message without an attachment is ignored
+- [Phase 05]: 05-05: discard asks policy.can_use_upload only, no membership check; an uploader who left may discard their own unsent upload
+- [Phase 05]: 05-05: startup sweep deletes by sent_at IS NULL and treats only canonical UUID file names as blobs
 
 ### Pending Todos
 
@@ -233,6 +236,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:46:50.550Z
-Stopped at: Completed 05-04-PLAN.md
+Last session: 2026-11-28T16:51:09.505Z
+Stopped at: Completed 05-05-PLAN.md
 Resume file: None
