@@ -41,6 +41,24 @@ export function mergeIntoCache(
   );
 }
 
+export function patchMessage(queryClient: QueryClient, message: Message) {
+  const { seq, author_id, author, snippet } = message;
+  queryClient.setQueryData<MessagesCache>(
+    messagesKey(message.chat_id),
+    (old) =>
+      old && {
+        ...old,
+        items: old.items.map((item) =>
+          item.seq === seq
+            ? message
+            : item.reply_to_seq === seq
+              ? { ...item, reply_to: { seq, author_id, author, snippet } }
+              : item,
+        ),
+      },
+  );
+}
+
 export async function fetchMessagePage(
   chatId: number,
   query: { before_seq?: number; after_seq?: number; limit?: number },
