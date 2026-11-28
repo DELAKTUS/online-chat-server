@@ -23,6 +23,15 @@ async def upload_attachment(
     return await attachment_service.upload(db, user=user, chat_id=chat_id, upload=file)
 
 
+@router.delete("/{attachment_id}", status_code=204, response_model=None)
+async def discard_attachment(
+    attachment_id: RowId,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    await attachment_service.discard(db, user=user, attachment_id=attachment_id)
+
+
 @router.get("/{attachment_id}/file", response_model=None, response_class=FileResponse)
 async def download_attachment(
     attachment_id: RowId,

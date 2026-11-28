@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import struct
 import uuid
@@ -19,6 +20,8 @@ INLINE_IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/w
 HEIF_BRANDS = frozenset({b"heic", b"heix", b"mif1", b"msf1", b"avif", b"avis"})
 BMP_DIB_SIZES = frozenset({12, 40, 52, 56, 64, 108, 124})
 CHUNK = 64 * 1024
+
+logger = logging.getLogger(__name__)
 
 
 class UploadTooLarge(Exception):
@@ -152,6 +155,22 @@ class AttachmentService:
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail="Attachment not found") from None
         return attachment, path, stat
+
+    async def discard(self, db: AsyncSession, *, user: User, attachment_id: int) -> None:
+        attachment = await attachment_repository.get_for_update(db, attachment_id=attachment_id)
+        if attachment is None or not policy.can_use_upload(
+            user_id=user.id, uploader_id=attachment.uploader_id
+        ):
+            raise HTTPException(status_code=404, detail="Attachment not found")
+        if attachment.sent_at is not None:
+            raise HTTPException(status_code=409, detail="Attachment already sent")
+        key = attachment.storage_key
+        await attachment_repository.remove(db, id=attachment_id)
+        await db.commit()
+        try:
+            await asyncio.to_thread((settings.UPLOAD_DIR / str(key)).unlink, missing_ok=True)
+        except OSError:
+            logger.warning("Could not remove blob %s after discard", key, exc_info=True)
 
 
 attachment_service = AttachmentService()
