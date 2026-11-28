@@ -73,6 +73,22 @@ class PresenceTracker:
             return self.last_topics.get(user_id, set())
         return set().union(*(connection.topics for connection in tabs))
 
+    def sweep(self) -> None:
+        for tabs in self.tabs.values():
+            for tab in tabs.values():
+                if (
+                    tab.last_activity is None
+                    and self.now() - tab.opened_at >= settings.PRESENCE_FIRST_ACTIVITY_SECONDS
+                ):
+                    tab.last_activity = float("-inf")
+        for user_id in list(self.tabs):
+            self._emit_if_changed(user_id)
+
+    async def run_sweeps(self) -> None:
+        while True:
+            await asyncio.sleep(settings.PRESENCE_SWEEP_SECONDS)
+            self.sweep()
+
     def _publish(self, user_id: int, status: PresenceStatus) -> None:
         self.hub.publish_union(
             self.topics_of(user_id),
