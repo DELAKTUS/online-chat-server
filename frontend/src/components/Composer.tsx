@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { errorMessage } from "../api/errors";
+import type { components } from "../api/schema";
 import type { Upload } from "../chats/useUpload";
 import { formatSize } from "./AttachmentView";
 import EmojiButton from "./EmojiButton";
@@ -14,6 +15,7 @@ import EmojiButton from "./EmojiButton";
 const MAX_BYTES = 3072;
 const TYPING_SEND_MS = 3000;
 const encoder = new TextEncoder();
+type Attachment = components["schemas"]["Attachment"];
 
 function pastedName(file: File) {
   if (file.name && !/^image\.[a-z0-9]+$/i.test(file.name)) return file;
@@ -40,7 +42,7 @@ const isSendKey = (event: KeyboardEvent) =>
 
 export type ComposerTarget =
   | { kind: "reply"; seq: number; name: string }
-  | { kind: "edit"; seq: number; text: string };
+  | { kind: "edit"; seq: number; text: string; attachment?: Attachment | null };
 
 export default function Composer({
   onSend,
@@ -51,7 +53,7 @@ export default function Composer({
   upload,
 }: {
   onSend: (text: string) => void;
-  onSave: (text: string) => Promise<void>;
+  onSave: (text: string, comment?: string) => Promise<void>;
   target: ComposerTarget | null;
   onCancelTarget: () => void;
   onTyping?: () => void;
@@ -62,19 +64,22 @@ export default function Composer({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [seenTarget, setSeenTarget] = useState<ComposerTarget | null>(null);
   const [caret, setCaret] = useState<number | null>(null);
+  const [editComment, setEditComment] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
   const editing = target?.kind === "edit";
+  const editingAttachment = target?.kind === "edit" && target.attachment != null;
   const bytes = encoder.encode(text).length;
   const tooLong = bytes > MAX_BYTES;
-  const commentTooLong = encoder.encode(upload.pending?.comment.trim() ?? "").length > MAX_BYTES;
+  const comment = editing ? editComment : (upload.pending?.comment ?? "");
+  const commentTooLong = encoder.encode(comment.trim()).length > MAX_BYTES;
   const uploading = upload.pending !== null && upload.pending.attachment === null;
   const attached = upload.pending?.attachment != null;
   const canSend =
     !tooLong &&
     (editing
-      ? text.trim() !== ""
+      ? !commentTooLong && (text.trim() !== "" || editingAttachment)
       : !uploading && !commentTooLong && (text.trim() !== "" || attached));
 
   if (target !== seenTarget) {
@@ -84,6 +89,7 @@ export default function Composer({
     if (target?.kind === "edit") {
       if (!wasEditing) setDraft(text);
       setText(target.text);
+      setEditComment(target.attachment?.comment ?? "");
     } else if (wasEditing) setText(draft);
   }
 
@@ -108,7 +114,8 @@ export default function Composer({
   function send() {
     if (!canSend) return;
     if (editing) {
-      onSave(text).catch((error) => setSaveError(errorMessage(error)));
+      const save = editingAttachment ? onSave(text, editComment) : onSave(text);
+      save.catch((error) => setSaveError(errorMessage(error)));
       return;
     }
     onSend(text);
@@ -135,21 +142,30 @@ export default function Composer({
 
   return (
     <div className="border-t border-line px-3 py-2">
-      {!editing && upload.pending && (
+      {((!editing && upload.pending) || editingAttachment) && (
         <div className="mb-1">
-          <div className="flex items-center gap-2 text-sm">
-            <span>{upload.pending.file.name}</span>
-            <span>{formatSize(upload.pending.file.size)}</span>
-            {uploading && <span>Uploading…</span>}
-            <button type="button" aria-label="Discard attachment" onClick={() => upload.discard()}>
-              ×
-            </button>
-          </div>
+          {!editing && upload.pending && (
+            <div className="flex items-center gap-2 text-sm">
+              <span>{upload.pending.file.name}</span>
+              <span>{formatSize(upload.pending.file.size)}</span>
+              {uploading && <span>Uploading…</span>}
+              <button
+                type="button"
+                aria-label="Discard attachment"
+                onClick={() => upload.discard()}
+              >
+                ×
+              </button>
+            </div>
+          )}
           <input
             className="w-full border border-line px-2 py-1"
             placeholder="Comment (optional)"
-            value={upload.pending.comment}
-            onChange={(event) => upload.setComment(event.target.value)}
+            value={comment}
+            onChange={(event) => {
+              if (editing) setEditComment(event.target.value);
+              else upload.setComment(event.target.value);
+            }}
             onKeyDown={(event) => {
               if (isSendKey(event)) {
                 event.preventDefault();

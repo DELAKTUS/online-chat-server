@@ -124,11 +124,11 @@ export default function ChatPage() {
     void post(message);
   }
 
-  async function save(text: string) {
+  async function save(text: string, comment?: string) {
     if (target?.kind !== "edit") return;
     const { data, error } = await client.PATCH("/api/v1/chats/{chat_id}/messages/{seq}", {
       params: { path: { chat_id: chatId, seq: target.seq } },
-      body: { text },
+      body: comment === undefined ? { text } : { text, comment },
     });
     if (error) throw error;
     patchMessage(queryClient, data);
@@ -227,7 +227,12 @@ export default function ChatPage() {
               setDeleting(original.seq);
             }}
             onEdit={(original) =>
-              setTarget({ kind: "edit", seq: original.seq, text: original.text })
+              setTarget({
+                kind: "edit",
+                seq: original.seq,
+                text: original.text,
+                attachment: original.attachment,
+              })
             }
             onReply={(original) =>
               setTarget({
