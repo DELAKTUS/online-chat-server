@@ -319,7 +319,52 @@ Plans:
   4. After a user bans another, their friendship ends, the banned user can no longer send them personal messages, friend requests or room invitations, and their existing dialog stays visible to both but read-only
   5. User lifts a ban they placed
 **Scope note**: PRES-01 is split between Phase 4 and Phase 7. This phase marks every contact through the Phase 4 presence tracker and snapshot; room members shipped in Phase 4.
-**Plans**: TBD
+**Plans:** 15 plans
+
+Plans:
+**Wave 1**
+- [ ] 07-01-PLAN.md — Wave 1: Tracer part 1: friend_requests table (0010); send by username with text rules, list, decline and cancel; friend_request.created and .deleted
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 07-02-PLAN.md — Wave 2: friendships, user_bans, dm_pairs (0011); messaging_allowed and ban predicates; pair advisory lock; the send refusals
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 07-03-PLAN.md — Wave 3: Accept creates or reuses the dialog; friendship.created with partner status; befriend test helper
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 07-04-PLAN.md — Wave 4: Chat list carries dialog rows with partner and can_post; SPA null-safe room and dialog route
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 07-05-PLAN.md — Wave 5: policy.post_refusal: read-only dialogs refuse send, edit, delete, upload and typing; room-only routes refuse dialogs
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 07-06-PLAN.md — Wave 6: Remove friend with friendship.deleted; user ban rules for room invitations
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 07-07-PLAN.md — Wave 7: Ban by username in one transaction; requests and invitations removed; events to the banner only
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 07-08-PLAN.md — Wave 8: Ban list and unban; two-connection pair-lock race test
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 07-09-PLAN.md — Wave 9: Presence audience excludes frozen dialogs, live and in the snapshot
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 07-10-PLAN.md — Wave 10: Tracer part 2: Contacts page with the request form, incoming and outgoing requests, "Contacts (N)"
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 07-11-PLAN.md — Wave 11: Friends and Banned users blocks; ban and remove confirmations; friendship and user-ban events
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 07-12-PLAN.md — Wave 12: Sidebar CONTACTS and PAST DIALOGS with presence, unread, search and the contact menu
+- [ ] 07-13-PLAN.md — Wave 12: Dialog header and panel; read-only notice and live freeze
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 07-14-PLAN.md — Wave 13: Room member menu with Send friend request and Ban user
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [ ] 07-15-PLAN.md — Wave 14: EXPLAIN for the new reads; friends smoke through nginx; two-browser click-through
+
 **UI hint**: yes
 
 ### Phase 8: Account Deletion and Release Readiness

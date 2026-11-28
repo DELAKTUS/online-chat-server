@@ -767,12 +767,16 @@ No other locked decision is contradicted by what was probed. D-01 (no status col
 | A15 | Phase 2/4 tests live in a `tests/test_policy.py` module mirroring `app/policy.py` | Validation | File name only |
 | A16 | The "Ban by username" path also confirms in the D-35 AlertDialog, since D-35 says "Ban ... confirm" without limiting the entry point | UI | One extra or missing modal on one path |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **D-27 confirmation (rooms unaffected by a user ban).** Locked; listed under Decisions awaiting user confirmation. Recommendation: proceed as written.
+   RESOLVED: D-27 stays as written (a user ban does not touch rooms; plan 07 tests it). The orchestrator flags it to the user in the planning report.
 2. **Refusal text when the banner accepts an invitation from the user they banned (D-29).** The ban deletes those invitations under the same transaction, so this only happens if an invite raced the ban. CONTEXT.md gives no text. Recommendation: 403 "You cannot accept this invitation"; confirm or reuse a Phase 6 text.
+   RESOLVED: 403 "You cannot accept this invitation", checked before any write (plan 06 Task 2).
 3. **Texts for paths the UI never offers:** request text over 500 characters (client stops it; recommend "Message must be at most 500 characters"), remove-friend on a non-friend (recommend 404 "Friend not found"), accept/decline/cancel of a request that is gone or not the user's (recommend 404 "Friend request not found"), unban of a user not banned (recommend 404 "Ban not found"). K017: confirm wording before it ships; behaviour (status codes) follows the rule file.
+   RESOLVED: request text over 500 characters 422 "Message is too long (max 500 characters)" and a NUL character 422 "Message cannot contain NUL characters" (plan 01, the Phase 2 message wording); accept, decline or cancel of a gone or foreign request 404 "This friend request no longer exists" (plans 01 and 03, mirroring Phase 6 "This invitation no longer exists"); remove friend on a non-friend 404 "This user is not your friend" (plan 06); unban of a user not banned 404 "This user is not banned" (plan 08). The user delegated these choices to the advisor (07-CONTEXT.md, mode autonomous).
 4. **Accept response:** 204 recommended (events carry the data; the endpoint creates no resource the client fetches). If the planner prefers 201 with the friendship object for the acting tab, the D-38 `friendship.created` payload is the body.
+   RESOLVED: 204 with no body (plan 03); both tabs learn the friendship from `friendship.created`.
 
 ## Environment Availability
 
