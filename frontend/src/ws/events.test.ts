@@ -1,8 +1,14 @@
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "../api/schema";
-import type { Message, MessagesCache } from "../chats/messages";
+import {
+  type Message,
+  type MessagesCache,
+  mergeIntoCache,
+  resyncMessages,
+} from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
+import { jsonResponse } from "../test-utils";
 import { handleServerEvent } from "./events";
 
 type Member = components["schemas"]["Member"];
@@ -43,7 +49,7 @@ let queryClient: QueryClient;
 
 beforeEach(() => {
   queryClient = new QueryClient();
-  useChatStore.setState({ pending: {}, revoked: {} });
+  useChatStore.setState({ pending: {}, revoked: {}, arrivals: {} });
 });
 
 describe("handleServerEvent", () => {
@@ -64,6 +70,29 @@ describe("handleServerEvent", () => {
       queryClient.getQueryData<MessagesCache>(["messages", 7])?.items.map((m) => m.seq),
     ).toEqual([1, 2]);
     expect(useChatStore.getState().pending[7]).toEqual([]);
+  });
+
+  it("counts each live message.created for its own chat only", () => {
+    queryClient.setQueryData<MessagesCache>(["messages", 7], { items: [], hasOlder: false });
+    useChatStore.setState({ arrivals: { 8: 4 } });
+
+    handleServerEvent(queryClient, { type: "message.created", message: message(1) }, ME);
+    handleServerEvent(queryClient, { type: "message.created", message: message(2) }, ME);
+
+    expect(useChatStore.getState().arrivals).toEqual({ 7: 2, 8: 4 });
+  });
+
+  it("does not count rows merged by a resync or a direct merge", async () => {
+    queryClient.setQueryData<MessagesCache>(["messages", 7], { items: [], hasOlder: false });
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ items: [message(1), message(2)], has_more: false }, 200),
+    );
+
+    await resyncMessages(queryClient, 7);
+    mergeIntoCache(queryClient, 7, [message(3)]);
+
+    expect(queryClient.getQueryData<MessagesCache>(["messages", 7])?.items).toHaveLength(3);
+    expect(useChatStore.getState().arrivals[7]).toBeUndefined();
   });
 
   it("creates nothing for an uncached chat", () => {
