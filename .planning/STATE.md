@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Private Rooms and Moderation
 status: executing
-stopped_at: Completed 06-03-PLAN.md
-last_updated: "2026-11-28T16:17:22.681Z"
+stopped_at: Completed 06-04-PLAN.md
+last_updated: "2026-11-28T16:21:42.051Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 06 execution started
-state_head: 1d6c7d05c502fa286fbf7bf8b335731285e4e070
+state_head: 360867e461dbf4906a9e6c287bcf51f147edbbcc
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 56
+  completed_plans: 57
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Private Rooms and Moderation) — EXECUTING
-Plan: 4 of 13
+Plan: 5 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 06 execution started
 
@@ -112,6 +112,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P01 | 4 min | 2 tasks | 14 files |
 | Phase 06 P02 | 4 min | 2 tasks | 13 files |
 | Phase 06 P03 | 6 min | 2 tasks | 11 files |
+| Phase 06 P04 | 3 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -194,6 +195,8 @@ Recent decisions affecting current work:
 - [Phase 06]: Plan 06-02 migrations are 0007 (room_invitations) and 0008 (owner pin) because the real head was 0006; Phase 5's 0007 must renumber
 - [Phase 06]: owner_role is a String(8) with CHECK and a composite FK to chat_members (chat_id, user_id, role) via uq_chat_members_chat_user_role
 - [Phase 06]: Plan 03: removing admin rights from a plain member answers 409 "{username} is not an admin"; the role route returns the same full Member row member.updated carries
+- [Phase 06]: Unban with no ban row answers 404 "This user is not banned from this room" (not in D-03)
+- [Phase 06]: list_bans reads the room without a lock; unban takes the room lock like every other membership write
 
 ### Pending Todos
 
@@ -223,6 +226,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:17:22.483Z
-Stopped at: Completed 06-03-PLAN.md
+Last session: 2026-11-28T16:21:41.811Z
+Stopped at: Completed 06-04-PLAN.md
 Resume file: None
