@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Presence and Unread Indicators
 status: executing
-stopped_at: Phase 3 executed, reviewed and verified by automation; human verification pending (8 browser checks in 03-UAT.md)
-last_updated: "2026-11-28T08:57:01.873Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-11-28T13:47:12.386Z"
 last_activity: 2026-11-28
-last_activity_desc: Phase 03 execution started
-state_head: b894b719ac67d56df8162cf7612cb696f8cc3916
+last_activity_desc: Phase 04 execution started
+state_head: 5bd5af2f1ed91e01331ed5cfdf3ac01e8d5bf266
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 53
-  completed_plans: 44
+  completed_plans: 45
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 03 — Message Actions and History
+**Current focus:** Phase 04 — Presence and Unread Indicators
 
 ## Current Position
 
-Phase: 04 (Presence and Unread Indicators) — READY TO EXECUTE
-Plan: 11 of 11
+Phase: 04 (Presence and Unread Indicators) — EXECUTING
+Plan: 2 of 9
 Status: Ready to execute
-Last activity: 2026-11-28 — Phase 03 execution started
+Last activity: 2026-11-28 — Phase 04 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -100,6 +100,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P09 | 4 min | 3 tasks | 11 files |
 | Phase 03 P10 | 2 min | 2 tasks | 11 files |
 | Phase 03 P11 | 3 min | 2 tasks | 5 files |
+| Phase 04 P01 | 5 min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -167,6 +168,7 @@ Recent decisions affecting current work:
 - [Phase 03]: Typists live in the chat store with per-entry expiry, pruned by one interval that runs only while the typing list is non-empty
 - [Phase 03]: sendTyping drops the frame unless the socket is open; typing is never queued
 - [Phase 03]: Reconnect re-read is an explicit before_seq page loop (limit 100) bounded to the held seq range, not a TanStack refetch; only message.updated is buffered and replayed, deletes rely on the deleted-seq record
+- [Phase 04]: 04-01: presence is in-memory only; presence.changed non-droppable; offline only from the grace timer
 
 ### Pending Todos
 
@@ -196,6 +198,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T04:01:44.655Z
-Stopped at: Phase 3 executed, reviewed and verified by automation; human verification pending (8 browser checks in 03-UAT.md)
-Resume file: .planning/phases/03-message-actions-and-history/03-UAT.md
+Last session: 2026-11-28T13:47:12.194Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: None
