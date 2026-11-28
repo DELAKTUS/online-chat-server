@@ -14,5 +14,13 @@ class AttachmentRepository(BaseRepository[Attachment, BaseModel, BaseModel]):
         stmt = select(Attachment).where(Attachment.id == attachment_id).with_for_update()
         return await db.scalar(stmt)
 
+    async def get_by_message(
+        self, db: AsyncSession, *, chat_id: int, seq: int
+    ) -> Attachment | None:
+        stmt = select(Attachment).where(
+            Attachment.chat_id == chat_id, Attachment.message_seq == seq
+        )
+        return await db.scalar(stmt)
+
 
 attachment_repository = AttachmentRepository()

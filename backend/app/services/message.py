@@ -98,11 +98,23 @@ class MessageService:
             db, user_id=user.id, chat_id=chat_id, author_id=message.author_id
         ):
             raise HTTPException(status_code=403, detail="You can edit only your own messages")
-        changed = message.text != obj_in.text
+        attachment = await attachment_repository.get_by_message(db, chat_id=chat_id, seq=seq)
+        if attachment is None and not obj_in.text.strip():
+            raise HTTPException(status_code=422, detail="Message cannot be empty")
+        comment_changed = (
+            attachment is not None
+            and "comment" in obj_in.model_fields_set
+            and obj_in.comment != attachment.comment
+        )
+        changed = message.text != obj_in.text or comment_changed
         if changed:
             await message_repository.update(
                 db, db_obj=message, obj_in={"text": obj_in.text, "edited_at": func.now()}
             )
+            if attachment and comment_changed:
+                await attachment_repository.update(
+                    db, db_obj=attachment, obj_in={"comment": obj_in.comment}
+                )
             await db.commit()
         loaded = await message_repository.get_loaded(db, chat_id=chat_id, seq=seq)
         if loaded is None:

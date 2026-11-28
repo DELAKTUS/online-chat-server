@@ -66,12 +66,7 @@ class MessageCreate(MessageText):
 
 
 class MessageUpdate(MessageText):
-    @field_validator("text")
-    @classmethod
-    def _validate_not_blank(cls, value: str) -> str:
-        if not value.strip():
-            raise PydanticCustomError("message_blank", "Message cannot be empty")
-        return value
+    comment: Comment = None
 
 
 class _WithSnippet(BaseModel):
