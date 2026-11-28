@@ -98,16 +98,16 @@ def test_an_image_of_exactly_three_mib_is_stored_unchanged(tmp_path):
 
 def test_an_image_one_byte_over_three_mib_is_refused_and_leaves_nothing(tmp_path):
     with pytest.raises(UploadTooLarge) as refused:
-        store(png(IMAGE_MAX + 1), tmp_path / "blob")
+        store(png(3145729), tmp_path / "blob")
 
     assert refused.value.is_image is True
     assert not (tmp_path / "blob").exists()
 
 
 def test_a_text_file_over_three_mib_is_stored_as_octet_stream(tmp_path):
-    data = b"a" * (IMAGE_MAX + 1)
+    data = b"a" * 3145729
 
-    assert store(data, tmp_path / "blob") == ("application/octet-stream", IMAGE_MAX + 1)
+    assert store(data, tmp_path / "blob") == ("application/octet-stream", 3145729)
     assert (tmp_path / "blob").read_bytes() == data
 
 
@@ -118,7 +118,7 @@ def test_a_file_of_exactly_twenty_mib_is_stored(tmp_path):
 
 def test_a_file_one_byte_over_twenty_mib_is_refused_and_leaves_nothing(tmp_path):
     with pytest.raises(UploadTooLarge) as refused:
-        store(b"a" * (FILE_MAX + 1), tmp_path / "blob")
+        store(b"a" * 20971521, tmp_path / "blob")
 
     assert refused.value.is_image is False
     assert not (tmp_path / "blob").exists()
