@@ -137,7 +137,7 @@ export async function rereadMessages(
       cursor = page.has_more ? floor : oldestSeq;
     }
   } finally {
-    rereadUpdates.delete(chatId);
+    if (rereadUpdates.get(chatId) === updates) rereadUpdates.delete(chatId);
     for (const message of updates) patchMessage(queryClient, message);
   }
 }

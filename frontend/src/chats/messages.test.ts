@@ -114,6 +114,24 @@ describe("rereadMessages", () => {
     expect(cached()?.items.find((m) => m.seq === 2)?.text).toBe("v3");
   });
 
+  it("keeps recording edits after an overlapping re-read of the same chat finishes first", async () => {
+    seed(range(1, 5));
+    const releaseFirst = holdNextRequest();
+    const releaseSecond = holdNextRequest();
+
+    const first = rereadMessages(queryClient, 7, 1, 5);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const second = rereadMessages(queryClient, 7, 1, 5);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    releaseFirst(page(range(1, 5), false));
+    await first;
+    patchMessage(queryClient, message(2, "v3"));
+    releaseSecond(page([message(1), message(2, "v2"), message(3), message(4), message(5)], false));
+    await second;
+
+    expect(cached()?.items.find((m) => m.seq === 2)?.text).toBe("v3");
+  });
+
   it("stops without recreating a chat whose cache was removed", async () => {
     seed(range(101, 250));
     const release = holdNextRequest();
