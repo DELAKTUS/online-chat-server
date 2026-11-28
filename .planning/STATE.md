@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: Attachments
 status: executing
-stopped_at: Completed 05-07-PLAN.md
-last_updated: "2026-11-28T17:14:15.824Z"
+stopped_at: Completed 05-08-PLAN.md
+last_updated: "2026-11-28T17:19:28.507Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 05 execution started
-state_head: a47060a231672476bd9931ce475a8a17ea93ad25
+state_head: 763a928f7b7250e53b5b3cdcd26c3b0a78876b2d
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 65
+  completed_plans: 66
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 05 (Attachments) — EXECUTING
-Plan: 11 of 13
+Plan: 12 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 05 execution started
 
@@ -121,6 +121,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P06 | 9 min | 2 tasks | 5 files |
 | Phase 05 P13 | 3 min | 2 tasks | 8 files |
 | Phase 05 P07 | 8 min | 2 tasks | 7 files |
+| Phase 05 P08 | 4 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -213,6 +214,8 @@ Recent decisions affecting current work:
 - [Phase 05]: Blobs live on the named volume uploads at /data/uploads; the nginx cap is 21m on /api/ only
 - [Phase 05]: Plan check runs EXPLAIN at random_page_cost 1.1 (SET LOCAL): at the default 4.0 the planner picks scans on 10,000-row tables
 - [Phase 05]: 05-07: pending upload lives in useUpload(chatId) in ChatPage, passed to Composer as one upload prop; Attach disabled while editing (chip hidden in edit mode, D-28)
+- [Phase 05]: 05-08: running AbortController held in state so a chatId-keyed cleanup passes Biome without a suppression
+- [Phase 05]: 05-08: size pre-check checks image limit before file limit; any non-string 413 body shows the 20 MB text
 
 ### Pending Todos
 
@@ -242,6 +245,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T17:14:15.584Z
-Stopped at: Completed 05-07-PLAN.md
+Last session: 2026-11-28T17:19:28.312Z
+Stopped at: Completed 05-08-PLAN.md
 Resume file: None
