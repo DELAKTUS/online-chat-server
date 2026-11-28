@@ -41,5 +41,9 @@ async def join_refusal(db: AsyncSession, *, room: Room, user_id: int) -> str | N
     return None
 
 
+def can_see_presence(*, viewer_topics: set[str], subject_topics: set[str]) -> bool:
+    return not viewer_topics.isdisjoint(subject_topics)
+
+
 def can_leave(*, room: Room, user_id: int) -> bool:
     return room.owner_id != user_id
