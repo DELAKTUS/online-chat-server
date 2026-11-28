@@ -77,11 +77,11 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 - [x] **MSG-01**: A room member can send a message of plain or multiline UTF-8 text with emoji, up to 3 KB
 - [ ] **MSG-02**: A personal dialog works like a room with exactly two participants and the same message and attachment features, without admins
-- [ ] **MSG-03**: User can reply to a message; the reply shows the original message quoted, or a "message deleted" note when the original is gone
+- [x] **MSG-03**: User can reply to a message; the reply shows the original message quoted, or a "message deleted" note when the original is gone
 - [ ] **MSG-04**: User can edit their own message; an edited message shows a gray "edited" mark
 - [ ] **MSG-05**: User can delete their own message
 - [x] **MSG-06**: Messages are stored persistently and shown in chronological order
-- [ ] **MSG-07**: User can scroll back through old history, which loads as they scroll, and it stays usable in a chat with 10,000 or more messages
+- [x] **MSG-07**: User can scroll back through old history, which loads as they scroll, and it stays usable in a chat with 10,000 or more messages
 - [x] **MSG-08**: Messages sent while a user was offline are shown when the user next opens the application
 - [x] **MSG-09**: A sent message reaches online recipients within 3 seconds
 - [x] **MSG-10**: After a lost connection is restored, the user sees every message sent in the meantime, each exactly once
@@ -250,11 +250,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MOD-09 | Phase 6 | Pending |
 | MSG-01 | Phase 2 | Complete |
 | MSG-02 | Phase 7 | Pending |
-| MSG-03 | Phase 3 | Pending |
+| MSG-03 | Phase 3 | Complete |
 | MSG-04 | Phase 3 | Pending |
 | MSG-05 | Phase 3 | Pending |
 | MSG-06 | Phase 2 | Complete |
-| MSG-07 | Phase 3 | Pending |
+| MSG-07 | Phase 3 | Complete |
 | MSG-08 | Phase 2 | Complete |
 | MSG-09 | Phase 2 | Complete |
 | MSG-10 | Phase 2 | Complete |
