@@ -299,6 +299,18 @@ describe("handleServerEvent", () => {
     expect(queryClient.getQueryState(["chat-list"])?.isInvalidated).toBe(true);
   });
 
+  it("reloads the presence snapshot when the current user joins, not for others", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse([], 200));
+
+    handleServerEvent(queryClient, { type: "member.joined", member: member(3, "carol") }, ME);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetch).not.toHaveBeenCalled();
+
+    handleServerEvent(queryClient, { type: "member.joined", member: member(ME, "alice") }, ME);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect((vi.mocked(fetch).mock.calls[0][0] as Request).url).toMatch(/\/api\/v1\/presence\/$/);
+  });
+
   it("removes a leaving member from the members list", () => {
     queryClient.setQueryData(["members", 7], [member(2, "bob"), member(3, "carol")]);
 

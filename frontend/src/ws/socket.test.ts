@@ -2,6 +2,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Message, MessagesCache } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
+import { usePresenceStore } from "../state/presenceStore";
 import { FakeWebSocket } from "../test-setup";
 import { jsonResponse } from "../test-utils";
 import { sendTyping, startSocket, stopSocket } from "./socket";
@@ -25,9 +26,15 @@ const assign = vi.fn();
 let queryClient: QueryClient;
 let meStatus: number;
 let rereadResponse: () => Response;
+let presenceSnapshot: { user_id: number; status: string }[];
 
 const requested = () =>
   vi.mocked(fetch).mock.calls.map(([input]) => new URL((input as Request).url));
+const messageSearches = () =>
+  requested()
+    .filter((url) => url.pathname.includes("/messages"))
+    .map((url) => url.search);
+const presenceLoads = () => requested().filter((url) => url.pathname === "/api/v1/presence/");
 const meChecks = () => requested().filter((url) => url.pathname === "/api/v1/users/me");
 
 beforeEach(() => {
@@ -37,11 +44,14 @@ beforeEach(() => {
   assign.mockReset();
   meStatus = 200;
   useChatStore.setState({ status: "connecting", pending: {}, revoked: {}, arrivals: {} });
+  usePresenceStore.setState({ byUser: {} });
+  presenceSnapshot = [];
   rereadResponse = () => jsonResponse({ items: [message(1), message(2)], has_more: false }, 200);
   queryClient = new QueryClient();
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { pathname, searchParams } = new URL((input as Request).url);
     if (pathname === "/api/v1/users/me") return jsonResponse({ detail: "x" }, meStatus);
+    if (pathname === "/api/v1/presence/") return jsonResponse(presenceSnapshot, 200);
     if (pathname === "/api/v1/chats/1/messages" && searchParams.has("after_seq"))
       return jsonResponse({ items: [message(3)], has_more: false }, 200);
     if (pathname === "/api/v1/chats/1/messages" && searchParams.has("before_seq"))
@@ -109,7 +119,7 @@ describe("startSocket", () => {
     expect(queryClient.getQueryState(["members", 2])?.isInvalidated).toBe(true);
     expect(queryClient.getQueryData(["messages", 2])).toBeUndefined();
     expect(requested().filter((url) => url.pathname === "/api/v1/chats/2/messages")).toEqual([]);
-    expect(requested().map((url) => url.search)).toContain("?after_seq=2&limit=50");
+    expect(messageSearches()).toContain("?after_seq=2&limit=50");
     expect(
       queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => m.seq),
     ).toEqual([1, 2, 3]);
@@ -155,10 +165,7 @@ describe("startSocket", () => {
     connected();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(requested().map((url) => url.search)).toEqual([
-      "?after_seq=2&limit=50",
-      "?before_seq=3&limit=100",
-    ]);
+    expect(messageSearches()).toEqual(["?after_seq=2&limit=50", "?before_seq=3&limit=100"]);
     expect(
       queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => [m.seq, m.text]),
     ).toEqual([
@@ -175,7 +182,7 @@ describe("startSocket", () => {
     connected();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(requested().map((url) => url.search)).toEqual(["?after_seq=0&limit=50"]);
+    expect(messageSearches()).toEqual(["?after_seq=0&limit=50"]);
   });
 
   it("resets a chat's messages when its re-read fails", async () => {
@@ -267,6 +274,31 @@ describe("startSocket", () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(meChecks()).toHaveLength(0);
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("presence snapshot", () => {
+  const byUser = () => usePresenceStore.getState().byUser;
+
+  it("loads on every open and keeps the markers while the socket is down", async () => {
+    presenceSnapshot = [{ user_id: 2, status: "online" }];
+    const ws = connected();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(presenceLoads()).toHaveLength(1);
+    expect(byUser()).toEqual({ 2: "online" });
+
+    presenceSnapshot = [{ user_id: 3, status: "afk" }];
+    ws.drop(1006);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(byUser()).toEqual({ 2: "online" });
+
+    await vi.advanceTimersByTimeAsync(500);
+    FakeWebSocket.instances[1].open();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(presenceLoads()).toHaveLength(2);
+    expect(byUser()).toEqual({ 3: "afk" });
   });
 });
 
