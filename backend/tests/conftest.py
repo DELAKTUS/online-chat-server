@@ -51,6 +51,7 @@ def fresh_hub():
     hub.sessions.clear()
     hub.user_locks.clear()
     hub.closers.clear()
+    hub.typing_relayed.clear()
 
 
 @pytest.fixture(scope="session")

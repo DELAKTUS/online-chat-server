@@ -49,6 +49,7 @@ class Hub:
         self.sessions: defaultdict[int, set[Connection]] = defaultdict(set)
         self.user_locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
         self.closers: set[asyncio.Task[None]] = set()
+        self.typing_relayed: dict[tuple[int, int], float] = {}
 
     def subscribe(self, connection: Connection, topic: str) -> None:
         self.topics[topic].add(connection)
@@ -79,9 +80,13 @@ class Hub:
         if not self.sessions[connection.session_id]:
             del self.sessions[connection.session_id]
 
-    def publish(self, topic: str, event: ServerEvent) -> None:
+    def publish(
+        self, topic: str, event: ServerEvent, *, exclude_user_id: int | None = None
+    ) -> None:
         frame = server_event_adapter.dump_json(event).decode()
         for connection in self.topics.get(topic, ()):
+            if connection.user_id == exclude_user_id:
+                continue
             try:
                 connection.queue.put_nowait(frame)
             except asyncio.QueueFull:

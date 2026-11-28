@@ -1,14 +1,17 @@
 import asyncio
 import logging
+import time
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket
+from pydantic import ValidationError
 
 from app import policy
 from app.core.config import settings
 from app.db.base import SessionLocal
 from app.realtime.hub import Connection, hub
+from app.schemas.events import TypingSignal, TypingStarted, client_message_adapter
 from app.services.session import session_service
 
 logger = logging.getLogger(__name__)
@@ -28,6 +31,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     if session is None or token is None:
         await websocket.close()
         return
+    username = session.user.username
     connection = Connection(websocket, user_id=session.user_id, session_id=session.id)
     delay = max((session.expires_at - datetime.now(UTC)).total_seconds(), 0)
     expiry = asyncio.get_running_loop().call_later(delay, hub.close, connection, 4401)
@@ -42,8 +46,31 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     hub.subscribe(connection, f"chat:{chat_id}")
         await websocket.accept()
         connection.writer = asyncio.create_task(connection.write_loop())
-        while (await websocket.receive())["type"] != "websocket.disconnect":
-            logger.debug("Ignored client frame")
+        while (frame := await websocket.receive())["type"] != "websocket.disconnect":
+            if frame.get("text") is None:
+                continue
+            try:
+                chat_id = client_message_adapter.validate_json(frame["text"]).typing.chat_id
+            except ValidationError:
+                logger.debug("Ignored client frame")
+                continue
+            now = time.monotonic()
+            last = hub.typing_relayed.get((connection.user_id, chat_id))
+            if last is not None and now - last < settings.TYPING_RELAY_INTERVAL_SECONDS:
+                continue
+            hub.typing_relayed[(connection.user_id, chat_id)] = now
+            async with SessionLocal() as db:
+                if not await policy.can_post(db, user_id=connection.user_id, chat_id=chat_id):
+                    continue
+            hub.publish(
+                f"chat:{chat_id}",
+                TypingStarted(
+                    typing=TypingSignal(
+                        chat_id=chat_id, user_id=connection.user_id, username=username
+                    )
+                ),
+                exclude_user_id=connection.user_id,
+            )
     finally:
         expiry.cancel()
         hub.unregister(connection)

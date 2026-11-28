@@ -35,7 +35,32 @@ class MembershipRevoked(BaseModel):
     membership: MembershipRef
 
 
+class TypingSignal(BaseModel):
+    chat_id: int
+    user_id: int
+    username: str
+
+
+class TypingStarted(BaseModel):
+    type: Literal["typing.started"] = "typing.started"
+    typing: TypingSignal
+
+
 ServerEvent = Annotated[
-    MessageCreated | MemberJoined | MemberLeft | MembershipRevoked, Field(discriminator="type")
+    MessageCreated | MemberJoined | MemberLeft | MembershipRevoked | TypingStarted,
+    Field(discriminator="type"),
 ]
 server_event_adapter: TypeAdapter[ServerEvent] = TypeAdapter(ServerEvent)
+
+
+class TypingTarget(BaseModel):
+    chat_id: int = Field(ge=1, le=2147483647)
+
+
+class Typing(BaseModel):
+    type: Literal["typing"]
+    typing: TypingTarget
+
+
+ClientMessage = Annotated[Typing, Field(discriminator="type")]
+client_message_adapter: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)

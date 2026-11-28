@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     PASSWORD_HASH_CONCURRENCY: int = 4
     PASSWORD_HASH_QUEUE_LIMIT: int = 64
     LOGIN_IP_LIMIT: int = 100
+    TYPING_RELAY_INTERVAL_SECONDS: float = 2.0
 
     @property
     def bundled_inbox_url(self) -> str | None:
