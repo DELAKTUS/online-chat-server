@@ -538,15 +538,18 @@ const typingText = (names: string[]) =>
 | A10 | Anchor restore in a `requestAnimationFrame` paints without a visible one-frame flicker | Pattern 7 | Only measured positions, not frames; check by eye in UAT |
 | A11 | Phase 5 adds the attachment's file name to the quote and the comment to `MessageUpdate` (file-name quote: 03-CONTEXT D-14; `attachment.original_name`: 05-CONTEXT D-21; comment in the edit request: 05-CONTEXT D-26) | Pattern 2-3 | Phase 3 code stays text-only |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Does Phase 2's migration already add `reply_to_seq`?**
+1. **Does Phase 2's migration already add `reply_to_seq`?** RESOLVED
    - Known: S-01 lists `messages` without `reply_to_seq` in the Phase 2 carried-forward line; ARCHITECTURE.md lists it.
    - Recommendation: the Phase 3 migration adds the column and the CHECK (03-CONTEXT Integration Points); write it against Phase 2's actual head.
-2. **Where does the "at bottom" threshold sit?** (discretion)
+   - Resolution: Phase 2 did not add it: its head is `0005_create_rooms` and no backend file mentions `reply_to`. Plan 03-01 adds `backend/migrations/versions/0006_add_messages_reply_to_seq.py` (`revision = "0006"`, `down_revision = "0005"`): a nullable BigInteger `reply_to_seq` and `ck_messages_reply_to_seq` (`reply_to_seq IS NULL OR (reply_to_seq >= 1 AND reply_to_seq < seq)`), with no foreign key.
+2. **Where does the "at bottom" threshold sit?** (discretion) RESOLVED
    - Recommendation: `atBottomThreshold` about 32 px (≈1.5 rows). Probe: with the default 4 px, 10 px of scroll already counts as "reading older".
-3. **Wording of refused edit/reply** (discretion)
+   - Resolution: plan 03-03 adopts the recommendation: `MessageList.tsx` passes `atBottomThreshold={AT_BOTTOM_PX}` with `AT_BOTTOM_PX = 32`, and its must-have states "at the bottom (within 32 px)" (D-31, D-33).
+3. **Wording of refused edit/reply** (discretion) RESOLVED
    - Recommendation: show the server `detail` through the existing `errorMessage()` [VERIFIED: frontend/src/api/errors.ts] inline under the composer; 404 detail "This message no longer exists".
+   - Resolution: plan 03-04 fixes the refusal texts: "This message no longer exists" (404), "You can edit only your own messages" and "You can delete only your own messages" (403). Plan 03-08 shows a refused save's `errorMessage(error)` in a line under the composer and keeps the typed text (D-11). A reply is not refused when its original is gone: plan 03-01 answers 201 with `reply_to` null and plan 03-06 sends it (D-11). A reply that fails for any other reason (including plan 03-01's 422 "The message you are replying to does not exist") takes Phase 2's "Not sent" + Retry path, and plan 03-06 keeps `reply_to_seq` in the retried body.
 
 ## Environment Availability
 
