@@ -180,6 +180,7 @@ Plans:
   2. With two tabs open, a user shows online while either tab is in use, AFK only after more than 1 minute without interaction in every tab, and offline only after all tabs are closed
   3. Another user sees each presence change within 2 seconds
   4. A room with unread messages shows an unread indicator next to its name that clears when the user opens the room, and the browser tab title shows the number of unread messages
+**Scope note**: PRES-01 is split between Phase 4 and Phase 7. This phase marks every room member; the contacts half arrives with the contacts list in Phase 7.
 **Plans:** 9 plans
 
 Plans:
@@ -232,13 +233,14 @@ Plans:
 ### Phase 7: Friends, User Bans and Personal Dialogs
 **Goal**: Users build a friend list and chat one to one with friends, and a user-to-user ban blocks all contact and freezes the shared history
 **Depends on**: Phase 4, Phase 6
-**Requirements**: FRND-01, FRND-02, FRND-03, FRND-04, FRND-05, FRND-06, FRND-07, FRND-08, FRND-09, MSG-02, NOTF-02
+**Requirements**: FRND-01, FRND-02, FRND-03, FRND-04, FRND-05, FRND-06, FRND-07, FRND-08, FRND-09, MSG-02, NOTF-02, PRES-01
 **Success Criteria** (what must be TRUE):
   1. User sends a friend request, with optional text, to a username or from a room's member list; the recipient accepts or declines, and only acceptance makes them friends
   2. The contacts list in the sidebar shows each friend with online, AFK or offline status and an unread indicator for unread personal messages; user removes a friend from it
   3. Friends exchange personal messages in a two-person dialog with the same message and attachment features as a room and no admins; a dialog attachment is reachable only by its two participants
   4. After a user bans another, their friendship ends, the banned user can no longer send them personal messages, friend requests or room invitations, and their existing dialog stays visible to both but read-only
   5. User lifts a ban they placed
+**Scope note**: PRES-01 is split between Phase 4 and Phase 7. This phase marks every contact through the Phase 4 presence tracker and snapshot; room members shipped in Phase 4.
 **Plans**: TBD
 **UI hint**: yes
 
