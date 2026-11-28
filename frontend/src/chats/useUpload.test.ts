@@ -1,0 +1,130 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { client } from "../api/client";
+import { jsonResponse } from "../test-utils";
+import { useUpload } from "./useUpload";
+
+const FILE = new File(["hello"], "notes.txt", { type: "text/plain" });
+const STORED = { id: 51, original_name: "notes.txt", size: 5, mime: "text/plain", comment: null };
+
+const setup = () => renderHook(() => useUpload(7));
+
+describe("useUpload", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("posts once to /api/v1/attachments with chat_id and the File in the serialized form", async () => {
+    const post = vi.spyOn(client, "POST").mockReturnValue(new Promise(() => {}));
+    const { result } = setup();
+
+    act(() => {
+      void result.current.attach(FILE);
+    });
+
+    expect(post).toHaveBeenCalledTimes(1);
+    const [path, options] = post.mock.calls[0] as unknown as [
+      string,
+      { bodySerializer: () => FormData },
+    ];
+    const form = options.bodySerializer();
+    expect(path).toBe("/api/v1/attachments");
+    expect(form.get("chat_id")).toBe("7");
+    expect(form.get("file")).toBe(FILE);
+  });
+
+  it("holds the pending file with no attachment while uploading, then the answer", async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.mocked(fetch).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = setup();
+
+    act(() => {
+      void result.current.attach(FILE);
+    });
+    expect(result.current.pending).toEqual({ file: FILE, attachment: null, comment: "" });
+
+    await act(async () => answer(jsonResponse(STORED, 201)));
+
+    expect(result.current.pending?.attachment).toEqual(STORED);
+  });
+
+  it("drops the pending upload and sets the error on a 500", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ detail: "boom" }, 500));
+    const { result } = setup();
+
+    await act(() => result.current.attach(FILE));
+
+    expect(result.current.pending).toBeNull();
+    expect(result.current.error).toBe("boom");
+  });
+
+  it("sets the network error text when the request throws", async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = setup();
+
+    await act(() => result.current.attach(FILE));
+
+    expect(result.current.pending).toBeNull();
+    expect(result.current.error).toBe("Network error. Try again.");
+  });
+
+  it("clears the error on the next attach", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "boom" }, 500));
+    const { result } = setup();
+    await act(() => result.current.attach(FILE));
+    expect(result.current.error).toBe("boom");
+
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    act(() => {
+      void result.current.attach(FILE);
+    });
+
+    expect(result.current.error).toBeNull();
+  });
+
+  it("take returns the attachment id and comment and clears pending and error", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(STORED, 201));
+    const { result } = setup();
+    await act(() => result.current.attach(FILE));
+    act(() => result.current.setComment("latest"));
+
+    let taken: ReturnType<typeof result.current.take> = null;
+    act(() => {
+      taken = result.current.take();
+    });
+
+    expect(taken).toEqual({ attachment_id: 51, comment: "latest" });
+    expect(result.current.pending).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("take returns null and clears the error when nothing is pending", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ detail: "boom" }, 500));
+    const { result } = setup();
+    await act(() => result.current.attach(FILE));
+
+    let taken: ReturnType<typeof result.current.take> = null;
+    act(() => {
+      taken = result.current.take();
+    });
+
+    expect(taken).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("take returns null while the upload is still running", () => {
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    const { result } = setup();
+    act(() => {
+      void result.current.attach(FILE);
+    });
+
+    let taken: ReturnType<typeof result.current.take> = null;
+    act(() => {
+      taken = result.current.take();
+    });
+
+    expect(taken).toBeNull();
+    expect(result.current.pending?.file).toBe(FILE);
+  });
+});

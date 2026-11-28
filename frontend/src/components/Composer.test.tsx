@@ -291,6 +291,94 @@ describe("Composer", () => {
   });
 });
 
+describe("Composer attachment", () => {
+  const FILE = new File(["x".repeat(2048)], "report.pdf", { type: "application/pdf" });
+  const STORED = {
+    id: 51,
+    original_name: "report.pdf",
+    size: 2048,
+    mime: "application/pdf",
+    comment: null,
+  };
+  const uploading = (overrides: Partial<Upload> = {}) =>
+    idleUpload({ pending: { file: FILE, attachment: null, comment: "" }, ...overrides });
+  const uploaded = (overrides: Partial<Upload> = {}) =>
+    idleUpload({ pending: { file: FILE, attachment: STORED, comment: "" }, ...overrides });
+  const attachButton = () => screen.getByRole("button", { name: "Attach" }) as HTMLButtonElement;
+
+  it("shows the name, the size and Uploading… and disables Send even with text", () => {
+    const { type, send } = setup(null, undefined, uploading());
+
+    type("hi");
+
+    expect(screen.getByText("report.pdf")).toBeTruthy();
+    expect(screen.getByText("2.0 KB")).toBeTruthy();
+    expect(screen.getByText("Uploading…")).toBeTruthy();
+    expect(send.disabled).toBe(true);
+  });
+
+  it("enables Send with an empty textarea once the upload finished", () => {
+    const { send } = setup(null, undefined, uploaded());
+
+    expect(screen.queryByText("Uploading…")).toBeNull();
+    expect(send.disabled).toBe(false);
+  });
+
+  it("sends on Enter in the comment input but not on Shift+Enter", () => {
+    const { onSend } = setup(null, undefined, uploaded());
+    const comment = screen.getByPlaceholderText("Comment (optional)");
+
+    fireEvent.keyDown(comment, { key: "Enter", shiftKey: true });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(comment, { key: "Enter" });
+
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("");
+  });
+
+  it("reports comment edits to the upload", () => {
+    const setComment = vi.fn();
+    setup(null, undefined, uploaded({ setComment }));
+
+    fireEvent.change(screen.getByPlaceholderText("Comment (optional)"), {
+      target: { value: "latest" },
+    });
+
+    expect(setComment).toHaveBeenCalledExactlyOnceWith("latest");
+  });
+
+  it("renders the upload error once as an alert", () => {
+    setup(null, undefined, idleUpload({ error: "File is too large" }));
+
+    expect(screen.getByRole("alert").textContent).toBe("File is too large");
+  });
+
+  it("shows the reply target and the chip together", () => {
+    setup(REPLY, undefined, uploaded());
+
+    expect(screen.getByText("Replying to: bob")).toBeTruthy();
+    expect(screen.getByText("report.pdf")).toBeTruthy();
+  });
+
+  it("disables Attach while a file is pending, and the picker has neither accept nor multiple", () => {
+    setup(null, undefined, uploaded());
+    const picker = screen.getByLabelText("Attach file");
+
+    expect(attachButton().disabled).toBe(true);
+    expect(picker.hasAttribute("accept")).toBe(false);
+    expect(picker.hasAttribute("multiple")).toBe(false);
+  });
+
+  it("enables Attach with no pending file and starts the upload for the picked file", () => {
+    const attach = vi.fn().mockResolvedValue(undefined);
+    setup(null, undefined, idleUpload({ attach }));
+
+    fireEvent.change(screen.getByLabelText("Attach file"), { target: { files: [FILE] } });
+
+    expect(attachButton().disabled).toBe(false);
+    expect(attach).toHaveBeenCalledExactlyOnceWith(FILE);
+  });
+});
+
 describe("Composer typing signal", () => {
   afterEach(() => {
     vi.useRealTimers();
