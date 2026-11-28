@@ -214,7 +214,34 @@ Plans:
   3. A file over 20 MB or an image over 3 MB is refused with a clear message
   4. Only current room members can view or download an attachment; after the uploader leaves the room, the file stays for the others but the uploader can no longer see, download or manage it; files survive a restart
   5. The message input offers multiline text, an emoji picker, file attaching and a "replying to" chip that can be cancelled
-**Plans**: TBD
+**Plans:** 10 plans
+
+Plans:
+**Wave 1**
+- [ ] 05-01-PLAN.md — Wave 1: Pin python-multipart 0.0.34 and emoji-picker-react 5.1.4 lockfile-only; blocking human package check
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 05-02-PLAN.md — Wave 2: Tracer part 1: attachments table, upload, bind at send, attachment in every message payload, policy-checked download; binding rules and DB invariants
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 05-03-PLAN.md — Wave 3: Magic-byte classification, 3 MB / 20 MB limits while copying, name cleaning, 413 texts, inline versus attachment
+- [ ] 05-04-PLAN.md — Wave 3: Comment rules, blank text with an attachment, comment edit, file-name quote; delete keeps the file; lost access
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 05-05-PLAN.md — Wave 4: Discard of an unsent upload; startup sweep of stale uploads and orphan blobs
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 05-06-PLAN.md — Wave 5: uploads volume, nginx 21m, 413 rule row; compose smoke incl. survival across down and up; EXPLAIN with attachments
+- [ ] 05-07-PLAN.md — Wave 5: Tracer part 2: Attach, upload chip with comment, send, image box and file box in every row
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 05-08-PLAN.md — Wave 6: Chip x (abort or discard), chat-switch abort, size pre-check, 413 mapping, comment size check
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 05-09-PLAN.md — Wave 7: Paste a file (pasted names), drop zone with overlay, window drop guard
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 05-10-PLAN.md — Wave 8: Emoji picker at the caret; comment in edit mode; pending upload during an edit
 **UI hint**: yes
 
 ### Phase 6: Private Rooms and Moderation
