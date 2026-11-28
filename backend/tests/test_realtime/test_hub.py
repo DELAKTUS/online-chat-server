@@ -170,6 +170,32 @@ async def test_revoke_membership_tells_the_leaver_and_the_rest_and_drops_the_top
     assert hub.topics["chat:7"] == {member}
 
 
+async def test_revoke_membership_for_a_deleted_room_sends_no_member_left(hub):
+    member = connect(hub, user_id=1, session_id=1)
+    rest = connect(hub, user_id=2, session_id=2)
+    hub.subscribe(member, "chat:7")
+    hub.subscribe(rest, "chat:7")
+
+    await hub.revoke_membership(1, 7, MembershipCause.deleted)
+
+    assert frames(member) == [
+        {"type": "membership.revoked", "membership": {"chat_id": 7, "cause": "deleted"}}
+    ]
+    assert frames(rest) == []
+    assert hub.topics["chat:7"] == {rest}
+
+
+async def test_revoke_membership_for_a_ban_still_sends_member_left(hub):
+    banned = connect(hub, user_id=1, session_id=1)
+    rest = connect(hub, user_id=2, session_id=2)
+    hub.subscribe(banned, "chat:7")
+    hub.subscribe(rest, "chat:7")
+
+    await hub.revoke_membership(1, 7, MembershipCause.banned)
+
+    assert frames(rest) == [{"type": "member.left", "member": {"chat_id": 7, "user_id": 1}}]
+
+
 async def test_revoke_membership_unsubscribes_open_sockets_before_waiting_for_the_user_lock(hub):
     banned = connect(hub, user_id=1, session_id=1)
     hub.subscribe(banned, "chat:7")
