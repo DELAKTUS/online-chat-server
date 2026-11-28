@@ -38,6 +38,8 @@ const member = (userId: number, username: string): Member => ({
 const chat = (chatId: number, name: string) => ({
   chat_id: chatId,
   kind: "room",
+  last_read_seq: 0,
+  unread_count: 0,
   room: {
     chat_id: chatId,
     name,
@@ -267,6 +269,67 @@ describe("handleServerEvent", () => {
       mergeIntoCache(queryClient, 8, [{ ...message(1), chat_id: 8 }]);
 
       expect(queryClient.getQueryData<MessagesCache>(["messages", 8])?.items).toHaveLength(1);
+    });
+  });
+
+  describe("unread counts", () => {
+    const unread = () =>
+      queryClient
+        .getQueryData<{ chat_id: number; unread_count: number; last_read_seq: number }[]>([
+          "chat-list",
+        ])
+        ?.find((c) => c.chat_id === 8);
+    const inChat8 = (seq: number, authorId: number) => ({
+      ...message(seq),
+      chat_id: 8,
+      author_id: authorId,
+    });
+
+    beforeEach(() => {
+      queryClient.setQueryData(["chat-list"], [chat(8, "other")]);
+    });
+
+    it("raises the count for another user's message and not for the viewer's own", () => {
+      handleServerEvent(queryClient, { type: "message.created", message: inChat8(1, 2) }, ME);
+      expect(unread()?.unread_count).toBe(1);
+
+      handleServerEvent(queryClient, { type: "message.created", message: inChat8(2, ME) }, ME);
+      expect(unread()?.unread_count).toBe(1);
+    });
+
+    it("leaves the count on message.updated", () => {
+      handleServerEvent(queryClient, { type: "message.created", message: inChat8(1, 2) }, ME);
+
+      handleServerEvent(queryClient, { type: "message.updated", message: inChat8(1, 2) }, ME);
+
+      expect(unread()?.unread_count).toBe(1);
+    });
+
+    it("lowers the count when an unread message is deleted", () => {
+      handleServerEvent(queryClient, { type: "message.created", message: inChat8(1, 2) }, ME);
+
+      handleServerEvent(
+        queryClient,
+        { type: "message.deleted", message: { chat_id: 8, seq: 1, author_id: 2 } },
+        ME,
+      );
+
+      expect(unread()?.unread_count).toBe(0);
+    });
+
+    it("sets the cursor and the count from read_state.updated", () => {
+      handleServerEvent(queryClient, { type: "message.created", message: inChat8(1, 2) }, ME);
+
+      handleServerEvent(
+        queryClient,
+        {
+          type: "read_state.updated",
+          read_state: { chat_id: 8, last_read_seq: 12, unread_count: 0 },
+        },
+        ME,
+      );
+
+      expect(unread()).toMatchObject({ last_read_seq: 12, unread_count: 0 });
     });
   });
 
