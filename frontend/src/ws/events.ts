@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "../api/schema";
 import { mergeIntoCache, messagesKey, patchMessage, removeMessage } from "../chats/messages";
+import { applyReadState, countUnreadArrival, countUnreadRemoval } from "../chats/unread";
 import { useChatStore } from "../state/chatStore";
 import { refreshPresence, usePresenceStore } from "../state/presenceStore";
 
@@ -12,6 +13,7 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
   switch (event.type) {
     case "message.created":
       mergeIntoCache(queryClient, event.message.chat_id, [event.message]);
+      countUnreadArrival(queryClient, event.message, userId);
       useChatStore.getState().noteArrival(event.message.chat_id);
       if (event.message.author_id !== null)
         useChatStore.getState().clearTyping(event.message.chat_id, event.message.author_id);
@@ -26,6 +28,10 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
       break;
     case "message.deleted":
       removeMessage(queryClient, event.message.chat_id, event.message.seq);
+      countUnreadRemoval(queryClient, event.message, userId);
+      break;
+    case "read_state.updated":
+      applyReadState(queryClient, event.read_state);
       break;
     case "presence.changed":
       usePresenceStore.getState().apply(event.presence);
