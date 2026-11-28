@@ -90,8 +90,8 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 ### Attachments
 
 - [x] **ATT-01**: User can attach images and files of any type to a message with an upload button
-- [ ] **ATT-02**: User can attach an image or file by pasting it into the message input
-- [ ] **ATT-03**: User can attach a file by dragging it onto the chat
+- [x] **ATT-02**: User can attach an image or file by pasting it into the message input
+- [x] **ATT-03**: User can attach a file by dragging it onto the chat
 - [ ] **ATT-04**: An attachment keeps its original file name, and the sender can add an optional comment to it
 - [x] **ATT-05**: A file larger than 20 MB or an image larger than 3 MB is refused with a clear message
 - [x] **ATT-06**: An attachment can be viewed or downloaded only by current members of its room or the two participants of its personal dialog
@@ -260,8 +260,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MSG-10 | Phase 2 | Complete |
 | MSG-11 | Phase 3 | Complete |
 | ATT-01 | Phase 5 | Complete |
-| ATT-02 | Phase 5 | Pending |
-| ATT-03 | Phase 5 | Pending |
+| ATT-02 | Phase 5 | Complete |
+| ATT-03 | Phase 5 | Complete |
 | ATT-04 | Phase 5 | Pending |
 | ATT-05 | Phase 5 | Complete |
 | ATT-06 | Phase 5 | Complete |
