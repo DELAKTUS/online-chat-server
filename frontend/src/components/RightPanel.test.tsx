@@ -59,6 +59,7 @@ function mockApi(
     }
     if (pathname === "/api/v1/presence/") return jsonResponse([], 200);
     if (pathname === "/api/v1/invitations/") return jsonResponse([], 200);
+    if (pathname === "/api/v1/rooms/7/invitations") return jsonResponse({}, 201);
     if (pathname === "/api/v1/chats/") return jsonResponse([chatOf(visibility)], 200);
     if (pathname === "/api/v1/chats/7/members") {
       return left
@@ -295,6 +296,33 @@ describe("RightPanel manage room", () => {
     renderPanel(MEMBERS, "public", { me: CARL });
     await screen.findByText("Members (4)");
     expect(screen.queryByRole("button", { name: "Manage room" })).toBeNull();
+  });
+});
+
+describe("RightPanel invite user", () => {
+  it("opens the invite form for a plain member of a private room", async () => {
+    renderPanel(MEMBERS, "private", { me: CARL });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Invite user" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite user" });
+    fireEvent.change(within(dialog).getByLabelText("Invite by username"), {
+      target: { value: "Dave" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send invite" }));
+
+    expect(await within(dialog).findByText("Invitation sent to dave.")).toBeTruthy();
+    const [request] = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => input as Request)
+      .filter((call) => call.url.endsWith("/api/v1/rooms/7/invitations"));
+    expect(await request.json()).toEqual({ username: "dave" });
+  });
+
+  it("shows no invite button on a public room", async () => {
+    renderPanel(MEMBERS, "public", { me: CARL });
+    await screen.findByText("Members (4)");
+
+    expect(screen.queryByRole("button", { name: "Invite user" })).toBeNull();
   });
 });
 

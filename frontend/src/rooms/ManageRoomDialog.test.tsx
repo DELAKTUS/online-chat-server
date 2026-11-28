@@ -43,6 +43,7 @@ type Handlers = {
   visibility?: "public" | "private";
   put?: (request: Request) => Response | Promise<Response>;
   deleteRoom?: () => Response;
+  invite?: (request: Request) => Response | Promise<Response>;
 };
 
 function mockApi(
@@ -56,6 +57,7 @@ function mockApi(
     visibility = "public",
     put = async (request) => jsonResponse({ ...room, visibility, ...(await request.json()) }, 200),
     deleteRoom = () => new Response(null, { status: 204 }),
+    invite = () => jsonResponse({}, 201),
   }: Handlers = {},
 ) {
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -78,6 +80,8 @@ function mockApi(
       );
     }
     if (pathname === "/api/v1/chats/7/members") return jsonResponse(members, 200);
+    if (request.method === "POST" && pathname === "/api/v1/rooms/7/invitations")
+      return invite(request);
     if (request.method === "PUT" && pathname === "/api/v1/rooms/7") return put(request);
     if (request.method === "DELETE" && pathname === "/api/v1/rooms/7") return deleteRoom();
     if (request.method === "GET" && pathname === "/api/v1/rooms/7/bans") return bans(request);
@@ -567,6 +571,76 @@ describe("Banned users tab", () => {
   });
 });
 
+describe("Invitations tab", () => {
+  const inviteRequests = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => input as Request)
+      .filter((request) => request.url.endsWith("/api/v1/rooms/7/invitations"));
+  const openInvitations = async (handlers: Handlers = {}, me = ALICE) => {
+    renderPanel(MEMBERS, me, { visibility: "private", ...handlers });
+    const dialog = await openDialog();
+    openTab(dialog, "Invitations");
+    return dialog;
+  };
+  const field = (dialog: HTMLElement) =>
+    within(dialog).getByLabelText("Invite by username") as HTMLInputElement;
+
+  it("lists the five tabs to the owner and the first four to a non-owner admin", async () => {
+    renderPanel(MEMBERS, ALICE, { visibility: "private" });
+    let dialog = await openDialog();
+    expect(
+      within(dialog)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Members", "Admins", "Banned users", "Invitations", "Settings"]);
+    cleanup();
+
+    renderPanel(MEMBERS, BOB, { visibility: "private" });
+    dialog = await openDialog();
+    expect(
+      within(dialog)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Members", "Admins", "Banned users", "Invitations"]);
+  });
+
+  it("lowercases the name, sends it, clears the field and confirms", async () => {
+    const dialog = await openInvitations();
+
+    fireEvent.change(field(dialog), { target: { value: "Bob" } });
+    expect(field(dialog).value).toBe("bob");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send invite" }));
+
+    expect(await within(dialog).findByText("Invitation sent to bob.")).toBeTruthy();
+    expect(field(dialog).value).toBe("");
+    expect(inviteRequests()).toHaveLength(1);
+    expect(await inviteRequests()[0].json()).toEqual({ username: "bob" });
+  });
+
+  it("shows a refusal under the field and keeps the typed name", async () => {
+    const dialog = await openInvitations({
+      invite: () => jsonResponse({ detail: 'No user named "bob"' }, 404),
+    });
+
+    fireEvent.change(field(dialog), { target: { value: "bob" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send invite" }));
+
+    expect(await within(dialog).findByText('No user named "bob"')).toBeTruthy();
+    expect(field(dialog).value).toBe("bob");
+    expect(within(dialog).queryByText("Invitation sent to bob.")).toBeNull();
+  });
+
+  it("points a public room to the catalog and offers no field", async () => {
+    renderPanel(MEMBERS);
+    const dialog = await openDialog();
+    openTab(dialog, "Invitations");
+
+    expect(within(dialog).getByText("Public rooms are joined from the catalog.")).toBeTruthy();
+    expect(within(dialog).queryByLabelText("Invite by username")).toBeNull();
+  });
+});
+
 describe("Settings tab", () => {
   const triggers = (dialog: HTMLElement) =>
     within(dialog)
@@ -575,12 +649,12 @@ describe("Settings tab", () => {
   it("shows Settings last to the owner and not to a non-owner admin", async () => {
     renderPanel(MEMBERS);
     let dialog = await openDialog();
-    expect(triggers(dialog)).toEqual(["Members", "Admins", "Banned users", "Settings"]);
+    expect(triggers(dialog)).toEqual(["Members", "Admins", "Banned users", "Invitations", "Settings"]);
     cleanup();
 
     renderPanel(MEMBERS, BOB);
     dialog = await openDialog();
-    expect(triggers(dialog)).toEqual(["Members", "Admins", "Banned users"]);
+    expect(triggers(dialog)).toEqual(["Members", "Admins", "Banned users", "Invitations"]);
   });
 
   it("starts from the room, lowercases the name and saves all three fields in one PUT", async () => {
