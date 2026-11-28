@@ -1,10 +1,14 @@
 ---
 phase: 03-message-actions-and-history
-reviewed: 2026-11-28T03:20:00Z
+reviewed: 2026-11-28T03:40:00Z
 depth: standard
-files_reviewed: 43
+files_reviewed: 50
 files_reviewed_list:
+  - backend/app/api/dependencies.py
+  - backend/app/api/v1/endpoints/chats.py
   - backend/app/api/v1/endpoints/messages.py
+  - backend/app/api/v1/endpoints/rooms.py
+  - backend/app/api/v1/endpoints/sessions.py
   - backend/app/core/config.py
   - backend/app/main.py
   - backend/app/models/message.py
@@ -17,8 +21,10 @@ files_reviewed_list:
   - backend/app/services/message.py
   - backend/migrations/versions/0006_add_messages_reply_to_seq.py
   - backend/tests/conftest.py
+  - backend/tests/test_api/test_id_bounds.py
   - backend/tests/test_api/test_messages.py
   - backend/tests/test_openapi.py
+  - backend/tests/test_realtime/test_hub.py
   - backend/tests/test_realtime/test_typing.py
   - backend/tests/test_realtime/test_ws.py
   - backend/tests/test_repositories/test_message.py
@@ -49,116 +55,73 @@ files_reviewed_list:
   - scripts/ws_smoke.py
 findings:
   critical: 0
-  warning: 4
-  info: 5
-  total: 9
-  necessity: 1
+  warning: 3
+  info: 1
+  total: 4
+  necessity: 0
 status: issues_found
 ---
 
 # Phase 3: Code Review Report
 
-**Reviewed:** 2026-11-28T03:20:00Z
+**Reviewed:** 2026-11-28T03:40:00Z
 **Depth:** standard
-**Files Reviewed:** 43
+**Files Reviewed:** 50
 **Status:** issues_found
 
 ## Summary
 
-Reviewed the Phase 3 backend (messages endpoint/service/repository, policy, hub, ws typing relay, schemas, migration 0006) and frontend (message list, composer, actions menu, store, socket reconnect, re-read) plus tests and scripts. The core logic is sound: row locks on edit/delete, keyset history, reply quotes in one SELECT, deleted-message tombstones and the held-range re-read all trace correctly against the code. No critical issues found. The main defects are an unbounded server-side throttle map keyed by client-supplied chat ids, a module-level re-read buffer that overlapping reconnects clobber, an ephemeral typing event that can disconnect slow clients, and a stale-closure in the edit save path. The six open Phase 2 info items were not repeated. necessity-review.md was read.
+Re-review after the round 1 and round 2 fixes. All recorded rulings were checked in the code and hold: the subscription pre-filter and `droppable` publish, the identity check in the reread `finally`, the stale-target clear in `save`, the `RowId`/`Seq` path types and `le=MAX_SEQ` on the cursors, and the delete-dialog reset on a chat switch. `frontend/src/api/schema.d.ts` was regenerated from the live OpenAPI document and matches. Authorization on edit, delete and history is scoped by `chat_id` and membership, and the reply quote join is bound to the same `chat_id`.
+
+The open point from the rulings is confirmed as a defect: an offset above the BIGINT range answers 500 (WR-01). Two further issues remain in the code as it is now.
 
 ## Warnings
 
-### WR-01: Typing throttle map grows without bound and is written before authorization
+### WR-01: `skip` has no upper bound, a value of 2^63 or more answers 500
 
-**File:** `backend/app/realtime/ws.py:57-64`, `backend/app/realtime/hub.py:52`
-**Issue:** `hub.typing_relayed[(user_id, chat_id)] = now` is recorded before the `can_post` check. `chat_id` is any int in 1..2147483647 from the client frame (`TypingTarget`), so one authenticated socket can add an unbounded number of keys by sending frames with distinct chat ids. Nothing ever deletes entries: `Hub.unregister` does not touch the dict, so every (user, chat) pair also lives until process restart. The same loop opens a DB session and runs a membership query for every frame whose chat id is new, because the throttle is keyed per chat and therefore never throttles a chat-id sweep. This is an authenticated memory and DB-load amplification on the single in-memory worker.
-**Fix:** Keep the throttle on the connection and authorize from the subscriptions the connection already holds (they are the output of `policy.readable_chat_ids`/`subscribe_user`):
+**File:** `backend/app/api/v1/endpoints/rooms.py:44`, `backend/app/api/v1/endpoints/sessions.py:15`
+**Issue:** `skip: int = Query(0, ge=0)` is passed to `.offset(skip)` (`repositories/room.py:41`, `repositories/user_session.py:39`). Verified against the project's Postgres 18 through the backend container with the same SQLAlchemy and psycopg stack: `OFFSET 2**63-1` returns an empty page, `OFFSET 2**63` and `10**30` raise `psycopg.errors.NumericValueOutOfRange: bigint out of range` (`DataError`). The app has no handler for it, so `GET /api/v1/rooms/?skip=9223372036854775808` and `GET /api/v1/sessions/?skip=...` answer 500 for any signed-in user. This is the same class of defect as round 2 WR-01, left open on the offset parameter, and `test_id_bounds.py` has no case for it. The rule file also requires a validator with `ge=`/`le=` on every numeric query param.
+**Fix:**
 ```python
-# Connection.__init__
-self.typing_sent: dict[int, float] = {}
-
-# ws.py loop
-if f"chat:{chat_id}" not in connection.topics:
-    continue
-last = connection.typing_sent.get(chat_id)
-if last is not None and now - last < settings.TYPING_RELAY_INTERVAL_SECONDS:
-    continue
-connection.typing_sent[chat_id] = now
-hub.publish(...)
+from app.schemas.message import MAX_SEQ
+skip: int = Query(0, ge=0, le=MAX_SEQ),
 ```
-This bounds the map to the chats the user belongs to, frees it on disconnect, removes the per-frame DB session, and lets `Hub.typing_relayed` and its `fresh_hub` reset go. If the policy call must stay, at minimum record the timestamp only after `can_post` passes and delete the user's keys in `Hub.unregister`.
+Apply it in both endpoints (or define one shared `Offset` alias next to `RowId` in `app/api/dependencies.py`), and add `("GET", "/api/v1/rooms/", {"skip": BIGINT_OVER})` and the sessions equivalent to `test_id_bounds.py` expecting 422.
 
-### WR-02: Overlapping re-reads clobber the shared `rereadUpdates` buffer and lose edits
+### WR-02: A committed edit answers 500 when the message is deleted before the re-read
 
-**File:** `frontend/src/chats/messages.ts:12, 114-142`
-**Issue:** `rereadUpdates` is a module-level `Map<chatId, Message[]>` holding one buffer per chat. `socket.ts:onopen` starts `resyncMessages` then `rereadMessages` for every active chat on every (re)connect; a flapping connection starts a second re-read for the same chat while the first is still paging. The second call does `rereadUpdates.set(chatId, updates2)`, replacing the first buffer; when the first call finishes, its `finally` runs `rereadUpdates.delete(chatId)`, removing the second call's buffer. From then on `patchMessage` no longer records edits, and the second re-read replays an incomplete list, so an edit that arrives mid-reread can be overwritten by a stale page and the UI keeps the old text until reload. Both calls also write overlapping ranges concurrently.
-**Fix:** Allow one re-read per chat at a time. Track the in-flight promise and reuse or skip:
-```ts
-const rereads = new Map<number, Promise<void>>();
-// resyncOpenChats: if (rereads.has(chatId)) skip, otherwise
-// rereads.set(chatId, run().finally(() => rereads.delete(chatId)));
-```
-or have `finally` delete the key only when `rereadUpdates.get(chatId) === updates`.
-
-### WR-03: A dropped typing event closes the client's socket
-
-**File:** `backend/app/realtime/hub.py:83-93`, `backend/app/realtime/ws.py:65-73`
-**Issue:** `Hub.publish` treats `asyncio.QueueFull` as fatal for every event type (`close(connection, 1013)`). Phase 3 adds `typing.started`, the only purely ephemeral, loss-tolerant event, to the same queue (maxsize 256). In a busy room (up to 1000 members, one relay per typist per 2 s) a briefly slow reader fills the queue with typing frames and gets disconnected, which triggers the reconnect, resync and held-range re-read on the client, in turn producing more load. Dropping a typing hint costs nothing; dropping a message must still force a resync.
-**Fix:** Let publish skip droppable events when the queue is full:
+**File:** `backend/app/services/message.py:79-82` (also `:50-51`)
+**Issue:** In `edit_message` the changed path commits, which releases the `FOR UPDATE` lock, and then reads the message again with `get_loaded`. A delete of the same message from the author's second tab that was waiting on that lock runs and commits in between, so `get_loaded` returns `None` and `assert loaded is not None` raises `AssertionError`. The client gets a 500 for an edit that was written, and no `message.updated` is published. The unchanged path is safe because it still holds the lock. The same bare `assert` in `send` guards a read of a row that the same transaction just wrote, so it can only fail on a chat deletion. An `assert` is also stripped under `python -O`, so it is not a reliable guard.
+**Fix:**
 ```python
-except asyncio.QueueFull:
-    if not isinstance(event, TypingStarted):
-        self.close(connection, 1013)
+loaded = await message_repository.get_loaded(db, chat_id=chat_id, seq=seq)
+if loaded is None:
+    raise HTTPException(status_code=404, detail="This message no longer exists")
 ```
-(or add a `droppable` parameter), and add a test that a full queue plus a typing event leaves the connection open.
+Use it in `edit_message`, and add a service test that deletes the row between the commit and the re-read.
 
-### WR-04: Edit save resolves against a stale target and can cancel the user's newer reply/edit; Save is not guarded against double submit
+### WR-03: Typing names of a chat that is not on screen are never pruned and show up stale when it is opened
 
-**File:** `frontend/src/pages/ChatPage.tsx:111-120`, `frontend/src/components/Composer.tsx:50-55`
-**Issue:** `save` awaits the PATCH and then calls `setTarget(null)` unconditionally. If the user clicks Reply (or Edit) on another message while the request is in flight, the newer target is wiped when the first save resolves. Meanwhile `Composer.send` has no in-flight guard in edit mode, so a double Enter or double click sends two PATCHes (the second is a server-side no-op, but both then call `patchMessage`/`setTarget(null)`). Related: if the message being edited or replied to is deleted (own delete, or a `message.deleted` event), the composer stays in "Editing message"/"Replying to" mode for a row that no longer exists; the user only learns on save ("This message no longer exists") or, for a reply, the sent message is stored with a tombstoned quote.
-**Fix:** Capture the target before awaiting and clear only if it is still current, and disable Save while saving:
-```ts
-const editing = target;
-...
-setTarget((current) => (current === editing ? null : current));
+**File:** `frontend/src/components/TypingLine.tsx:17-24`, `frontend/src/state/chatStore.ts:96-104`
+**Issue:** The server relays `typing.started` for every chat the user is subscribed to, and `handleServerEvent` stores it for each one. `pruneTyping` runs only from the interval of a mounted `TypingLine` for that chat, so entries of all other chats keep their expired `expiresAt`. The component renders `typists` without checking `expiresAt`, and the interval first fires 1 s after mount. Opening a chat in which someone typed minutes ago therefore shows "alice is typing…" for up to a second, and the entries of chats the user never opens stay in the store for the life of the page. `TypingLine.test.tsx` does not cover mounting with an expired entry.
+**Fix:** Prune on mount and on chat change, and drop expired entries when a new one is stored:
+```tsx
+useEffect(() => {
+  useChatStore.getState().pruneTyping(chatId, Date.now());
+}, [chatId]);
 ```
-Keep a `saving` flag in `Composer` (disable button, ignore Enter), and clear the target in `removeMessage`'s caller when `target.seq` equals the deleted seq.
+and in `noteTyping`, build `next` from `current.filter((typist) => typist.expiresAt > now)`. Add a test that mounts `TypingLine` with an entry whose `expiresAt` is in the past and expects an empty line.
 
 ## Info
 
-### IN-01: Reply to a deleted message is accepted; the 422 only covers future seqs
+### IN-01: Publish order of concurrent edits is not tied to commit order
 
-**File:** `backend/app/services/message.py:28-32`
-**Issue:** The check `reply_to_seq >= seq` rejects only seqs that were never allocated. A seq whose row was deleted passes (migration constraint `reply_to_seq < seq` also allows it), so the message is stored with a quote that is permanently "message deleted", while the error text claims the replied-to message "does not exist". The frontend renders it deliberately, but the server contract is inconsistent with its own error message and the race (user clicks Reply, author deletes, user sends) yields a dangling reply.
-**Fix:** Either look the parent up (`message_repository.get` scoped by `chat_id, seq`) and 422 when missing, or document the tombstone behavior and drop the misleading message.
-
-### IN-02: Membership is checked two or three times per edit/delete, and edit/delete policies are identical (necessity)
-
-**File:** `backend/app/services/message.py:63-71, 93-102`, `backend/app/policy.py:20-29`
-**Issue:** `edit_message` calls `policy.can_read_chat` and then `policy.can_edit_message`, which calls `can_post`, which calls `can_read_chat` again with the same `(user_id, chat_id)`: two identical `exists` queries in one transaction (the same applies to delete). `can_edit_message` and `can_delete_message` have byte-identical bodies. The first check exists only to choose 403-before-404 for a non-member, but the second is then unreachable as a deciding check for that case. Rests on judgment (policy functions may diverge later). **Category:** necessity
-**Fix:** Keep the explicit membership check in the service and make the policies only compare `author_id == user_id`, or drop the early `can_read_chat` and let `can_edit_message` decide (404 vs 403 ordering then changes for non-members). Merge the two identical policies until their rules differ (K010).
-
-### IN-03: Typing entries are only pruned while the chat's `TypingLine` is mounted
-
-**File:** `frontend/src/components/TypingLine.tsx:14-22`, `frontend/src/state/chatStore.ts:95-101`
-**Issue:** `pruneTyping` runs on a 1 s interval only for the mounted chat. Typists noted for other chats (and for a chat after `membership.revoked`) are never pruned. Returning to a chat renders the expired names ("X is typing…") for up to one second before the first tick, and an entry for a revoked chat lives forever.
-**Fix:** Call `pruneTyping(chatId, Date.now())` at the start of the effect (before `setInterval`) and clear `typing[chatId]` in the `membership.revoked` branch.
-
-### IN-04: `deleted` tombstone list is never cleared and is scanned linearly
-
-**File:** `frontend/src/state/chatStore.ts:62-68`, `frontend/src/chats/messages.ts:37-38, 51, 122-124`
-**Issue:** `markDeleted` appends every deleted seq for the session and nothing resets it on `membership.revoked`/leave (`removeQueries` clears the cache but not `deleted`, `pending`, `arrivals`). Each merge does `gone.includes` per message, so cost grows with deletions seen. Seqs are never reused so correctness holds, but the state is leaked and the stale `pending` failed rows would reappear if the user rejoins the room.
-**Fix:** Store `deleted` as `Set<number>` per chat (or only keep seqs still relevant to an in-flight fetch) and clear `deleted`, `pending`, `arrivals` and `typing` for the chat in the `membership.revoked` handler and in `LeaveRoom.onSuccess`.
-
-### IN-05: `fetchMessagePage` and the delete mutation test `error` for truthiness
-
-**File:** `frontend/src/chats/messages.ts:87-91`, `frontend/src/pages/ChatPage.tsx:56-59, 113-117`
-**Issue:** openapi-fetch returns the raw response text as `error` for a non-2xx response, which is the empty string for an empty body (some proxy or 5xx responses). `if (error)` is then false, `data` is `undefined`, and callers crash on `page.items`/`data` (TypeError) instead of surfacing an `HttpError`; the DELETE path would show success and drop the message locally while it still exists on the server.
-**Fix:** Test `!response.ok` instead of `error`.
+**File:** `backend/app/services/message.py:79-90`, `frontend/src/chats/messages.ts:50-65`
+**Issue:** After `commit`, each edit re-reads the row and publishes with no lock held. Two edits of one message from two tabs of the same author can commit as A then B, but publish as B then A, because the re-reads and publishes interleave. `patchMessage` overwrites unconditionally, so other clients can end on the older text until the next reconnect re-read. The window is narrow and rests on a judgment about timing, so it is Info.
+**Fix:** Have `patchMessage` ignore an event whose `edited_at` is older than the cached message's, or publish before the commit lock is released.
 
 ---
 
-_Reviewed: 2026-11-28T03:20:00Z_
+_Reviewed: 2026-11-28T03:40:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
