@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Message, mergeMessages, resyncMessages } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
 import { jsonResponse, renderAt, sentRequest } from "../test-utils";
+import { handleServerEvent } from "../ws/events";
 import ChatPage from "./ChatPage";
 
 const ME = { id: 1, email: "a@x.com", username: "alice" };
@@ -53,6 +54,7 @@ type Page = { items: unknown[]; has_more: boolean };
 
 type Post = (request: Request) => Response | Promise<Response>;
 type Patch = (request: Request) => Response | Promise<Response>;
+type Remove = (request: Request) => Response | Promise<Response>;
 
 function renderChat(
   pages: (query: URLSearchParams) => Page | Response | Promise<Page | Response>,
@@ -63,6 +65,9 @@ function renderChat(
   patch: Patch = () => {
     throw new Error("unexpected PATCH");
   },
+  remove: Remove = () => {
+    throw new Error("unexpected DELETE");
+  },
 ) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { url } = input as Request;
@@ -70,6 +75,8 @@ function renderChat(
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
     if (pathname === "/api/v1/chats/8/messages") return jsonResponse(quiet, 200);
+    if ((input as Request).method === "DELETE" && pathname.startsWith("/api/v1/chats/7/messages/"))
+      return remove(input as Request);
     if ((input as Request).method === "PATCH" && pathname.startsWith("/api/v1/chats/7/messages/"))
       return patch(input as Request);
     if (pathname === "/api/v1/chats/7/messages") {
@@ -126,7 +133,7 @@ const compose = (text: string) => {
 
 beforeEach(() => {
   localStorage.clear();
-  useChatStore.setState({ pending: {}, revoked: {}, status: "connecting" });
+  useChatStore.setState({ pending: {}, revoked: {}, deleted: {}, status: "connecting" });
   HTMLElement.prototype.scrollBy = vi.fn();
 });
 
@@ -812,6 +819,7 @@ describe("ChatPage edit", () => {
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
       "Reply",
       "Edit",
+      "Delete",
     ]);
   });
 
@@ -895,6 +903,131 @@ describe("ChatPage edit", () => {
     await choose(/mine/, "Edit");
     expect(await screen.findByText("Editing message")).toBeTruthy();
     expect(screen.queryByText("Replying to: bob")).toBeNull();
+  });
+});
+
+describe("ChatPage delete", () => {
+  const original = message(1, "hello", at("09:05"));
+  const conversation = (query: URLSearchParams) =>
+    query.has("after_seq")
+      ? quiet
+      : {
+          items: [
+            original,
+            message(2, "mine", at("09:06"), "alice"),
+            {
+              ...message(3, "agreed", at("09:07")),
+              reply_to_seq: 1,
+              reply_to: {
+                seq: 1,
+                author_id: 2,
+                author: original.author,
+                snippet: "hello",
+              },
+            },
+          ],
+          has_more: false,
+        };
+  const chooseDelete = async (text: RegExp) => {
+    const row = (await rowOf(text)).parentElement as HTMLElement;
+    const trigger = await within(row).findByRole("button", { name: "Message actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  };
+  const confirm = async () =>
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+  const removals = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([request]) => request as Request)
+      .filter((request) => request.method === "DELETE");
+  const accept = () => new Response(null, { status: 204 });
+
+  it("offers Delete on the viewer's own message and not on another user's", async () => {
+    renderChat(conversation);
+
+    const row = (await rowOf(/bob: hello/)).parentElement as HTMLElement;
+    const trigger = await within(row).findByRole("button", { name: "Message actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Reply",
+    ]);
+  });
+
+  it("opens Delete message? with Cancel focused, and Cancel sends nothing", async () => {
+    renderChat(conversation);
+
+    await chooseDelete(/mine/);
+
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete message?" });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" })),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByText(/mine/)).toBeTruthy();
+    expect(removals()).toEqual([]);
+  });
+
+  it("sends DELETE on confirm, closes the dialog and removes the row", async () => {
+    renderChat(conversation, [CHAT], undefined, undefined, accept);
+    await chooseDelete(/mine/);
+
+    await confirm();
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.queryByText(/mine/)).toBeNull();
+    const [request] = removals();
+    expect(new URL(request.url).pathname).toBe("/api/v1/chats/7/messages/2");
+  });
+
+  it("keeps the dialog open and shows the server's reason on failure", async () => {
+    renderChat(conversation, [CHAT], undefined, undefined, () =>
+      jsonResponse({ detail: "This message no longer exists" }, 404),
+    );
+    await chooseDelete(/mine/);
+
+    await confirm();
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(await within(dialog).findByText("This message no longer exists")).toBeTruthy();
+    expect(screen.getByText(/mine/)).toBeTruthy();
+  });
+
+  it("keeps the reply chip when its original is deleted and still sends reply_to_seq", async () => {
+    const queryClient = renderChat(conversation, [CHAT], () => new Promise(() => {}));
+    const row = (await rowOf(/bob: hello/)).parentElement as HTMLElement;
+    const trigger = await within(row).findByRole("button", { name: "Message actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Reply" }));
+    await screen.findByText("Replying to: bob");
+
+    act(() =>
+      handleServerEvent(
+        queryClient,
+        { type: "message.deleted", message: { chat_id: 7, seq: 1, author_id: 2 } },
+        1,
+      ),
+    );
+
+    await waitFor(() => expect(screen.queryByText(/bob: hello/)).toBeNull());
+    expect(screen.getAllByText("> message deleted")).toHaveLength(1);
+    expect(screen.getByText("Replying to: bob")).toBeTruthy();
+    compose("still here");
+    const [{ body }] = await Promise.all(
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input], index) => ({ method: (input as Request).method, index }))
+        .filter(({ method }) => method === "POST")
+        .map(({ index }) => sentRequest(index)),
+    );
+    expect(body.reply_to_seq).toBe(1);
   });
 });
 
