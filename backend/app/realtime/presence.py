@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -7,6 +8,8 @@ from app.core.config import settings
 from app.realtime.hub import Connection, Hub, hub
 from app.schemas.events import PresenceChanged
 from app.schemas.presence import PresenceStatus, UserPresence
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -87,7 +90,10 @@ class PresenceTracker:
     async def run_sweeps(self) -> None:
         while True:
             await asyncio.sleep(settings.PRESENCE_SWEEP_SECONDS)
-            self.sweep()
+            try:
+                self.sweep()
+            except Exception:
+                logger.exception("Presence sweep failed")
 
     def _publish(self, user_id: int, status: PresenceStatus) -> None:
         self.hub.publish_union(
@@ -100,8 +106,8 @@ class PresenceTracker:
         if status is PresenceStatus.offline:
             return
         if status != self.published.get(user_id, PresenceStatus.offline):
-            self.published[user_id] = status
             self._publish(user_id, status)
+            self.published[user_id] = status
 
     def _settle_offline(self, user_id: int) -> None:
         self.pending_offline.pop(user_id, None)

@@ -25,15 +25,22 @@ async def test_lifespan_runs_the_presence_sweep_and_stops_it_on_shutdown(monkeyp
     assert task.done()
 
 
-async def test_a_crashed_sweep_is_logged(monkeypatch, caplog):
-    def broken() -> None:
-        raise RuntimeError("boom")
+async def test_a_failed_sweep_is_logged_and_later_sweeps_run(monkeypatch, caplog):
+    recovered = asyncio.Event()
+    attempts = 0
+
+    def fail_once() -> None:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError("boom")
+        recovered.set()
 
     monkeypatch.setattr(settings, "PRESENCE_SWEEP_SECONDS", 0.01)
-    monkeypatch.setattr(presence, "sweep", broken)
+    monkeypatch.setattr(presence, "sweep", fail_once)
 
     with caplog.at_level(logging.ERROR):
         async with lifespan(app):
-            await asyncio.sleep(0.1)
+            await asyncio.wait_for(recovered.wait(), timeout=1)
 
-    assert "Presence sweep stopped" in caplog.text
+    assert "Presence sweep failed" in caplog.text

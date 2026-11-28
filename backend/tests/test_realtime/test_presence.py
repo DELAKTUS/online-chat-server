@@ -73,6 +73,23 @@ async def test_afk_is_published_at_the_first_sweep_after_sixty_seconds(world):
     assert world.seen() == []
 
 
+async def test_a_failed_afk_publish_is_retried_on_the_next_sweep(world, monkeypatch):
+    tab = world.connect(1, "chat:7")
+    world.tracker.activity(tab, 0)
+    assert world.seen() == ["online"]
+
+    def fail_publish(*args):
+        raise RuntimeError("publish failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(world.hub, "publish_union", fail_publish)
+        with pytest.raises(RuntimeError, match="publish failed"):
+            world.at(61)
+
+    world.at(62)
+    assert world.seen() == ["afk"]
+
+
 async def test_a_user_stays_online_while_either_tab_was_active_and_returns_online_on_activity(
     world,
 ):
