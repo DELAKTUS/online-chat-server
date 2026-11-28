@@ -58,6 +58,26 @@ async def test_a_member_uploads_a_file_stored_under_a_random_key_as_an_unsent_ro
     assert (upload_dir / str(row.storage_key)).read_bytes() == b"hello"
 
 
+async def test_an_upload_keeps_its_blob_when_commit_acknowledgment_is_lost(
+    db, signed_in_client, upload, upload_dir, chat_id, monkeypatch
+):
+    commit = db.commit
+
+    async def commit_then_disconnect():
+        await commit()
+        raise ConnectionError("Commit acknowledgment lost")
+
+    monkeypatch.setattr(db, "commit", commit_then_disconnect)
+    with pytest.raises(ConnectionError, match="Commit acknowledgment lost"):
+        await upload(signed_in_client, chat_id)
+
+    storage_key = await db.scalar(
+        select(Attachment.storage_key).where(Attachment.chat_id == chat_id)
+    )
+    assert storage_key is not None
+    assert (upload_dir / str(storage_key)).read_bytes() == b"hello"
+
+
 async def test_a_non_member_upload_is_refused_and_leaves_no_file(
     bob_client, upload, upload_dir, chat_id
 ):

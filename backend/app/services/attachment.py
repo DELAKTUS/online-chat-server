@@ -126,7 +126,6 @@ class AttachmentService:
                     "mime": mime,
                 },
             )
-            await db.commit()
         except UploadTooLarge as exc:
             raise HTTPException(
                 status_code=413,
@@ -139,6 +138,8 @@ class AttachmentService:
         except BaseException:
             await asyncio.to_thread(path.unlink, missing_ok=True)
             raise
+        # A failed commit acknowledgment leaves the sweep to reconcile the blob.
+        await db.commit()
         return attachment
 
     async def open_download(
