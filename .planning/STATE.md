@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Presence and Unread Indicators
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-11-28T13:47:12.386Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-11-28T13:53:54.455Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 04 execution started
-state_head: 5bd5af2f1ed91e01331ed5cfdf3ac01e8d5bf266
+state_head: b564c21c188af3048ef43a070d43cdf7bc61e591
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 53
-  completed_plans: 45
+  completed_plans: 46
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 04 (Presence and Unread Indicators) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 04 execution started
 
@@ -101,6 +101,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P10 | 2 min | 2 tasks | 11 files |
 | Phase 03 P11 | 3 min | 2 tasks | 5 files |
 | Phase 04 P01 | 5 min | 2 tasks | 12 files |
+| Phase 04 P02 | 6 min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -169,6 +170,7 @@ Recent decisions affecting current work:
 - [Phase 03]: sendTyping drops the frame unless the socket is open; typing is never queued
 - [Phase 03]: Reconnect re-read is an explicit before_seq page loop (limit 100) bounded to the held seq range, not a TanStack refetch; only message.updated is buffered and replayed, deletes rely on the deleted-seq record
 - [Phase 04]: 04-01: presence is in-memory only; presence.changed non-droppable; offline only from the grace timer
+- [Phase 04]: Phase 04 P02: unread_count is a separate statement after the cursor UPDATE in the same transaction (K023); author-less messages count as unread via IS DISTINCT FROM
 
 ### Pending Todos
 
@@ -198,6 +200,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T13:47:12.194Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-11-28T13:53:54.257Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
