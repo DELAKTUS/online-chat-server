@@ -1,0 +1,122 @@
+import json
+
+import pytest
+
+from app.core.config import settings
+from app.realtime.hub import hub
+from app.repositories.chat import chat_repository
+from app.repositories.chat_member import chat_member_repository
+
+
+async def room_with(db, *members) -> int:
+    chat = await chat_repository.create(db, obj_in={"kind": "room"})
+    chat_id = chat.id
+    for member in members:
+        await chat_member_repository.create(
+            db, obj_in={"chat_id": chat_id, "user_id": member.id, "role": "member"}
+        )
+    await db.commit()
+    return chat_id
+
+
+async def open_socket(ws_connect, client):
+    socket = await ws_connect(client.cookies["session"])
+    assert (await socket.recv())["type"] == "websocket.accept"
+    return socket
+
+
+async def send_typing(socket, chat_id) -> None:
+    await socket.send_text(json.dumps({"type": "typing", "typing": {"chat_id": chat_id}}))
+
+
+def started(chat_id: int, user) -> dict:
+    return {
+        "type": "typing.started",
+        "typing": {"chat_id": chat_id, "user_id": user.id, "username": user.username},
+    }
+
+
+async def test_typing_reaches_the_other_members_and_never_the_senders_tabs(
+    db, user, bob, bob_client, signed_in_client, other_client, ws_connect
+):
+    chat_id = await room_with(db, user, bob)
+    alice_tab_1 = await open_socket(ws_connect, signed_in_client)
+    alice_tab_2 = await open_socket(ws_connect, other_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    await send_typing(alice_tab_1, chat_id)
+
+    assert json.loads((await bob_socket.recv())["text"]) == started(chat_id, user)
+    for connection in hub.topics[f"user:{user.id}"]:
+        connection.queue.put_nowait('{"probe": 1}')
+    assert (await alice_tab_1.recv())["text"] == '{"probe": 1}'
+    assert (await alice_tab_2.recv())["text"] == '{"probe": 1}'
+    for socket in (alice_tab_1, alice_tab_2, bob_socket):
+        await socket.disconnect()
+
+
+async def test_second_frame_inside_the_interval_is_dropped_and_one_after_it_is_relayed(
+    db, user, bob, bob_client, signed_in_client, ws_connect
+):
+    chat_x = await room_with(db, user, bob)
+    chat_y = await room_with(db, user, bob)
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    await send_typing(alice_socket, chat_x)
+    await send_typing(alice_socket, chat_x)
+    await send_typing(alice_socket, chat_y)
+
+    assert json.loads((await bob_socket.recv())["text"]) == started(chat_x, user)
+    assert json.loads((await bob_socket.recv())["text"]) == started(chat_y, user)
+
+    hub.typing_relayed[(user.id, chat_x)] -= settings.TYPING_RELAY_INTERVAL_SECONDS + 1
+    await send_typing(alice_socket, chat_x)
+
+    assert json.loads((await bob_socket.recv())["text"]) == started(chat_x, user)
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
+async def test_typing_for_a_chat_the_sender_is_not_in_is_dropped(
+    db, user, bob, bob_client, signed_in_client, ws_connect
+):
+    foreign = await room_with(db, user)
+    shared = await room_with(db, user, bob)
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    await send_typing(bob_socket, foreign)
+    await send_typing(bob_socket, shared)
+
+    assert json.loads((await alice_socket.recv())["text"]) == started(shared, bob)
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        {"type": "typing"},
+        {"type": "unknown"},
+        {"type": "typing", "typing": {"chat_id": "x"}},
+        {"type": "typing", "typing": {"chat_id": 0}},
+        {"type": "typing", "typing": {"chat_id": 2147483648}},
+        {"type": "typing", "typing": {}},
+    ],
+)
+async def test_malformed_frames_are_ignored_and_the_socket_stays_open(
+    frame, db, user, bob, bob_client, signed_in_client, ws_connect
+):
+    chat_id = await room_with(db, user, bob)
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    await alice_socket.send_text(json.dumps(frame))
+    await alice_socket.send_text("not json")
+    await alice_socket.inbox.put({"type": "websocket.receive", "bytes": b"\x00\x01"})
+    await send_typing(alice_socket, chat_id)
+
+    assert json.loads((await bob_socket.recv())["text"]) == started(chat_id, user)
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
