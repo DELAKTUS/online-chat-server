@@ -5,6 +5,7 @@ import pytest_asyncio
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
+from app.models.chat import Chat
 from app.models.message import Message
 from app.models.user import User
 from app.repositories.chat import chat_repository
@@ -44,8 +45,11 @@ def seqs(response) -> list[int]:
     return [item["seq"] for item in response.json()["items"]]
 
 
-def payload(text: str) -> dict[str, str]:
-    return {"text": text, "client_msg_id": str(uuid.uuid4())}
+def payload(text: str, reply_to_seq: int | None = None) -> dict[str, str | int]:
+    body: dict[str, str | int] = {"text": text, "client_msg_id": str(uuid.uuid4())}
+    if reply_to_seq is not None:
+        body["reply_to_seq"] = reply_to_seq
+    return body
 
 
 async def stored_count(db, chat_id: int) -> int:
@@ -59,7 +63,7 @@ async def test_a_reply_keeps_reply_to_seq_and_reads_null_quote_once_the_original
 ):
     url = MESSAGES_URL.format(chat_id=chat_id)
     await signed_in_client.post(url, json=payload("original"))
-    reply = await signed_in_client.post(url, json={**payload("answer"), "reply_to_seq": 1})
+    reply = await signed_in_client.post(url, json=payload("answer", reply_to_seq=1))
     assert reply.json()["reply_to"]["snippet"] == "original"
 
     await db.execute(delete(Message).where(Message.chat_id == chat_id, Message.seq == 1))
@@ -68,6 +72,82 @@ async def test_a_reply_keeps_reply_to_seq_and_reads_null_quote_once_the_original
 
     answer = history.json()["items"][0]
     assert (answer["reply_to_seq"], answer["reply_to"]) == (1, None)
+
+
+async def last_seq(db, chat_id: int) -> int:
+    return await db.scalar(select(Chat.last_seq).where(Chat.id == chat_id))
+
+
+async def test_reply_to_seq_zero_answers_422(signed_in_client, chat_id):
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("hi", reply_to_seq=0)
+    )
+    assert response.status_code == 422
+
+
+async def test_reply_to_a_seq_not_yet_allocated_answers_422_and_changes_nothing(
+    db, user, signed_in_client, chat_id
+):
+    await seed(db, chat_id, user.id, 3)
+
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("hi", reply_to_seq=4)
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The message you are replying to does not exist"
+    assert await stored_count(db, chat_id) == 3
+    assert await last_seq(db, chat_id) == 3
+
+
+async def test_reply_to_a_row_that_is_gone_is_accepted_with_null_quote(
+    db, user, signed_in_client, chat_id
+):
+    await seed(db, chat_id, user.id, 2)
+    await db.execute(delete(Message).where(Message.chat_id == chat_id, Message.seq == 1))
+    db.expire_all()
+
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("hi", reply_to_seq=1)
+    )
+
+    assert response.status_code == 201
+    assert (response.json()["reply_to_seq"], response.json()["reply_to"]) == (1, None)
+
+
+async def test_blank_reply_answers_422(signed_in_client, chat_id):
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("  ", reply_to_seq=1)
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Message cannot be empty"
+
+
+async def test_send_without_reply_to_seq_stores_none(signed_in_client, chat_id):
+    response = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("plain")
+    )
+    assert response.status_code == 201
+    assert (response.json()["reply_to_seq"], response.json()["reply_to"]) == (None, None)
+
+
+@pytest.mark.parametrize(("seq", "reply_to_seq"), [(1, 1), (2, 2), (2, 0)])
+async def test_database_refuses_reply_to_seq_outside_one_to_seq_minus_one(
+    db, user, chat_id, seq, reply_to_seq
+):
+    with pytest.raises(IntegrityError) as raised:
+        await message_repository.create(
+            db,
+            obj_in={
+                "chat_id": chat_id,
+                "seq": seq,
+                "author_id": user.id,
+                "text": "x",
+                "client_msg_id": uuid.uuid4(),
+                "reply_to_seq": reply_to_seq,
+            },
+        )
+    assert raised.value.orig.diag.constraint_name == "ck_messages_reply_to_seq"
 
 
 async def test_3072_bytes_of_emoji_are_accepted(signed_in_client, chat_id):
