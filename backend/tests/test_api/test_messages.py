@@ -14,6 +14,8 @@ from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.message import message_repository
+from tests.test_api.test_room_membership import ROOMS_URL, make_room, next_event, open_socket
+from tests.test_api.test_room_moderation import join_as
 
 MESSAGES_URL = "/api/v1/chats/{chat_id}/messages"
 MESSAGE_URL = "/api/v1/chats/{chat_id}/messages/{seq}"
@@ -660,3 +662,131 @@ async def test_a_reply_to_a_message_deleted_through_the_route_reads_a_null_quote
 
     answer = (await signed_in_client.get(url)).json()["items"][0]
     assert (answer["reply_to_seq"], answer["reply_to"]) == (1, None)
+
+
+async def room_with_admin_bob_and_member_carol(
+    db, signed_in_client, bob_client, carol_client, bob, carol
+):
+    room_id = await make_room(signed_in_client, "general")
+    await join_as(db, bob_client, room_id, bob.id, "admin")
+    await join_as(db, carol_client, room_id, carol.id)
+    return room_id
+
+
+async def test_admins_delete_any_message_of_their_room_with_the_authors_delete_frame(
+    db,
+    user,
+    bob,
+    carol,
+    signed_in_client,
+    bob_client,
+    carol_client,
+    add_message,
+    ws_connect,
+):
+    room_id = await room_with_admin_bob_and_member_carol(
+        db, signed_in_client, bob_client, carol_client, bob, carol
+    )
+    by_carol = await add_message(room_id, carol.id)
+    by_bob = await add_message(room_id, bob.id)
+    by_alice = await add_message(room_id, user.id)
+    socket = await open_socket(ws_connect, carol_client)
+
+    deleted = [
+        await remove(bob_client, room_id, by_carol),
+        await remove(signed_in_client, room_id, by_bob),
+        await remove(bob_client, room_id, by_alice),
+    ]
+
+    assert [response.status_code for response in deleted] == [204, 204, 204]
+    assert await stored_count(db, room_id) == 0
+    for seq, author_id in ((by_carol, carol.id), (by_bob, bob.id), (by_alice, user.id)):
+        assert await next_event(socket) == {
+            "type": "message.deleted",
+            "message": {"chat_id": room_id, "seq": seq, "author_id": author_id},
+        }
+    await socket.disconnect()
+
+
+async def test_a_plain_room_member_cannot_delete_an_admins_message(
+    db, user, bob, carol, signed_in_client, bob_client, carol_client, add_message
+):
+    room_id = await room_with_admin_bob_and_member_carol(
+        db, signed_in_client, bob_client, carol_client, bob, carol
+    )
+    seq = await add_message(room_id, bob.id)
+
+    response = await remove(carol_client, room_id, seq)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You can delete only your own messages"
+    assert await stored_count(db, room_id) == 1
+
+
+async def test_in_a_dialog_a_member_cannot_delete_the_other_members_message(
+    db, user, bob, bob_client, add_message
+):
+    dialog = await chat_repository.create(db, obj_in={"kind": "dm"})
+    dialog_id = dialog.id
+    for member in (user, bob):
+        await chat_member_repository.create(
+            db, obj_in={"chat_id": dialog_id, "user_id": member.id, "role": "admin"}
+        )
+    await db.commit()
+    seq = await add_message(dialog_id, user.id)
+
+    response = await remove(bob_client, dialog_id, seq)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You can delete only your own messages"
+    assert await stored_count(db, dialog_id) == 1
+
+
+async def test_an_admin_deletes_a_message_whose_author_account_is_gone(
+    db, user, signed_in_client, add_message, ws_connect
+):
+    room_id = await make_room(signed_in_client, "general")
+    seq = await add_message(room_id, None)
+    socket = await open_socket(ws_connect, signed_in_client)
+
+    response = await remove(signed_in_client, room_id, seq)
+
+    assert response.status_code == 204
+    assert await next_event(socket) == {
+        "type": "message.deleted",
+        "message": {"chat_id": room_id, "seq": seq, "author_id": None},
+    }
+    await socket.disconnect()
+
+
+async def test_an_admin_deleting_the_same_seq_twice_answers_404_the_second_time(
+    db, user, bob, carol, signed_in_client, bob_client, carol_client, add_message
+):
+    room_id = await room_with_admin_bob_and_member_carol(
+        db, signed_in_client, bob_client, carol_client, bob, carol
+    )
+    seq = await add_message(room_id, carol.id)
+
+    first = await remove(bob_client, room_id, seq)
+    second = await remove(bob_client, room_id, seq)
+
+    assert (first.status_code, second.status_code) == (204, 404)
+    assert second.json()["detail"] == "This message no longer exists"
+
+
+async def test_an_admin_demoted_to_member_can_no_longer_delete_others_messages(
+    db, user, bob, carol, signed_in_client, bob_client, carol_client, add_message
+):
+    room_id = await room_with_admin_bob_and_member_carol(
+        db, signed_in_client, bob_client, carol_client, bob, carol
+    )
+    seq = await add_message(room_id, carol.id)
+    demoted = await signed_in_client.patch(
+        f"{ROOMS_URL}{room_id}/members/{bob.id}", json={"role": "member"}
+    )
+
+    response = await remove(bob_client, room_id, seq)
+
+    assert demoted.status_code == 200
+    assert response.status_code == 403
+    assert await stored_count(db, room_id) == 1

@@ -162,6 +162,43 @@ def test_demotion_refusal_protects_the_owner_and_the_actor(actor_id, target_id, 
     assert policy.demotion_refusal(room=room, actor_id=actor_id, target_id=target_id) == refusal
 
 
+async def test_can_delete_message_lets_a_room_admin_delete_any_message_in_that_room_only(
+    db, user, bob
+):
+    own_room = await make_room(db, user.id, "own")
+    other_room = await make_room(db, bob.id, "other")
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": other_room, "user_id": user.id, "role": "member"}
+    )
+    await db.commit()
+
+    assert await policy.can_delete_message(db, user_id=user.id, chat_id=own_room, author_id=bob.id)
+    assert await policy.can_delete_message(db, user_id=user.id, chat_id=own_room, author_id=None)
+    assert not await policy.can_delete_message(
+        db, user_id=user.id, chat_id=other_room, author_id=bob.id
+    )
+    assert await policy.can_delete_message(
+        db, user_id=user.id, chat_id=other_room, author_id=user.id
+    )
+
+
+async def test_can_delete_message_refuses_the_other_member_of_a_dialog(db, user, bob):
+    dialog = await chat_repository.create(db, obj_in={"kind": "dm"})
+    dialog_id = dialog.id
+    for member in (user, bob):
+        await chat_member_repository.create(
+            db, obj_in={"chat_id": dialog_id, "user_id": member.id, "role": "admin"}
+        )
+    await db.commit()
+
+    assert not await policy.can_delete_message(
+        db, user_id=user.id, chat_id=dialog_id, author_id=bob.id
+    )
+    assert await policy.can_delete_message(
+        db, user_id=user.id, chat_id=dialog_id, author_id=user.id
+    )
+
+
 async def test_is_room_admin_is_true_for_admins_only(db, user, bob):
     chat_id = await make_room(db, user.id, "admins")
     owner_row = await chat_member_repository.get(db, (chat_id, user.id))
