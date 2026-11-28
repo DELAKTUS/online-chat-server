@@ -26,7 +26,9 @@ async def can_edit_message(
 async def can_delete_message(
     db: AsyncSession, *, user_id: int, chat_id: int, author_id: int | None
 ) -> bool:
-    return author_id == user_id and await can_post(db, user_id=user_id, chat_id=chat_id)
+    if author_id == user_id and await can_post(db, user_id=user_id, chat_id=chat_id):
+        return True
+    return await is_room_admin(db, chat_id=chat_id, user_id=user_id)
 
 
 async def banned_room_ids(db: AsyncSession, *, user_id: int, chat_ids: list[int]) -> set[int]:
