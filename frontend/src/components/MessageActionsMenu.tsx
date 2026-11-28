@@ -6,9 +6,11 @@ const ITEM = "cursor-pointer px-3 py-1 outline-none data-highlighted:bg-panel";
 export default function MessageActionsMenu({
   onReply,
   onEdit,
+  onDelete,
 }: {
   onReply: () => void;
   onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   const chosen = useRef<(() => void) | null>(null);
 
@@ -33,23 +35,25 @@ export default function MessageActionsMenu({
             action();
           }}
         >
-          <DropdownMenu.Item
-            className={ITEM}
-            onSelect={() => {
-              chosen.current = onReply;
-            }}
-          >
-            Reply
-          </DropdownMenu.Item>
-          {onEdit && (
-            <DropdownMenu.Item
-              className={ITEM}
-              onSelect={() => {
-                chosen.current = onEdit;
-              }}
-            >
-              Edit
-            </DropdownMenu.Item>
+          {(
+            [
+              ["Reply", onReply],
+              ["Edit", onEdit],
+              ["Delete", onDelete],
+            ] as const
+          ).map(
+            ([label, action]) =>
+              action && (
+                <DropdownMenu.Item
+                  key={label}
+                  className={ITEM}
+                  onSelect={() => {
+                    chosen.current = action;
+                  }}
+                >
+                  {label}
+                </DropdownMenu.Item>
+              ),
           )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

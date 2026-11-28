@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { client } from "../api/client";
@@ -12,10 +12,12 @@ import {
   messagesKey,
   PAGE_SIZE,
   patchMessage,
+  removeMessage,
   resyncMessages,
 } from "../chats/messages";
 import { useChats } from "../chats/useChats";
 import Composer, { type ComposerTarget } from "../components/Composer";
+import ConfirmDialog from "../components/ConfirmDialog";
 import MessageList from "../components/MessageList";
 import { displayName } from "../components/MessageRow";
 import { type PendingMessage, useChatStore } from "../state/chatStore";
@@ -45,6 +47,20 @@ export default function ChatPage() {
     setTargetChatId(chatId);
     setTarget(null);
   }
+
+  const [deleting, setDeleting] = useState<number | null>(null);
+  const remove = useMutation({
+    mutationFn: async (seq: number) => {
+      const { error } = await client.DELETE("/api/v1/chats/{chat_id}/messages/{seq}", {
+        params: { path: { chat_id: chatId, seq } },
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_, seq) => {
+      removeMessage(queryClient, chatId, seq);
+      setDeleting(null);
+    },
+  });
 
   const messages = useQuery({
     queryKey: messagesKey(chatId),
@@ -141,6 +157,7 @@ export default function ChatPage() {
             meId={me.id}
             beginning={room ? `Beginning of #${room.name}` : "Beginning of conversation"}
             onRetry={retry}
+            onDelete={(original) => setDeleting(original.seq)}
             onEdit={(original) =>
               setTarget({ kind: "edit", seq: original.seq, text: original.text })
             }
@@ -151,6 +168,18 @@ export default function ChatPage() {
                 name: displayName(original.author_id, original.author, me.id),
               })
             }
+          />
+          <ConfirmDialog
+            open={deleting !== null}
+            onOpenChange={() => {
+              setDeleting(null);
+              remove.reset();
+            }}
+            title="Delete message?"
+            action="Delete"
+            onConfirm={() => deleting !== null && remove.mutate(deleting)}
+            pending={remove.isPending}
+            error={remove.isError ? errorMessage(remove.error) : null}
           />
           {reconnecting && (
             <p role="status" className="border-t border-line bg-panel px-3 py-1 text-sm">

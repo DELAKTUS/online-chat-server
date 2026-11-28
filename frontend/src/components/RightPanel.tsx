@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog } from "radix-ui";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Virtuoso } from "react-virtuoso";
@@ -9,6 +8,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { messagesKey } from "../chats/messages";
 import { useChats } from "../chats/useChats";
+import ConfirmDialog from "./ConfirmDialog";
 
 type Member = components["schemas"]["Member"];
 
@@ -45,42 +45,26 @@ function LeaveRoom({ chatId, name }: { chatId: number; name: string }) {
   });
 
   return (
-    <AlertDialog.Root
+    <ConfirmDialog
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
         leave.reset();
       }}
-    >
-      <AlertDialog.Trigger className="mt-2 rounded-sm border border-accent px-3 py-1 text-accent">
-        Leave room
-      </AlertDialog.Trigger>
-      <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 bg-black/30" />
-        <AlertDialog.Content
-          aria-describedby={undefined}
-          className="fixed top-1/4 left-1/2 w-96 -translate-x-1/2 border border-line bg-white p-4"
+      title={`Leave #${name}?`}
+      action="Leave room"
+      onConfirm={() => leave.mutate()}
+      pending={leave.isPending}
+      error={leave.isError ? errorMessage(leave.error) : null}
+      trigger={
+        <button
+          type="button"
+          className="mt-2 rounded-sm border border-accent px-3 py-1 text-accent"
         >
-          <AlertDialog.Title className="mb-3 text-lg font-semibold">
-            Leave #{name}?
-          </AlertDialog.Title>
-          {leave.isError && <p className="mb-3 text-red-600">{errorMessage(leave.error)}</p>}
-          <div className="flex justify-end gap-2">
-            <AlertDialog.Cancel className="rounded-sm border border-line px-3 py-1">
-              Cancel
-            </AlertDialog.Cancel>
-            <button
-              type="button"
-              disabled={leave.isPending}
-              onClick={() => leave.mutate()}
-              className="rounded-sm bg-accent px-3 py-1 text-white disabled:opacity-50"
-            >
-              Leave room
-            </button>
-          </div>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+          Leave room
+        </button>
+      }
+    />
   );
 }
 
