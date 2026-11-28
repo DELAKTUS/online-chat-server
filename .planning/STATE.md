@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Message Actions and History
-status: executing
-stopped_at: Completed 03-10-PLAN.md
-last_updated: "2026-11-28T03:04:53.554Z"
+status: verifying
+stopped_at: Completed 03-11-PLAN.md
+last_updated: "2026-11-28T03:08:18.465Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 03 execution started
-state_head: aca685f4f08ff93ca1091fdce5f65fa87eeffe3e
+state_head: ba76bb09eec1036aa9d017085c6cfd92f7b4e6bc
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 44
-  completed_plans: 43
+  completed_plans: 44
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 03 (Message Actions and History) — EXECUTING
 Plan: 11 of 11
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-28 — Phase 03 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -99,6 +99,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P08 | 4 min | 2 tasks | 10 files |
 | Phase 03 P09 | 4 min | 3 tasks | 11 files |
 | Phase 03 P10 | 2 min | 2 tasks | 11 files |
+| Phase 03 P11 | 3 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -165,6 +166,7 @@ Recent decisions affecting current work:
 - [Phase 03]: Deleted seqs live in the chat store per chat so a late page or first load racing a delete cannot bring the message back
 - [Phase 03]: Typists live in the chat store with per-entry expiry, pruned by one interval that runs only while the typing list is non-empty
 - [Phase 03]: sendTyping drops the frame unless the socket is open; typing is never queued
+- [Phase 03]: Reconnect re-read is an explicit before_seq page loop (limit 100) bounded to the held seq range, not a TanStack refetch; only message.updated is buffered and replayed, deletes rely on the deleted-seq record
 
 ### Pending Todos
 
@@ -194,6 +196,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T03:04:53.422Z
-Stopped at: Completed 03-10-PLAN.md
+Last session: 2026-11-28T03:08:18.334Z
+Stopped at: Completed 03-11-PLAN.md
 Resume file: None

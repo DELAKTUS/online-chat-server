@@ -78,8 +78,8 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **MSG-01**: A room member can send a message of plain or multiline UTF-8 text with emoji, up to 3 KB
 - [ ] **MSG-02**: A personal dialog works like a room with exactly two participants and the same message and attachment features, without admins
 - [x] **MSG-03**: User can reply to a message; the reply shows the original message quoted, or a "message deleted" note when the original is gone
-- [ ] **MSG-04**: User can edit their own message; an edited message shows a gray "edited" mark
-- [ ] **MSG-05**: User can delete their own message
+- [x] **MSG-04**: User can edit their own message; an edited message shows a gray "edited" mark
+- [x] **MSG-05**: User can delete their own message
 - [x] **MSG-06**: Messages are stored persistently and shown in chronological order
 - [x] **MSG-07**: User can scroll back through old history, which loads as they scroll, and it stays usable in a chat with 10,000 or more messages
 - [x] **MSG-08**: Messages sent while a user was offline are shown when the user next opens the application
@@ -112,7 +112,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **UI-02**: The main screen has a top menu (Public Rooms, Private Rooms, Contacts, Sessions, Profile, Sign out), the rooms and contacts list on the left, messages in the centre, the message input at the bottom and the room members panel on the right
 - [x] **UI-03**: After the user enters a room, the room list compacts accordion-style
 - [ ] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
-- [ ] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
+- [x] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
 - [ ] **UI-06**: The message input supports multiline text, an emoji picker, attaching files and a "replying to" chip that can be cancelled
 - [ ] **UI-07**: Admin actions are reached from menus and performed in modal dialogs, with a "Manage room" dialog holding the tabs Members, Admins, Banned users, Invitations and Settings
 - [x] **UI-08**: The application looks like a classic web chat, not a social network or collaboration suite
@@ -251,8 +251,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MSG-01 | Phase 2 | Complete |
 | MSG-02 | Phase 7 | Pending |
 | MSG-03 | Phase 3 | Complete |
-| MSG-04 | Phase 3 | Pending |
-| MSG-05 | Phase 3 | Pending |
+| MSG-04 | Phase 3 | Complete |
+| MSG-05 | Phase 3 | Complete |
 | MSG-06 | Phase 2 | Complete |
 | MSG-07 | Phase 3 | Complete |
 | MSG-08 | Phase 2 | Complete |
@@ -276,7 +276,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-02 | Phase 2 | Complete |
 | UI-03 | Phase 2 | Complete |
 | UI-04 | Phase 4 | Pending |
-| UI-05 | Phase 3 | Pending |
+| UI-05 | Phase 3 | Complete |
 | UI-06 | Phase 5 | Pending |
 | UI-07 | Phase 6 | Pending |
 | UI-08 | Phase 2 | Complete |
