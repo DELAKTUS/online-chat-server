@@ -164,6 +164,12 @@ async def main() -> None:
                 "chat list of a member": lambda: chat_member_repository.list_chats_for_user(
                     db, user_id=probe
                 ),
+                "unread count of the 1,000-member room": lambda: (
+                    chat_member_repository.count_unread(db, chat_id=big, user_id=probe)
+                ),
+                "read cursor update": lambda: chat_member_repository.advance_read_cursor(
+                    db, chat_id=big, user_id=probe, seq=10400
+                ),
                 "chat ids of a member": lambda: chat_member_repository.chat_ids_for_user(
                     db, user_id=probe
                 ),
