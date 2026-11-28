@@ -20,6 +20,7 @@ import Composer, { type ComposerTarget } from "../components/Composer";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MessageList from "../components/MessageList";
 import { displayName } from "../components/MessageRow";
+import TypingLine from "../components/TypingLine";
 import { type PendingMessage, useChatStore } from "../state/chatStore";
 
 function newClientMsgId() {
@@ -181,6 +182,7 @@ export default function ChatPage() {
             pending={remove.isPending}
             error={remove.isError ? errorMessage(remove.error) : null}
           />
+          <TypingLine chatId={chatId} />
           {reconnecting && (
             <p role="status" className="border-t border-line bg-panel px-3 py-1 text-sm">
               Reconnecting…

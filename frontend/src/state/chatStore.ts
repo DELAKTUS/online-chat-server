@@ -7,6 +7,10 @@ export type PendingMessage = {
   status: "sending" | "failed";
 };
 
+export const TYPING_TTL_MS = 6000;
+
+export type Typist = { user_id: number; username: string; expiresAt: number };
+
 type ChatStore = {
   status: "connecting" | "open" | "reconnecting";
   setStatus: (status: ChatStore["status"]) => void;
@@ -20,6 +24,10 @@ type ChatStore = {
   markDeleted: (chatId: number, seq: number) => void;
   arrivals: Record<number, number>;
   noteArrival: (chatId: number) => void;
+  typing: Record<number, Typist[]>;
+  noteTyping: (chatId: number, userId: number, username: string, now: number) => void;
+  clearTyping: (chatId: number, userId: number) => void;
+  pruneTyping: (chatId: number, now: number) => void;
 };
 
 export const useChatStore = create<ChatStore>()((set) => ({
@@ -63,4 +71,32 @@ export const useChatStore = create<ChatStore>()((set) => ({
     set((state) => ({
       arrivals: { ...state.arrivals, [chatId]: (state.arrivals[chatId] ?? 0) + 1 },
     })),
+  typing: {},
+  noteTyping: (chatId, userId, username, now) =>
+    set((state) => {
+      const current = state.typing[chatId] ?? [];
+      const expiresAt = now + TYPING_TTL_MS;
+      const next = current.some((typist) => typist.user_id === userId)
+        ? current.map((typist) => (typist.user_id === userId ? { ...typist, expiresAt } : typist))
+        : [...current, { user_id: userId, username, expiresAt }];
+      return { typing: { ...state.typing, [chatId]: next } };
+    }),
+  clearTyping: (chatId, userId) =>
+    set((state) => {
+      const current = state.typing[chatId];
+      if (!current?.some((typist) => typist.user_id === userId)) return state;
+      return {
+        typing: {
+          ...state.typing,
+          [chatId]: current.filter((typist) => typist.user_id !== userId),
+        },
+      };
+    }),
+  pruneTyping: (chatId, now) =>
+    set((state) => {
+      const current = state.typing[chatId];
+      const live = current?.filter((typist) => typist.expiresAt > now);
+      if (!current || live?.length === current.length) return state;
+      return { typing: { ...state.typing, [chatId]: live ?? [] } };
+    }),
 }));

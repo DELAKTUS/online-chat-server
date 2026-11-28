@@ -12,7 +12,14 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
     case "message.created":
       mergeIntoCache(queryClient, event.message.chat_id, [event.message]);
       useChatStore.getState().noteArrival(event.message.chat_id);
+      if (event.message.author_id !== null)
+        useChatStore.getState().clearTyping(event.message.chat_id, event.message.author_id);
       break;
+    case "typing.started": {
+      const { chat_id, user_id, username } = event.typing;
+      useChatStore.getState().noteTyping(chat_id, user_id, username, Date.now());
+      break;
+    }
     case "message.updated":
       patchMessage(queryClient, event.message);
       break;
