@@ -4,10 +4,10 @@ current_phase: 06
 current_phase_name: Private Rooms and Moderation
 status: executing
 stopped_at: Completed 06-12-PLAN.md
-last_updated: "2026-11-28T17:06:00.607Z"
+last_updated: "2026-11-28T17:09:32.477Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 06 execution started
-state_head: 585f0eaf33acdbd3c34dabdce7c0d987ef1ef559
+state_head: b3f1d8a0b0d0262757d7d7bebf93bcf82e09747b
 progress:
   total_phases: 10
   completed_phases: 0
@@ -225,6 +225,7 @@ None yet.
 - Phases 2, 5, 6: build the membership, ban, owner and file-access constraints in the phase that adds them; Phase 8 (PERF-05) only proves them under concurrency.
 - Phase 9: spike needed. Open points are the ejabberd external-auth protocol, Python in the derived image, behaviour under login bursts, and whether Jabber starts with a plain `docker compose up` or behind a profile.
 - Phase 10: spike needed. Open points are Docker DNS, dialback and self-signed s2s trust. Federation traffic statistics have no verified source, and the dashboard must not show fixed numbers.
+- Phase 6: plan 06-13 (room delete unlinks blobs; downloads refused after a ban) waits for Phase 5. Plans 06-01 to 06-12 are executed. Execute Phase 5, then re-run /gsd-execute-phase 6: it runs 06-13, then code review, security and verification for the whole phase. The Alembic head is 0008 (Phase 6 took 0007 and 0008), so the Phase 5 migration lands as 0009.
 
 ## Deferred Items
 
