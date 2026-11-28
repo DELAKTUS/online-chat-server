@@ -13,5 +13,8 @@ class UserRepository(BaseRepository[User, BaseModel, BaseModel]):
     async def get_by_email(self, db: AsyncSession, *, email: str) -> User | None:
         return await db.scalar(select(User).where(User.email == email))
 
+    async def get_by_username(self, db: AsyncSession, *, username: str) -> User | None:
+        return await db.scalar(select(User).where(User.username == username))
+
 
 user_repository = UserRepository()
