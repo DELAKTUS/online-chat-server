@@ -1023,6 +1023,35 @@ describe("ChatPage delete", () => {
     expect(screen.getByText(/mine/)).toBeTruthy();
   });
 
+  it("closes the dialog when the route switches chats, so confirming cannot delete there", async () => {
+    renderChat(conversation, [CHAT, OTHER_CHAT], undefined, undefined, accept);
+    await chooseDelete(/mine/);
+    await screen.findByRole("alertdialog");
+
+    fireEvent.click(screen.getByText("Go to other"));
+
+    await screen.findByText("Beginning of #other-room");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(removals()).toEqual([]);
+  });
+
+  it("shows no stale failure when a later dialog opens after a chat switch", async () => {
+    renderChat(conversation, [CHAT, OTHER_CHAT], undefined, undefined, () =>
+      jsonResponse({ detail: "This message no longer exists" }, 404),
+    );
+    await chooseDelete(/mine/);
+    await confirm();
+    await screen.findByText("This message no longer exists");
+    fireEvent.click(screen.getByText("Go to other"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    fireEvent.click(screen.getByText("Go back"));
+
+    await chooseDelete(/mine/);
+
+    await screen.findByRole("alertdialog");
+    expect(screen.queryByText("This message no longer exists")).toBeNull();
+  });
+
   it("keeps the reply chip when its original is deleted and still sends reply_to_seq", async () => {
     const queryClient = renderChat(conversation, [CHAT], () => new Promise(() => {}));
     const row = (await rowOf(/bob: hello/)).parentElement as HTMLElement;

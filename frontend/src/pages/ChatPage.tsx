@@ -44,13 +44,14 @@ export default function ChatPage() {
   const reconnecting = useChatStore((state) => state.status === "reconnecting");
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null);
   const [targetChatId, setTargetChatId] = useState(chatId);
   if (targetChatId !== chatId) {
     setTargetChatId(chatId);
     setTarget(null);
+    setDeleting(null);
   }
 
-  const [deleting, setDeleting] = useState<number | null>(null);
   const remove = useMutation({
     mutationFn: async (seq: number) => {
       const { error } = await client.DELETE("/api/v1/chats/{chat_id}/messages/{seq}", {
@@ -159,7 +160,10 @@ export default function ChatPage() {
             meId={me.id}
             beginning={room ? `Beginning of #${room.name}` : "Beginning of conversation"}
             onRetry={retry}
-            onDelete={(original) => setDeleting(original.seq)}
+            onDelete={(original) => {
+              remove.reset();
+              setDeleting(original.seq);
+            }}
             onEdit={(original) =>
               setTarget({ kind: "edit", seq: original.seq, text: original.text })
             }
