@@ -64,6 +64,7 @@ The backend is one FastAPI service in `backend/`, run by a single uvicorn worker
 | Cross-field / semantic input conflict | 422 | endpoint, before calling the service |
 | Single-field input invalid | 422 | `Query`/schema validator |
 | Duplicate, illegal state transition | 409 | service |
+| Upload over the size limit | 413 | service |
 | Outbound dependency unreachable (SMTP, XMPP server API) | 503 | client wrapper |
 
 - A unique constraint is the race-safe check for duplicates: catch `IntegrityError`, roll back, raise 409, on create and on update alike. A pre-check alone is a race.
