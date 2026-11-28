@@ -189,6 +189,32 @@ class RoomService:
         await run_after_commit(after_commit)
         return room
 
+    async def delete_write_step(self, db: AsyncSession, *, chat_id: int) -> AfterCommit:
+        member_ids = await chat_member_repository.user_ids(db, chat_id=chat_id)
+        invitee_ids = await room_invitation_repository.delete_for_room(db, chat_id=chat_id)
+        await chat_repository.delete_chat(db, chat_id=chat_id)
+
+        async def after_commit() -> None:
+            for member_id in member_ids:
+                await hub.revoke_membership(member_id, chat_id, MembershipCause.deleted)
+            for invitee_id in invitee_ids:
+                hub.publish(
+                    f"user:{invitee_id}",
+                    InvitationDeleted(invitation=InvitationRef(chat_id=chat_id)),
+                )
+
+        return after_commit
+
+    async def delete_room(self, db: AsyncSession, *, chat_id: int, user: User) -> None:
+        room = await room_repository.get_for_update(db, chat_id=chat_id)
+        if room is None:
+            raise HTTPException(status_code=404, detail="Room not found")
+        if not policy.can_manage_room(room=room, user_id=user.id):
+            raise HTTPException(status_code=403, detail="Only the owner can delete the room")
+        after_commit = await self.delete_write_step(db, chat_id=chat_id)
+        await db.commit()
+        await run_after_commit(after_commit)
+
     async def list_catalog(
         self, db: AsyncSession, *, q: str, skip: int, limit: int, user: User
     ) -> tuple[list[CatalogRoom], int]:

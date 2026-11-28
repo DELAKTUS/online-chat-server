@@ -93,6 +93,10 @@ class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
         )
         return list(await db.execute(stmt))
 
+    async def user_ids(self, db: AsyncSession, *, chat_id: int) -> list[int]:
+        stmt = select(ChatMember.user_id).where(ChatMember.chat_id == chat_id)
+        return list(await db.scalars(stmt))
+
     async def room_role(self, db: AsyncSession, *, chat_id: int, user_id: int) -> str | None:
         stmt = (
             select(ChatMember.role)

@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.chat import Chat
@@ -21,6 +21,9 @@ class ChatRepository(BaseRepository[Chat, BaseModel, BaseModel]):
             .returning(Chat.last_seq)
         )
         return (await db.execute(stmt)).scalar_one()
+
+    async def delete_chat(self, db: AsyncSession, *, chat_id: int) -> None:
+        await db.execute(delete(Chat).where(Chat.id == chat_id))
 
 
 chat_repository = ChatRepository()

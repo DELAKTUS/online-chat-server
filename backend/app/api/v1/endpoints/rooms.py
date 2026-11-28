@@ -39,6 +39,15 @@ async def update_room(
     return await room_service.update_settings(db, chat_id=chat_id, obj_in=obj_in, user=user)
 
 
+@router.delete("/{chat_id}", status_code=204, response_model=None)
+async def delete_room(
+    chat_id: RowId,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    await room_service.delete_room(db, chat_id=chat_id, user=user)
+
+
 @router.post("/{chat_id}/join", response_model=RoomSchema, status_code=201)
 async def join_room(
     chat_id: RowId,

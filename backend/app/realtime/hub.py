@@ -148,7 +148,8 @@ class Hub:
                 MembershipRevoked(membership=MembershipRef(chat_id=chat_id, cause=cause)),
             )
             self.unsubscribe_user(user_id, topic)
-        self.publish(topic, MemberLeft(member=MemberRef(chat_id=chat_id, user_id=user_id)))
+        if cause is not MembershipCause.deleted:
+            self.publish(topic, MemberLeft(member=MemberRef(chat_id=chat_id, user_id=user_id)))
 
 
 hub = Hub()
