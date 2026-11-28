@@ -1,0 +1,66 @@
+import psycopg
+from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.friend_request import FriendRequest
+from app.models.user import User
+from app.realtime.hub import AfterCommit, hub, run_after_commit
+from app.repositories.friend_request import friend_request_repository
+from app.schemas.events import FriendRequestCreated, FriendRequestDeleted
+from app.schemas.friend_request import FriendRequest as FriendRequestSchema
+from app.schemas.friend_request import FriendRequestCreate, FriendRequestRef
+from app.services.user import user_service
+
+REQUEST_GONE = "This friend request no longer exists"
+
+
+def publish_request_deleted(request_id: int, *user_ids: int) -> None:
+    event = FriendRequestDeleted(friend_request=FriendRequestRef(id=request_id))
+    for user_id in user_ids:
+        hub.publish(f"user:{user_id}", event)
+
+
+class FriendRequestService:
+    async def send_write_step(
+        self, db: AsyncSession, *, sender: User, recipient: User, text: str | None
+    ) -> tuple[FriendRequest, AfterCommit]:
+        request = await friend_request_repository.create(
+            db, obj_in={"sender": sender, "recipient": recipient, "text": text}
+        )
+        event = FriendRequestCreated(friend_request=FriendRequestSchema.model_validate(request))
+
+        async def after_commit() -> None:
+            hub.publish(f"user:{request.sender_id}", event)
+            hub.publish(f"user:{request.recipient_id}", event)
+
+        return request, after_commit
+
+    async def send(
+        self, db: AsyncSession, *, sender: User, obj_in: FriendRequestCreate
+    ) -> FriendRequest:
+        recipient = await user_service.get_by_username(db, username=obj_in.username)
+        username = recipient.username
+        try:
+            request, after_commit = await self.send_write_step(
+                db, sender=sender, recipient=recipient, text=obj_in.text
+            )
+            await db.commit()
+        except IntegrityError as exc:
+            await db.rollback()
+            if (
+                isinstance(exc.orig, psycopg.Error)
+                and exc.orig.diag.constraint_name == "uq_friend_requests_pair"
+            ):
+                raise HTTPException(
+                    status_code=409, detail=f"A friend request to {username} is already pending"
+                ) from exc
+            raise
+        await run_after_commit(after_commit)
+        return request
+
+    async def list_for_user(self, db: AsyncSession, *, user: User) -> list[FriendRequest]:
+        return await friend_request_repository.list_for_user(db, user_id=user.id)
+
+
+friend_request_service = FriendRequestService()

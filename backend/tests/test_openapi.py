@@ -21,6 +21,8 @@ def test_server_event_union_published():
         "ReadStateUpdated",
         "InvitationCreated",
         "InvitationDeleted",
+        "FriendRequestCreated",
+        "FriendRequestDeleted",
         "RoomUpdated",
     }
 
