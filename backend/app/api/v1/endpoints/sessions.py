@@ -14,7 +14,7 @@ router = APIRouter()
 
 @router.get("/", response_model=PaginatedResponse[SessionSchema])
 async def list_my_sessions(
-    skip: int = Query(0, ge=0),
+    skip: int = Query(0, ge=0, le=2147483647),
     limit: int = Query(100, ge=1, le=100),
     session: UserSession = Depends(current_session),
     user: User = Depends(current_user),

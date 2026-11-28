@@ -46,6 +46,13 @@ async def test_a_reply_to_seq_above_the_bigint_column_answers_422(signed_in_clie
     assert (await signed_in_client.post(f"{CHATS}/1/messages", json=body)).status_code == 422
 
 
+@pytest.mark.parametrize("path", ["/api/v1/rooms/", "/api/v1/sessions/"])
+async def test_an_offset_above_the_bigint_column_answers_422(signed_in_client, path):
+    response = await signed_in_client.get(path, params={"skip": BIGINT_OVER})
+
+    assert response.status_code == 422
+
+
 async def test_a_session_id_above_the_integer_column_answers_422(signed_in_client):
     response = await signed_in_client.delete(f"/api/v1/sessions/{INT_OVER}")
 

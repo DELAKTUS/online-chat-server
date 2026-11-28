@@ -42,7 +42,7 @@ async def leave_room(
 @router.get("/", response_model=PaginatedResponse[CatalogRoom])
 async def list_catalog(
     q: str = Query("", max_length=100),
-    skip: int = Query(0, ge=0),
+    skip: int = Query(0, ge=0, le=2147483647),
     limit: int = Query(100, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
