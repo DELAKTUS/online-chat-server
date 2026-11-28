@@ -12,10 +12,11 @@ class Room(Base):
         CheckConstraint("name ~ '^[a-z0-9._-]{3,32}$'", name="ck_rooms_name_format"),
         CheckConstraint("char_length(description) <= 200", name="ck_rooms_description_length"),
         CheckConstraint("visibility IN ('public', 'private')", name="ck_rooms_visibility"),
+        CheckConstraint("owner_role = 'admin'", name="ck_rooms_owner_role_admin"),
         ForeignKeyConstraint(
-            ["chat_id", "owner_id"],
-            ["chat_members.chat_id", "chat_members.user_id"],
-            name="fk_rooms_owner_member",
+            ["chat_id", "owner_id", "owner_role"],
+            ["chat_members.chat_id", "chat_members.user_id", "chat_members.role"],
+            name="fk_rooms_owner_admin",
         ),
     )
 
@@ -26,5 +27,6 @@ class Room(Base):
     description: Mapped[str] = mapped_column(String(200), server_default="")
     visibility: Mapped[str] = mapped_column(String(8))
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    owner_role: Mapped[str] = mapped_column(String(8), server_default="admin")
 
     owner: Mapped[User] = relationship()

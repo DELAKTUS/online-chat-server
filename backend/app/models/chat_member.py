@@ -7,6 +7,7 @@ from sqlalchemy import (
     ForeignKey,
     PrimaryKeyConstraint,
     String,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -20,6 +21,7 @@ class ChatMember(Base):
     __table_args__ = (
         PrimaryKeyConstraint("chat_id", "user_id", name="pk_chat_members"),
         CheckConstraint("role IN ('admin', 'member')", name="ck_chat_members_role"),
+        UniqueConstraint("chat_id", "user_id", "role", name="uq_chat_members_chat_user_role"),
     )
 
     chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"))
