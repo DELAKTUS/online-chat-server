@@ -68,6 +68,13 @@ async def next_event(socket, kind: str) -> dict:
             return event
 
 
+async def next_presence(socket, user_id: int) -> dict:
+    while True:
+        presence = (await next_event(socket, "presence.changed"))["presence"]
+        if presence["user_id"] == user_id:
+            return presence
+
+
 async def main() -> None:
     name_a, name_b = f"wsa{RUN}", f"wsb{RUN}"
     anonymous, a1, a2, b = Browser(), Browser(), Browser(), Browser()
@@ -93,7 +100,28 @@ async def main() -> None:
     chat_id = room["chat_id"]
     expect("B joins", b.call("POST", f"/api/v1/rooms/{chat_id}/join"), 201)
 
+    owner_id = room["owner_id"]
     async with open_socket(b) as socket_b, open_socket(a2) as socket_a2:
+        online = asyncio.create_task(next_presence(socket_b, owner_id))
+        await asyncio.sleep(0.2)
+        sent = time.monotonic()
+        await socket_a2.send(json.dumps({"type": "activity", "activity": {"idle_ms": 0}}))
+        presence = await asyncio.wait_for(online, 3)
+        latency = time.monotonic() - sent
+        require(
+            "B's socket got presence.changed online for A",
+            presence == {"user_id": owner_id, "status": "online"},
+            presence,
+        )
+        require("presence online within 2 s", latency < 2, latency)
+        print(f"     presence online latency {latency:.3f} s")
+        snapshot = expect("B reads the presence snapshot", b.call("GET", "/api/v1/presence/"), 200)
+        require(
+            "the snapshot lists A online",
+            {"user_id": owner_id, "status": "online"} in snapshot,
+            snapshot,
+        )
+
         client_msg_id = str(uuid.uuid4())
         delivered = asyncio.create_task(next_event(socket_b, "message.created"))
         await asyncio.sleep(0.2)
@@ -167,6 +195,37 @@ async def main() -> None:
             signal,
         )
 
+        unread_message = expect(
+            "B posts a message",
+            b.call(
+                "POST",
+                messages_path,
+                {"text": "smoke unread", "client_msg_id": str(uuid.uuid4())},
+            ),
+            201,
+        )
+        read_seq = unread_message["seq"]
+        listed = expect("A1 lists chats", a1.call("GET", "/api/v1/chats/"), 200)
+        entry = next(item for item in listed if item["chat_id"] == chat_id)
+        require("A's chat list counts the unread message", entry["unread_count"] >= 1, entry)
+        cleared = asyncio.create_task(next_event(socket_a2, "read_state.updated"))
+        await asyncio.sleep(0.2)
+        read_frame = {"type": "read", "read": {"chat_id": chat_id, "seq": read_seq}}
+        await socket_a2.send(json.dumps(read_frame))
+        read_state = (await asyncio.wait_for(cleared, 2))["read_state"]
+        require(
+            "A2's socket got read_state.updated with unread_count 0",
+            read_state == {"chat_id": chat_id, "last_read_seq": read_seq, "unread_count": 0},
+            read_state,
+        )
+        listed = expect("A1 lists chats again", a1.call("GET", "/api/v1/chats/"), 200)
+        entry = next(item for item in listed if item["chat_id"] == chat_id)
+        require(
+            "A's chat list shows the cleared count",
+            entry["unread_count"] == 0 and entry["last_read_seq"] == read_seq,
+            entry,
+        )
+
         removed = asyncio.create_task(next_event(socket_b, "message.deleted"))
         await asyncio.sleep(0.2)
         expect(
@@ -175,7 +234,7 @@ async def main() -> None:
         gone = (await asyncio.wait_for(removed, 3))["message"]
         require(
             "B's socket got message.deleted with the message ref",
-            gone == {"chat_id": chat_id, "seq": first_seq, "author_id": room["owner_id"]},
+            gone == {"chat_id": chat_id, "seq": first_seq, "author_id": owner_id},
             gone,
         )
         history = expect("A1 reads history", a1.call("GET", messages_path), 200)["items"]
@@ -189,6 +248,8 @@ async def main() -> None:
         sessions = expect("A1 lists sessions", a1.call("GET", "/api/v1/sessions/"), 200)["items"]
         other = [item for item in sessions if not item["is_current"]]
         require("A has one other session", len(other) == 1, sessions)
+        offline = asyncio.create_task(next_presence(socket_b, owner_id))
+        sent = time.monotonic()
         expect(
             "A1 logs out A2's session",
             a1.call("DELETE", f"/api/v1/sessions/{other[0]['id']}"),
@@ -205,6 +266,15 @@ async def main() -> None:
             )
         except TimeoutError:
             sys.exit("FAIL A2's socket stayed open")
+        presence = await asyncio.wait_for(offline, 3)
+        latency = time.monotonic() - sent
+        require(
+            "B's socket got presence.changed offline for A",
+            presence == {"user_id": owner_id, "status": "offline"},
+            presence,
+        )
+        require("presence offline within 2 s", latency < 2, latency)
+        print(f"     presence offline latency {latency:.3f} s")
 
     try:
         async with open_socket(a1, origin="http://evil.test"):
