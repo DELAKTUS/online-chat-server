@@ -8,7 +8,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.member import Member, MembershipCause, RoleUpdate
 from app.schemas.pagination import PaginatedResponse
-from app.schemas.room import CatalogRoom, RoomCreate
+from app.schemas.room import CatalogRoom, RoomCreate, RoomUpdate
 from app.schemas.room import Room as RoomSchema
 from app.schemas.room_ban import RoomBan as RoomBanSchema
 from app.schemas.room_invitation import Invitation as InvitationSchema
@@ -27,6 +27,16 @@ async def create_room(
     user: User = Depends(current_user),
 ):
     return await room_service.create_room(db, obj_in=obj_in, user=user)
+
+
+@router.put("/{chat_id}", response_model=RoomSchema)
+async def update_room(
+    chat_id: RowId,
+    obj_in: RoomUpdate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    return await room_service.update_settings(db, chat_id=chat_id, obj_in=obj_in, user=user)
 
 
 @router.post("/{chat_id}/join", response_model=RoomSchema, status_code=201)

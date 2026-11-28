@@ -42,6 +42,11 @@ class RoomCreate(BaseModel):
         return value
 
 
+class RoomUpdate(RoomCreate):
+    description: str
+    visibility: RoomVisibility
+
+
 class Room(BaseModel):
     chat_id: int
     name: str

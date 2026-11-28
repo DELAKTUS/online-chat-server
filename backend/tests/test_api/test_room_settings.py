@@ -1,5 +1,3 @@
-import json
-
 import pytest
 
 from app.realtime.hub import hub

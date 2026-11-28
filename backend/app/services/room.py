@@ -11,11 +11,18 @@ from app.realtime.presence import presence
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
-from app.schemas.events import MemberJoined, PresenceChanged
+from app.repositories.room_invitation import room_invitation_repository
+from app.schemas.events import (
+    InvitationDeleted,
+    MemberJoined,
+    PresenceChanged,
+    RoomUpdated,
+)
 from app.schemas.member import Member, MemberRole, MembershipCause
 from app.schemas.presence import UserPresence
-from app.schemas.room import CatalogRoom, RoomCreate
+from app.schemas.room import CatalogRoom, RoomCreate, RoomUpdate, RoomVisibility
 from app.schemas.room import Room as RoomSchema
+from app.schemas.room_invitation import InvitationRef
 
 
 class RoomService:
@@ -135,6 +142,52 @@ class RoomService:
         await run_after_commit(
             lambda: hub.revoke_membership(user.id, chat_id, MembershipCause.left)
         )
+
+    async def update_settings(
+        self, db: AsyncSession, *, chat_id: int, obj_in: RoomUpdate, user: User
+    ) -> Room:
+        room = await room_repository.get_for_update(db, chat_id=chat_id)
+        if room is None:
+            raise HTTPException(status_code=404, detail="Room not found")
+        if not policy.can_manage_room(room=room, user_id=user.id):
+            raise HTTPException(status_code=403, detail="Only the owner can change room settings")
+        to_public = room.visibility == "private" and obj_in.visibility is RoomVisibility.public
+        try:
+            await room_repository.update(
+                db,
+                db_obj=room,
+                obj_in={
+                    "name": obj_in.name,
+                    "description": obj_in.description,
+                    "visibility": obj_in.visibility.value,
+                },
+            )
+            invitee_ids = (
+                await room_invitation_repository.delete_for_room(db, chat_id=chat_id)
+                if to_public
+                else []
+            )
+            room_out = RoomSchema.model_validate(room)
+            await db.commit()
+        except IntegrityError as exc:
+            await db.rollback()
+            if (
+                isinstance(exc.orig, psycopg.Error)
+                and exc.orig.diag.constraint_name == "uq_rooms_name"
+            ):
+                raise HTTPException(status_code=409, detail="This room name is taken") from exc
+            raise
+
+        async def after_commit() -> None:
+            hub.publish(f"chat:{chat_id}", RoomUpdated(room=room_out))
+            for invitee_id in invitee_ids:
+                hub.publish(
+                    f"user:{invitee_id}",
+                    InvitationDeleted(invitation=InvitationRef(chat_id=chat_id)),
+                )
+
+        await run_after_commit(after_commit)
+        return room
 
     async def list_catalog(
         self, db: AsyncSession, *, q: str, skip: int, limit: int, user: User
