@@ -15,6 +15,8 @@ type ChatStore = {
   addPending: (chatId: number, message: PendingMessage) => void;
   setPendingStatus: (chatId: number, clientMsgId: string, status: PendingMessage["status"]) => void;
   removePending: (chatId: number, clientMsgIds: string[]) => void;
+  arrivals: Record<number, number>;
+  noteArrival: (chatId: number) => void;
 };
 
 export const useChatStore = create<ChatStore>()((set) => ({
@@ -45,5 +47,10 @@ export const useChatStore = create<ChatStore>()((set) => ({
           (message) => !clientMsgIds.includes(message.client_msg_id),
         ),
       },
+    })),
+  arrivals: {},
+  noteArrival: (chatId) =>
+    set((state) => ({
+      arrivals: { ...state.arrivals, [chatId]: (state.arrivals[chatId] ?? 0) + 1 },
     })),
 }));

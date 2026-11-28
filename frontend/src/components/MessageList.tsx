@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { Virtuoso } from "react-virtuoso";
+import { useMemo, useRef, useState } from "react";
+import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
   fetchMessagePage,
   type Message,
@@ -12,6 +12,7 @@ import { type PendingMessage, useChatStore } from "../state/chatStore";
 import MessageRow from "./MessageRow";
 
 const FIRST_INDEX = 1_000_000;
+const AT_BOTTOM_PX = 32;
 const NO_PENDING: PendingMessage[] = [];
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -52,7 +53,19 @@ export default function MessageList({
   const queryClient = useQueryClient();
   const { items, hasOlder } = cache;
   const pending = useChatStore((state) => state.pending[chatId]) ?? NO_PENDING;
+  const arrivals = useChatStore((state) => state.arrivals[chatId]) ?? 0;
   const oldestSeq = items[0]?.seq;
+  const list = useRef<VirtuosoHandle>(null);
+
+  const [atBottom, setAtBottom] = useState(true);
+  const [seen, setSeen] = useState(arrivals);
+  if (atBottom && seen !== arrivals) setSeen(arrivals);
+  const unseen = atBottom ? 0 : arrivals - seen;
+
+  const followOwnSend = useRef(false);
+  const pendingCount = useRef(pending.length);
+  if (pending.length > pendingCount.current) followOwnSend.current = true;
+  pendingCount.current = pending.length;
 
   const [anchor, setAnchor] = useState({ seq: oldestSeq, firstIndex: FIRST_INDEX });
   if (oldestSeq !== undefined && oldestSeq !== anchor.seq) {
@@ -90,31 +103,49 @@ export default function MessageList({
   );
 
   return (
-    <Virtuoso
-      style={{ flex: 1 }}
-      data={rows}
-      context={{ beginning, hasOlder, failed: loadOlder.isError, retry: fetchOlder }}
-      startReached={() => {
-        if (!loadOlder.isPending && !loadOlder.isError) fetchOlder();
-      }}
-      firstItemIndex={anchor.firstIndex}
-      initialTopMostItemIndex={{ index: "LAST", align: "end" }}
-      followOutput="auto"
-      alignToBottom
-      computeItemKey={(_, { message }) =>
-        "seq" in message ? message.seq : `pending-${message.client_msg_id}`
-      }
-      components={{ Header: HistoryRow }}
-      itemContent={(_, { message, day }) => (
-        <>
-          {day && <p className="py-1 text-center text-sm">— {day} —</p>}
-          <MessageRow
-            message={message}
-            meId={meId}
-            onRetry={"seq" in message ? undefined : () => onRetry(message)}
-          />
-        </>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <Virtuoso
+        ref={list}
+        style={{ flex: 1 }}
+        data={rows}
+        context={{ beginning, hasOlder, failed: loadOlder.isError, retry: fetchOlder }}
+        startReached={() => {
+          if (!loadOlder.isPending && !loadOlder.isError) fetchOlder();
+        }}
+        firstItemIndex={anchor.firstIndex}
+        initialTopMostItemIndex={{ index: "LAST", align: "end" }}
+        atBottomThreshold={AT_BOTTOM_PX}
+        atBottomStateChange={setAtBottom}
+        followOutput={(isAtBottom) => {
+          const follow = followOwnSend.current || isAtBottom;
+          followOwnSend.current = false;
+          return follow ? "auto" : false;
+        }}
+        alignToBottom
+        computeItemKey={(_, { message }) =>
+          "seq" in message ? message.seq : `pending-${message.client_msg_id}`
+        }
+        components={{ Header: HistoryRow }}
+        itemContent={(_, { message, day }) => (
+          <>
+            {day && <p className="py-1 text-center text-sm">— {day} —</p>}
+            <MessageRow
+              message={message}
+              meId={meId}
+              onRetry={"seq" in message ? undefined : () => onRetry(message)}
+            />
+          </>
+        )}
+      />
+      {unseen > 0 && (
+        <button
+          type="button"
+          className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line bg-panel px-3 py-1 text-sm shadow"
+          onClick={() => list.current?.scrollToIndex({ index: "LAST", align: "end" })}
+        >
+          {`New messages (${unseen}) ↓`}
+        </button>
       )}
-    />
+    </div>
   );
 }

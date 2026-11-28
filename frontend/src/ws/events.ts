@@ -11,6 +11,7 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
   switch (event.type) {
     case "message.created":
       mergeIntoCache(queryClient, event.message.chat_id, [event.message]);
+      useChatStore.getState().noteArrival(event.message.chat_id);
       break;
     case "member.joined": {
       const { member } = event;
