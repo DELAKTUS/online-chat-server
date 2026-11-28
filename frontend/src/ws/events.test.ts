@@ -99,6 +99,58 @@ describe("handleServerEvent", () => {
     expect(useChatStore.getState().arrivals[7]).toBeUndefined();
   });
 
+  it("patches the edited row and the quotes of loaded replies without reordering", () => {
+    const original = message(1);
+    const reply = {
+      ...message(2),
+      reply_to_seq: 1,
+      reply_to: { seq: 1, author_id: 2, author: original.author, snippet: "m1" },
+    };
+    queryClient.setQueryData<MessagesCache>(["messages", 7], {
+      items: [original, reply],
+      hasOlder: false,
+    });
+    const edited = {
+      ...original,
+      text: "new\nmore",
+      snippet: "new",
+      edited_at: "2026-11-27T09:05:00",
+    };
+
+    handleServerEvent(queryClient, { type: "message.updated", message: edited }, ME);
+
+    const items = queryClient.getQueryData<MessagesCache>(["messages", 7])?.items;
+    expect(items?.map((m) => m.seq)).toEqual([1, 2]);
+    expect(items?.[0]).toMatchObject({ text: "new\nmore", edited_at: "2026-11-27T09:05:00" });
+    expect(items?.[1].reply_to?.snippet).toBe("new");
+    expect(items?.[1].text).toBe("m2");
+  });
+
+  it("updates quotes of an edited message the cache does not hold and adds no row", () => {
+    const reply = {
+      ...message(5),
+      reply_to_seq: 1,
+      reply_to: { seq: 1, author_id: 2, author: message(1).author, snippet: "m1" },
+    };
+    queryClient.setQueryData<MessagesCache>(["messages", 7], { items: [reply], hasOlder: true });
+
+    handleServerEvent(
+      queryClient,
+      { type: "message.updated", message: { ...message(1), snippet: "new", edited_at: "x" } },
+      ME,
+    );
+
+    const items = queryClient.getQueryData<MessagesCache>(["messages", 7])?.items;
+    expect(items?.map((m) => m.seq)).toEqual([5]);
+    expect(items?.[0].reply_to?.snippet).toBe("new");
+  });
+
+  it("creates nothing for an uncached chat on message.updated", () => {
+    handleServerEvent(queryClient, { type: "message.updated", message: message(1) }, ME);
+
+    expect(queryClient.getQueryData(["messages", 7])).toBeUndefined();
+  });
+
   it("creates nothing for an uncached chat", () => {
     handleServerEvent(queryClient, { type: "message.created", message: message(1) }, ME);
 
