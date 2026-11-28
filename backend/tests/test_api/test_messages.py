@@ -54,6 +54,22 @@ async def stored_count(db, chat_id: int) -> int:
     )
 
 
+async def test_a_reply_keeps_reply_to_seq_and_reads_null_quote_once_the_original_is_gone(
+    db, signed_in_client, chat_id
+):
+    url = MESSAGES_URL.format(chat_id=chat_id)
+    await signed_in_client.post(url, json=payload("original"))
+    reply = await signed_in_client.post(url, json={**payload("answer"), "reply_to_seq": 1})
+    assert reply.json()["reply_to"]["snippet"] == "original"
+
+    await db.execute(delete(Message).where(Message.chat_id == chat_id, Message.seq == 1))
+    db.expire_all()
+    history = await signed_in_client.get(url)
+
+    answer = history.json()["items"][0]
+    assert (answer["reply_to_seq"], answer["reply_to"]) == (1, None)
+
+
 async def test_3072_bytes_of_emoji_are_accepted(signed_in_client, chat_id):
     response = await signed_in_client.post(
         MESSAGES_URL.format(chat_id=chat_id), json=payload("😀" * 768)

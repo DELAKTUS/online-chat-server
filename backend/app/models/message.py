@@ -10,9 +10,10 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    and_,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship, remote
 
 from app.db.base import Base
 from app.models.user import User
@@ -24,6 +25,10 @@ class Message(Base):
         UniqueConstraint("chat_id", "seq", name="uq_messages_chat_seq"),
         UniqueConstraint("chat_id", "author_id", "client_msg_id", name="uq_messages_client_msg"),
         CheckConstraint("octet_length(text) <= 3072", name="ck_messages_text_size"),
+        CheckConstraint(
+            "reply_to_seq IS NULL OR (reply_to_seq >= 1 AND reply_to_seq < seq)",
+            name="ck_messages_reply_to_seq",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -36,5 +41,14 @@ class Message(Base):
     client_msg_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reply_to_seq: Mapped[int | None] = mapped_column(BigInteger)
 
     author: Mapped[User | None] = relationship()
+    reply_to: Mapped["Message | None"] = relationship(
+        primaryjoin=lambda: and_(
+            foreign(Message.chat_id) == remote(Message.chat_id),
+            foreign(Message.reply_to_seq) == remote(Message.seq),
+        ),
+        viewonly=True,
+        lazy="raise",
+    )

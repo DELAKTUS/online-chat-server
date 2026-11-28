@@ -24,7 +24,12 @@ class MessageService:
             raise HTTPException(status_code=403, detail="You are not a member of this chat")
         try:
             seq = await chat_repository.next_seq(db, chat_id=chat_id)
-            message = await message_repository.create(
+            if obj_in.reply_to_seq is not None and obj_in.reply_to_seq >= seq:
+                await db.rollback()
+                raise HTTPException(
+                    status_code=422, detail="The message you are replying to does not exist"
+                )
+            await message_repository.create(
                 db,
                 obj_in={**obj_in.model_dump(), "chat_id": chat_id, "seq": seq, "author": user},
             )
@@ -38,13 +43,16 @@ class MessageService:
                 raise HTTPException(status_code=409, detail="Message already sent") from exc
             raise
 
+        loaded = await message_repository.get_loaded(db, chat_id=chat_id, seq=seq)
+        assert loaded is not None
+
         async def publish() -> None:
             hub.publish(
-                f"chat:{chat_id}", MessageCreated(message=MessageSchema.model_validate(message))
+                f"chat:{chat_id}", MessageCreated(message=MessageSchema.model_validate(loaded))
             )
 
         await run_after_commit(publish)
-        return message
+        return loaded
 
     async def history(
         self,

@@ -66,6 +66,9 @@ def message_event(*, chat_id: int, seq: int, author: UserRef, text: str) -> Mess
             author_id=author.id,
             author=author,
             client_msg_id=uuid.uuid4(),
+            edited_at=None,
+            reply_to_seq=None,
+            reply_to=None,
         )
     )
 
@@ -101,6 +104,10 @@ async def test_published_event_reaches_only_the_sockets_subscribed_to_its_topic(
         "author_id",
         "author",
         "client_msg_id",
+        "edited_at",
+        "reply_to_seq",
+        "reply_to",
+        "snippet",
     }
     assert frame["message"]["text"] == text
     assert frame["message"]["author"] == {"id": bob.id, "username": "bob"}
@@ -149,6 +156,41 @@ async def test_posted_message_is_committed_and_reaches_another_members_socket(
     assert body["author"] == {"id": user.id, "username": "alice"}
     frame = await socket.recv()
     assert frame["type"] == "websocket.send"
+    assert json.loads(frame["text"]) == {"type": "message.created", "message": body}
+    await socket.disconnect()
+
+
+async def test_reply_carries_its_live_quote_in_the_answer_and_on_another_members_socket(
+    db, user, bob, bob_client, signed_in_client, ws_connect
+):
+    chat = await chat_repository.create(db, obj_in={"kind": "room"})
+    chat_id = chat.id
+    for member in (user, bob):
+        await chat_member_repository.create(
+            db, obj_in={"chat_id": chat_id, "user_id": member.id, "role": "member"}
+        )
+    await db.commit()
+    url = f"/api/v1/chats/{chat_id}/messages"
+    await signed_in_client.post(
+        url, json={"text": "Hello team\nsecond line", "client_msg_id": str(uuid.uuid4())}
+    )
+    socket = await ws_connect(bob_client.cookies["session"])
+    assert (await socket.recv())["type"] == "websocket.accept"
+
+    response = await signed_in_client.post(
+        url, json={"text": "answer", "client_msg_id": str(uuid.uuid4()), "reply_to_seq": 1}
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["reply_to_seq"] == 1
+    assert body["reply_to"] == {
+        "seq": 1,
+        "author_id": user.id,
+        "author": {"id": user.id, "username": "alice"},
+        "snippet": "Hello team",
+    }
+    frame = await socket.recv()
     assert json.loads(frame["text"]) == {"type": "message.created", "message": body}
     await socket.disconnect()
 

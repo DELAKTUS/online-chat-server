@@ -1,17 +1,25 @@
 import uuid
 from datetime import datetime
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.schemas.user import UserRef
 
 MAX_MESSAGE_BYTES = 3072
+SNIPPET_LENGTH = 100
+
+
+def quote_snippet(text: str) -> str:
+    line = next((line for line in text.splitlines() if line.strip()), "")
+    return line[:SNIPPET_LENGTH] + "…" if len(line) > SNIPPET_LENGTH else line
 
 
 class MessageCreate(BaseModel):
     text: str
     client_msg_id: uuid.UUID
+    reply_to_seq: int | None = Field(None, ge=1)
 
     @field_validator("text")
     @classmethod
@@ -25,15 +33,36 @@ class MessageCreate(BaseModel):
         return value
 
 
-class Message(BaseModel):
+class _WithSnippet(BaseModel):
+    text: str
+    snippet: str = ""
+    model_config = ConfigDict(
+        from_attributes=True, json_schema_serialization_defaults_required=True
+    )
+
+    @model_validator(mode="after")
+    def _fill_snippet(self) -> Self:
+        self.snippet = quote_snippet(self.text)
+        return self
+
+
+class MessageQuote(_WithSnippet):
+    seq: int
+    author_id: int | None
+    author: UserRef | None
+    text: str = Field(exclude=True)
+
+
+class Message(_WithSnippet):
     chat_id: int
     seq: int
-    text: str
     created_at: datetime
+    edited_at: datetime | None
     author_id: int | None
     author: UserRef | None
     client_msg_id: uuid.UUID | None
-    model_config = ConfigDict(from_attributes=True)
+    reply_to_seq: int | None
+    reply_to: MessageQuote | None
 
 
 class MessagePage(BaseModel):
