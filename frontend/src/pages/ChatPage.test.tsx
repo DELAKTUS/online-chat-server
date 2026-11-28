@@ -201,6 +201,69 @@ describe("ChatPage", () => {
         "[10:31] You replied to You:",
       );
     });
+
+    it("shows a gray (edited) after the text only when edited_at is set", async () => {
+      renderChat((query) =>
+        query.has("after_seq")
+          ? quiet
+          : {
+              items: [
+                { ...message(1, "hello", at("09:05")), edited_at: at("09:10") },
+                message(2, "plain", at("09:06")),
+              ],
+              has_more: false,
+            },
+      );
+
+      expect((await timeOf("[09:05]")).parentElement?.textContent).toBe(
+        "[09:05] bob: hello (edited)",
+      );
+      expect(screen.getByText("(edited)").className).toContain("text-gray-500");
+      expect(screen.getAllByText("(edited)")).toHaveLength(1);
+      expect((await timeOf("[09:06]")).parentElement?.textContent).toBe("[09:06] bob: plain");
+    });
+
+    it("puts (edited) after the text of a reply, not after the header or quote", async () => {
+      renderChat((query) =>
+        query.has("after_seq")
+          ? quiet
+          : {
+              items: [
+                original,
+                {
+                  ...reply(2, "agreed", at("10:25"), "carol", 1, quoteOf(original)),
+                  edited_at: at("10:27"),
+                },
+              ],
+              has_more: false,
+            },
+      );
+
+      expect((await screen.findByText("(edited)")).parentElement?.textContent).toBe(
+        "agreed (edited)",
+      );
+      expect((await timeOf("[10:25]")).parentElement?.textContent).toBe(
+        "[10:25] carol replied to bob:",
+      );
+    });
+
+    it("renders markup in a snippet as plain text", async () => {
+      const hostile = "<img src=x onerror=alert(1)>";
+      renderChat((query) =>
+        query.has("after_seq")
+          ? quiet
+          : {
+              items: [
+                original,
+                reply(2, "ok", at("10:25"), "carol", 1, quoteOf(original, hostile)),
+              ],
+              has_more: false,
+            },
+      );
+
+      expect(await screen.findByText(`> ${hostile}`)).toBeTruthy();
+      expect(document.querySelector("img")).toBeNull();
+    });
   });
 
   it("separates days with a centred date line", async () => {
