@@ -19,7 +19,6 @@ _unread_rows = (
         Message.seq > ChatMember.last_read_seq,
         Message.author_id.is_distinct_from(ChatMember.user_id),
     )
-    .order_by(Message.seq)
     .limit(UNREAD_CAP)
     .correlate(ChatMember)
     .subquery()

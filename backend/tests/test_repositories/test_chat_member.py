@@ -44,7 +44,7 @@ async def test_the_chat_list_with_cursor_and_count_is_one_statement(
     assert {(last_read_seq, unread_count) for _, _, last_read_seq, unread_count in rows} == {(0, 1)}
 
 
-async def test_unread_after_the_cursor_skips_own_messages_and_gaps_and_reads_in_seq_order(
+async def test_unread_after_the_cursor_skips_own_messages_and_gaps(
     db, db_engine, user, bob, add_message
 ):
     chat_id = (await chat_repository.create(db, obj_in={"kind": "room"})).id
@@ -68,5 +68,4 @@ async def test_unread_after_the_cursor_skips_own_messages_and_gaps_and_reads_in_
         event.remove(db_engine.sync_engine, "before_cursor_execute", record)
 
     assert count == 2
-    [statement] = statements
-    assert "ORDER BY messages.seq" in statement
+    assert len(statements) == 1
