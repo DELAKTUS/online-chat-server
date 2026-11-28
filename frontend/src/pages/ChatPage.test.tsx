@@ -1,12 +1,15 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Link, Route, Routes, useLocation } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { type Message, mergeMessages, resyncMessages } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
 import { jsonResponse, renderAt, sentRequest } from "../test-utils";
 import { handleServerEvent } from "../ws/events";
+import { sendFrame } from "../ws/socket";
 import ChatPage from "./ChatPage";
+
+vi.mock("../ws/socket", () => ({ sendFrame: vi.fn(), sendTyping: vi.fn() }));
 
 const ME = { id: 1, email: "a@x.com", username: "alice" };
 
@@ -21,6 +24,8 @@ const CHAT = {
     owner_id: 1,
     owner: { id: 1, username: "alice" },
   },
+  last_read_seq: 0,
+  unread_count: 0,
 };
 
 const message = (seq: number, text: string, createdAt: string, author: string | null = "bob") => ({
@@ -131,11 +136,23 @@ const compose = (text: string) => {
   return field;
 };
 
+let visibility: MockInstance<() => DocumentVisibilityState>;
+
 beforeEach(() => {
   localStorage.clear();
-  useChatStore.setState({ pending: {}, revoked: {}, deleted: {}, status: "connecting" });
+  useChatStore.setState({
+    pending: {},
+    revoked: {},
+    deleted: {},
+    status: "open",
+    openChatId: null,
+  });
   HTMLElement.prototype.scrollBy = vi.fn();
+  vi.mocked(sendFrame).mockClear();
+  visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
 });
+
+afterEach(() => visibility.mockRestore());
 
 describe("ChatPage", () => {
   it("shows the room name with the description in quotes", async () => {
@@ -451,6 +468,116 @@ describe("ChatPage", () => {
 
     await screen.findByRole("heading", { name: "# engineering-room" });
     expect(localStorage.getItem("lastChat:1")).toBe("7");
+  });
+});
+
+describe("ChatPage read state", () => {
+  const three = (query: URLSearchParams) =>
+    query.has("after_seq")
+      ? quiet
+      : {
+          items: [
+            message(1, "first", at("09:05")),
+            message(2, "second", at("09:06")),
+            message(3, "third", at("09:07")),
+          ],
+          has_more: false,
+        };
+  const chatWith = (last_read_seq: number, unread_count: number) => ({
+    ...CHAT,
+    last_read_seq,
+    unread_count,
+  });
+  const reads = () =>
+    vi
+      .mocked(sendFrame)
+      .mock.calls.map(([frame]) => frame)
+      .filter((frame) => frame.type === "read");
+  const readOf = (seq: number) => ({ type: "read", read: { chat_id: 7, seq } });
+  const cached = (queryClient: ReturnType<typeof renderChat>) =>
+    (queryClient.getQueryData(["chat-list"]) as (typeof CHAT)[])[0];
+  const setVisibility = (state: DocumentVisibilityState) =>
+    act(() => {
+      visibility.mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  const arrive = (queryClient: ReturnType<typeof renderChat>, seq: number) =>
+    act(() =>
+      handleServerEvent(
+        queryClient,
+        {
+          type: "message.created",
+          message: message(seq, `arrival ${seq}`, at("09:10")),
+        } as Parameters<typeof handleServerEvent>[1],
+        1,
+      ),
+    );
+
+  it("reads the newest seq once the first page has loaded and clears the count at once", async () => {
+    const queryClient = renderChat(three, [chatWith(0, 3)]);
+
+    await waitFor(() => expect(reads()).toEqual([readOf(3)]));
+    expect(cached(queryClient)).toMatchObject({ unread_count: 0, last_read_seq: 3 });
+  });
+
+  it("sends no read when the newest seq is not after the cursor", async () => {
+    renderChat(three, [chatWith(3, 0)]);
+
+    await rowOf(/third/);
+    expect(reads()).toEqual([]);
+  });
+
+  it("reads every arrival while visible and never shows a count", async () => {
+    const queryClient = renderChat(three, [chatWith(0, 3)]);
+    await waitFor(() => expect(reads()).toHaveLength(1));
+    const counts: number[] = [];
+    queryClient.getQueryCache().subscribe(() => counts.push(cached(queryClient).unread_count));
+
+    arrive(queryClient, 4);
+
+    await waitFor(() => expect(reads()).toEqual([readOf(3), readOf(4)]));
+    expect(counts.every((count) => count === 0)).toBe(true);
+    expect(cached(queryClient)).toMatchObject({ unread_count: 0, last_read_seq: 4 });
+  });
+
+  it("keeps arrivals unread while the page is hidden and reads once it is visible again", async () => {
+    const queryClient = renderChat(three, [chatWith(3, 0)]);
+    await rowOf(/third/);
+    setVisibility("hidden");
+
+    arrive(queryClient, 4);
+
+    await screen.findByText(/arrival 4/);
+    expect(reads()).toEqual([]);
+    expect(cached(queryClient).unread_count).toBe(1);
+
+    setVisibility("visible");
+
+    await waitFor(() => expect(reads()).toEqual([readOf(4)]));
+    expect(cached(queryClient)).toMatchObject({ unread_count: 0, last_read_seq: 4 });
+  });
+
+  it("sends no read while the socket is down and sends it when the socket opens", async () => {
+    useChatStore.setState({ status: "reconnecting" });
+    const queryClient = renderChat(three, [chatWith(0, 3)]);
+    await rowOf(/third/);
+    expect(reads()).toEqual([]);
+    expect(cached(queryClient).unread_count).toBe(3);
+
+    act(() => useChatStore.getState().setStatus("open"));
+
+    await waitFor(() => expect(reads()).toEqual([readOf(3)]));
+  });
+
+  it("records the shown chat as open and clears it on unmount", async () => {
+    renderChat(three, [CHAT, OTHER_CHAT]);
+    await waitFor(() => expect(useChatStore.getState().openChatId).toBe(7));
+
+    fireEvent.click(screen.getByText("Go to other"));
+    await waitFor(() => expect(useChatStore.getState().openChatId).toBe(8));
+
+    cleanup();
+    expect(useChatStore.getState().openChatId).toBeNull();
   });
 });
 
