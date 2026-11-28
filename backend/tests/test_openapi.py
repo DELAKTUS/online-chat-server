@@ -1,12 +1,26 @@
 from app.main import app
 
 
+def union_names(union):
+    return {ref["$ref"].rsplit("/", 1)[1] for ref in union["oneOf"]}
+
+
 def test_server_event_union_published():
     schemas = app.openapi()["components"]["schemas"]
     union = schemas["ServerEvent"]
-    names = {"MessageCreated", "MemberJoined", "MemberLeft", "MembershipRevoked"}
+    names = {"MessageCreated", "MemberJoined", "MemberLeft", "MembershipRevoked", "TypingStarted"}
 
     assert union["discriminator"]["propertyName"] == "type"
-    assert {ref["$ref"].rsplit("/", 1)[1] for ref in union["oneOf"]} == names
+    assert union_names(union) == names
     for tag, ref in union["discriminator"]["mapping"].items():
         assert schemas[ref.rsplit("/", 1)[1]]["properties"]["type"]["const"] == tag
+
+
+def test_client_message_union_published():
+    schemas = app.openapi()["components"]["schemas"]
+    union = schemas["ClientMessage"]
+
+    assert union["discriminator"]["propertyName"] == "type"
+    assert union_names(union) == {"Typing"}
+    ref = union["discriminator"]["mapping"]["typing"]
+    assert schemas[ref.rsplit("/", 1)[1]]["properties"]["type"]["const"] == "typing"

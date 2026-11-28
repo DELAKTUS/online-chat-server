@@ -1,25 +1,28 @@
 from typing import Any
 
 from fastapi import FastAPI
-from pydantic import TypeAdapter
 
 from app.api.v1 import api_router
 from app.core.config import settings
 from app.core.lifespan import lifespan
 from app.realtime.ws import router as ws_router
-from app.schemas.events import ServerEvent
+from app.schemas.events import client_message_adapter, server_event_adapter
 
 
 class ChatAPI(FastAPI):
     def openapi(self) -> dict[str, Any]:
         schema = super().openapi()
         components = schema["components"]["schemas"]
-        if "ServerEvent" not in components:
-            union = TypeAdapter(ServerEvent).json_schema(
-                ref_template="#/components/schemas/{model}", mode="serialization"
-            )
-            components.update(union.pop("$defs", {}))
-            components["ServerEvent"] = union
+        for name, adapter in (
+            ("ServerEvent", server_event_adapter),
+            ("ClientMessage", client_message_adapter),
+        ):
+            if name not in components:
+                union = adapter.json_schema(
+                    ref_template="#/components/schemas/{model}", mode="serialization"
+                )
+                components.update(union.pop("$defs", {}))
+                components[name] = union
         return schema
 
 
