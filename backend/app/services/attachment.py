@@ -1,8 +1,9 @@
 import asyncio
 import os
 import shutil
+import struct
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
 from fastapi import HTTPException, UploadFile
@@ -24,6 +25,79 @@ def _write_blob(source: BinaryIO, path: Path) -> int:
 
 
 INLINE_IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
+HEIF_BRANDS = frozenset({b"heic", b"heix", b"mif1", b"msf1", b"avif", b"avis"})
+BMP_DIB_SIZES = frozenset({12, 40, 52, 56, 64, 108, 124})
+CHUNK = 64 * 1024
+
+
+class UploadTooLarge(Exception):
+    def __init__(self, *, is_image: bool) -> None:
+        super().__init__()
+        self.is_image = is_image
+
+
+def sniff_image(head: bytes, name: str, declared: str | None) -> str | None:
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if head[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "image/webp"
+    if (
+        head[:2] == b"BM"
+        and len(head) >= 18
+        and struct.unpack_from("<I", head, 14)[0] in BMP_DIB_SIZES
+    ):
+        return "image/bmp"
+    if head[:4] in (b"II*\0", b"MM\0*"):
+        return "image/tiff"
+    if head[:4] == b"\0\0\1\0" and len(head) >= 6 and int.from_bytes(head[4:6], "little") > 0:
+        return "image/x-icon"
+    if head[4:8] == b"ftyp":
+        box = min(int.from_bytes(head[:4], "big"), len(head))
+        brands = {head[8:12]} | {head[i : i + 4] for i in range(16, box - 3, 4)}
+        if brands & HEIF_BRANDS:
+            return "image/avif" if brands & {b"avif", b"avis"} else "image/heic"
+    if name.lower().endswith(".svg") or declared == "image/svg+xml":
+        return "image/svg+xml"
+    return None
+
+
+def store_blob(
+    src: BinaryIO,
+    dest: Path,
+    *,
+    name: str,
+    declared: str | None,
+    file_max: int,
+    image_max: int,
+) -> tuple[str, int]:
+    head = src.read(CHUNK)
+    image = sniff_image(head, name, declared)
+    limit = image_max if image else file_max
+    size = 0
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("xb") as out:
+        try:
+            chunk = head
+            while chunk:
+                size += len(chunk)
+                if size > limit:
+                    raise UploadTooLarge(is_image=image is not None)
+                out.write(chunk)
+                chunk = src.read(CHUNK)
+        except BaseException:
+            dest.unlink(missing_ok=True)
+            raise
+    return image or "application/octet-stream", size
+
+
+def clean_name(name: str | None) -> str:
+    last = PurePosixPath((name or "").replace("\\", "/")).name
+    kept = "".join(c for c in last if c >= " " and c != "\x7f")
+    return kept[:255] or "file"
 
 
 class AttachmentService:

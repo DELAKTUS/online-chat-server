@@ -82,6 +82,13 @@ def png(size: int) -> bytes:
     return PNG + b"\0" * (size - len(PNG))
 
 
+def test_a_declared_image_type_never_makes_other_bytes_an_image(tmp_path):
+    assert store(b"<html></html>", tmp_path / "blob", "a.png", "image/png") == (
+        "application/octet-stream",
+        13,
+    )
+
+
 def test_an_image_of_exactly_three_mib_is_stored_unchanged(tmp_path):
     data = png(IMAGE_MAX)
 
