@@ -1,17 +1,12 @@
 import uuid
 
 import pytest
-import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
 
-from app.core.security import password_hash
-from app.main import app
 from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
-from app.repositories.user import user_repository
 from app.schemas.events import MemberLeft, MemberRef
 from tests.test_api.test_room_membership import (
     ROOMS_URL,
@@ -119,31 +114,6 @@ async def test_removal_without_a_cookie_answers_401(client):
 OWNER_TEXT = "The owner cannot leave the room"
 ADMIN_TEXT = "Only the owner can ban an admin"
 NOT_ADMIN_TEXT = "Only room admins can do this"
-
-
-@pytest_asyncio.fixture(loop_scope="session")
-async def dave(db):
-    created = await user_repository.create(
-        db,
-        obj_in={
-            "email": "dave@example.com",
-            "username": "dave",
-            "password_hash": password_hash.hash("correct-horse-battery"),
-        },
-    )
-    await db.commit()
-    return created
-
-
-@pytest_asyncio.fixture(loop_scope="session")
-async def dave_client(db, dave):
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
-        response = await http.post(
-            "/api/v1/auth/login",
-            json={"email": dave.email, "password": "correct-horse-battery"},
-        )
-        assert response.status_code == 200
-        yield http
 
 
 async def join_as(db, client, chat_id: int, user_id: int, role: str = "member") -> None:

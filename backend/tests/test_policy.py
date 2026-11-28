@@ -146,6 +146,22 @@ def test_removal_refusal_follows_the_owner_and_admin_matrix(
     )
 
 
+@pytest.mark.parametrize(
+    ("actor_id", "target_id", "refusal"),
+    [
+        (OWNER, OWNER, "The owner cannot lose admin rights"),
+        (ADMIN, OWNER, "The owner cannot lose admin rights"),
+        (ADMIN, ADMIN, "You cannot remove your own admin rights"),
+        (OWNER, ADMIN, None),
+        (ADMIN, 4, None),
+    ],
+)
+def test_demotion_refusal_protects_the_owner_and_the_actor(actor_id, target_id, refusal):
+    room = Room(chat_id=1, owner_id=OWNER)
+
+    assert policy.demotion_refusal(room=room, actor_id=actor_id, target_id=target_id) == refusal
+
+
 async def test_is_room_admin_is_true_for_admins_only(db, user, bob):
     chat_id = await make_room(db, user.id, "admins")
     owner_row = await chat_member_repository.get(db, (chat_id, user.id))

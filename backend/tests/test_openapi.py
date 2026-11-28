@@ -13,6 +13,7 @@ def test_server_event_union_published():
         "MessageUpdated",
         "MessageDeleted",
         "MemberJoined",
+        "MemberUpdated",
         "MemberLeft",
         "MembershipRevoked",
         "TypingStarted",
