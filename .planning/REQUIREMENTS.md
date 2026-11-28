@@ -59,13 +59,13 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [ ] **ROOM-06**: A room member can invite another user to a private room by username; the invited user sees the invitation and accepts or declines it
 - [x] **ROOM-07**: User can leave a room they are a member of; the owner cannot leave their own room
 - [ ] **ROOM-08**: The owner can delete the room, which permanently deletes all its messages, files and images
-- [ ] **ROOM-09**: The owner can change the room's name, description and visibility; making a room private keeps its current members
+- [x] **ROOM-09**: The owner can change the room's name, description and visibility; making a room private keeps its current members
 
 ### Room Roles and Moderation
 
-- [ ] **MOD-01**: Each room has exactly one owner, who is always an admin and cannot lose admin rights
+- [x] **MOD-01**: Each room has exactly one owner, who is always an admin and cannot lose admin rights
 - [x] **MOD-02**: An admin can give admin rights to a room member
-- [ ] **MOD-03**: An admin can remove admin rights from another admin, but not from the owner
+- [x] **MOD-03**: An admin can remove admin rights from another admin, but not from the owner
 - [ ] **MOD-04**: An admin can delete any message in the room
 - [ ] **MOD-05**: An admin can remove a member from the room; a removed member is banned and cannot rejoin until taken off the ban list
 - [x] **MOD-06**: An admin can ban a member from the room
@@ -238,10 +238,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROOM-06 | Phase 6 | Pending |
 | ROOM-07 | Phase 2 | Complete |
 | ROOM-08 | Phase 6 | Pending |
-| ROOM-09 | Phase 6 | Pending |
-| MOD-01 | Phase 6 | Pending |
+| ROOM-09 | Phase 6 | Complete |
+| MOD-01 | Phase 6 | Complete |
 | MOD-02 | Phase 6 | Complete |
-| MOD-03 | Phase 6 | Pending |
+| MOD-03 | Phase 6 | Complete |
 | MOD-04 | Phase 6 | Pending |
 | MOD-05 | Phase 6 | Pending |
 | MOD-06 | Phase 6 | Complete |

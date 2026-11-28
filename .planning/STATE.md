@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Private Rooms and Moderation
 status: executing
-stopped_at: Completed 06-08-PLAN.md
-last_updated: "2026-11-28T16:50:33.168Z"
+stopped_at: Completed 06-09-PLAN.md
+last_updated: "2026-11-28T16:55:18.719Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 06 execution started
-state_head: 1ce0c097632e43cff6f5795241340e0954524828
+state_head: d1d6348bb91e1f7df84982975048d945216198a7
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 61
+  completed_plans: 62
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Private Rooms and Moderation) — EXECUTING
-Plan: 9 of 13
+Plan: 10 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 06 execution started
 
@@ -117,6 +117,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P06 | 4 min | 2 tasks | 9 files |
 | Phase 06 P07 | 5 min | 2 tasks | 14 files |
 | Phase 06 P08 | 4 min | 2 tasks | 12 files |
+| Phase 06 P09 | 4 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -205,6 +206,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-06: a vanished invitation and a vanished room give the same 404 'This invitation no longer exists'; accept answers 201 with the room; the join write step takes no lock and asks no policy
 - [Phase 06]: Room settings is a PUT with all three fields required; delete_write_step takes no lock and no policy, delete_room owns both; no member.left is sent for a deleted room
 - [Phase 06]: 06-08: ManageRoomDialog stays mounted for every member and hides only its trigger; revoked notice stored only when openChatId matches and cleared by setOpenChatId(null)
+- [Phase 06]: dropChat in chats/useChats.ts is the single chat-cache drop for leave, delete and membership.revoked
+- [Phase 06]: Settings tab renders only for the owner; the server stays the authority with 403
 
 ### Pending Todos
 
@@ -234,6 +237,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:50:32.931Z
-Stopped at: Completed 06-08-PLAN.md
+Last session: 2026-11-28T16:55:18.537Z
+Stopped at: Completed 06-09-PLAN.md
 Resume file: None
