@@ -44,7 +44,7 @@ type Page = { items: unknown[]; has_more: boolean };
 type Post = (request: Request) => Response | Promise<Response>;
 
 function renderChat(
-  pages: (query: URLSearchParams) => Page | Response,
+  pages: (query: URLSearchParams) => Page | Response | Promise<Page | Response>,
   chats: unknown[] = [CHAT],
   post: Post = () => {
     throw new Error("unexpected POST");
@@ -57,7 +57,7 @@ function renderChat(
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
     if (pathname === "/api/v1/chats/7/messages") {
       if ((input as Request).method === "POST") return post(input as Request);
-      const result = pages(searchParams);
+      const result = await pages(searchParams);
       return result instanceof Response ? result : jsonResponse(result, 200);
     }
     throw new Error(`unexpected request ${url}`);
@@ -173,27 +173,73 @@ describe("ChatPage", () => {
     expect(messageRequests().some((url) => url.searchParams.get("after_seq") === "2")).toBe(true);
   });
 
-  it("pages older messages in with Load older until has_more is false", async () => {
-    renderChat((query) => {
-      if (query.has("after_seq")) return quiet;
-      if (query.get("before_seq") === "5") {
-        return {
-          items: [message(3, "older three", at("09:01")), message(4, "older four", at("09:02"))],
-          has_more: false,
-        };
-      }
-      return {
-        items: [message(5, "newest five", at("09:05")), message(6, "newest six", at("09:06"))],
-        has_more: true,
-      };
+  describe("older history", () => {
+    const newest = {
+      items: [message(5, "newest five", at("09:05")), message(6, "newest six", at("09:06"))],
+      has_more: true,
+    };
+    const older = {
+      items: [message(3, "older three", at("09:01")), message(4, "older four", at("09:02"))],
+      has_more: false,
+    };
+    const olderRequests = () =>
+      messageRequests().filter((url) => url.searchParams.has("before_seq"));
+
+    it("shows Loading older messages… and sends one request while a page is pending", async () => {
+      renderChat((query) => {
+        if (query.has("after_seq")) return quiet;
+        if (query.has("before_seq")) return new Promise<Page>(() => {});
+        return newest;
+      });
+
+      expect(await screen.findByText("Loading older messages…")).toBeTruthy();
+      await waitFor(() => expect(olderRequests()).toHaveLength(1));
+      expect(olderRequests()[0].searchParams.get("before_seq")).toBe("5");
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Load older" }));
+    it("renders older rows above the newer ones and ends with the beginning label", async () => {
+      renderChat((query) => {
+        if (query.has("after_seq")) return quiet;
+        return query.get("before_seq") === "5" ? older : newest;
+      });
 
-    expect(await screen.findByText(/older three/)).toBeTruthy();
-    expect(screen.getByText(/older four/)).toBeTruthy();
-    expect(screen.getByText(/newest five/)).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Load older" })).toBeNull());
+      expect(await screen.findByText(/older three/)).toBeTruthy();
+      expect(screen.getByText(/older four/)).toBeTruthy();
+      expect(
+        screen.getByText(/older four/).compareDocumentPosition(screen.getByText(/newest five/)) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(await screen.findByText("Beginning of #engineering-room")).toBeTruthy();
+      expect(screen.queryByText("Loading older messages…")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Load older" })).toBeNull();
+      expect(olderRequests()).toHaveLength(1);
+    });
+
+    it("shows Couldn't load older messages. with Retry, and Retry sends one new request", async () => {
+      let attempt = 0;
+      renderChat((query) => {
+        if (query.has("after_seq")) return quiet;
+        if (!query.has("before_seq")) return newest;
+        attempt += 1;
+        return attempt === 1 ? jsonResponse({ detail: "boom" }, 500) : older;
+      });
+
+      expect(await screen.findByText("Couldn't load older messages.")).toBeTruthy();
+      expect(olderRequests()).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+      expect(await screen.findByText(/older three/)).toBeTruthy();
+      expect(olderRequests()).toHaveLength(2);
+      expect(screen.queryByText("Couldn't load older messages.")).toBeNull();
+    });
+
+    it("shows the beginning label and no new-messages pill in an empty room", async () => {
+      renderChat(() => quiet);
+
+      expect(await screen.findByText("Beginning of #engineering-room")).toBeTruthy();
+      expect(screen.queryByText(/New messages/)).toBeNull();
+    });
   });
 
   it("lands on the catalog with a notice after a 403 on the messages", async () => {
