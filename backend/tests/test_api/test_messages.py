@@ -1,3 +1,4 @@
+import json
 import uuid
 
 import pytest
@@ -6,13 +7,16 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.models.chat import Chat
+from app.models.chat_member import ChatMember
 from app.models.message import Message
 from app.models.user import User
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
+from app.realtime.hub import hub
 from app.repositories.message import message_repository
 
 MESSAGES_URL = "/api/v1/chats/{chat_id}/messages"
+MESSAGE_URL = "/api/v1/chats/{chat_id}/messages/{seq}"
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -362,3 +366,164 @@ async def test_a_message_keeps_its_text_when_its_author_is_deleted(
 
     item = response.json()["items"][0]
     assert (item["text"], item["author_id"], item["author"]) == ("m1", None, None)
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def shared_chat_id(db, bob, chat_id):
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "role": "member"}
+    )
+    await db.commit()
+    return chat_id
+
+
+async def edit(client, chat_id: int, seq: int, text: str):
+    return await client.patch(MESSAGE_URL.format(chat_id=chat_id, seq=seq), json={"text": text})
+
+
+async def test_author_edit_answers_200_and_reaches_another_members_socket(
+    bob_client, signed_in_client, shared_chat_id, ws_connect
+):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=shared_chat_id), json=payload("old"))
+    socket = await ws_connect(bob_client.cookies["session"])
+    assert (await socket.recv())["type"] == "websocket.accept"
+
+    response = await edit(signed_in_client, shared_chat_id, 1, "new\nline 👋")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["text"], body["reply_to_seq"], body["reply_to"]) == ("new\nline 👋", None, None)
+    assert body["edited_at"] is not None
+    frame = await socket.recv()
+    assert json.loads(frame["text"]) == {"type": "message.updated", "message": body}
+    await socket.disconnect()
+
+
+async def test_edit_is_published_only_after_the_commit(
+    db, signed_in_client, shared_chat_id, monkeypatch
+):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=shared_chat_id), json=payload("old"))
+    calls: list[str] = []
+    commit, publish = db.commit, hub.publish
+
+    async def spy_commit() -> None:
+        calls.append("commit")
+        await commit()
+
+    def spy_publish(topic, event) -> None:
+        calls.append("publish")
+        publish(topic, event)
+
+    monkeypatch.setattr(db, "commit", spy_commit)
+    monkeypatch.setattr(hub, "publish", spy_publish)
+
+    response = await edit(signed_in_client, shared_chat_id, 1, "new")
+
+    assert response.status_code == 200
+    assert calls == ["commit", "publish"]
+
+
+async def test_edit_with_the_unchanged_text_writes_nothing_and_publishes_nothing(
+    monkeypatch, signed_in_client, shared_chat_id
+):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=shared_chat_id), json=payload("same"))
+    published: list[object] = []
+    monkeypatch.setattr(hub, "publish", lambda topic, event: published.append(event))
+
+    response = await edit(signed_in_client, shared_chat_id, 1, "same")
+
+    assert response.status_code == 200
+    assert (response.json()["text"], response.json()["edited_at"]) == ("same", None)
+    assert published == []
+
+
+async def test_edit_of_another_members_message_answers_403(
+    bob_client, signed_in_client, shared_chat_id
+):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=shared_chat_id), json=payload("mine"))
+
+    response = await edit(bob_client, shared_chat_id, 1, "hijacked")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You can edit only your own messages"
+    history = await signed_in_client.get(MESSAGES_URL.format(chat_id=shared_chat_id))
+    assert history.json()["items"][0]["text"] == "mine"
+
+
+async def test_edit_by_a_non_member_answers_403_even_for_a_missing_seq(bob_client, chat_id):
+    response = await edit(bob_client, chat_id, 999, "x")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You are not a member of this chat"
+
+
+async def test_edit_of_a_missing_seq_answers_404(signed_in_client, chat_id):
+    response = await edit(signed_in_client, chat_id, 999, "x")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "This message no longer exists"
+
+
+async def test_edit_in_an_unknown_chat_answers_404(signed_in_client):
+    response = await edit(signed_in_client, 999999, 1, "x")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Chat not found"
+
+
+async def test_edit_without_a_cookie_answers_401(client, chat_id):
+    assert (await edit(client, chat_id, 1, "x")).status_code == 401
+
+
+async def test_edit_of_seq_zero_answers_422(signed_in_client, chat_id):
+    assert (await edit(signed_in_client, chat_id, 0, "x")).status_code == 422
+
+
+async def test_edit_after_leaving_the_chat_answers_403(db, user, signed_in_client, chat_id):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload("mine"))
+    await db.execute(
+        delete(ChatMember).where(ChatMember.chat_id == chat_id, ChatMember.user_id == user.id)
+    )
+
+    response = await edit(signed_in_client, chat_id, 1, "late")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You are not a member of this chat"
+
+
+async def test_edit_to_blank_text_answers_422(signed_in_client, chat_id):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload("mine"))
+
+    response = await edit(signed_in_client, chat_id, 1, "  \n ")
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Message cannot be empty"
+
+
+async def test_edit_over_3072_bytes_answers_422(signed_in_client, chat_id):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload("mine"))
+
+    response = await edit(signed_in_client, chat_id, 1, "a" + "😀" * 768)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Message is too long (max 3 KB)"
+
+
+async def test_edit_to_3072_bytes_of_emoji_is_stored_exactly(db, signed_in_client, chat_id):
+    await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload("mine"))
+
+    response = await edit(signed_in_client, chat_id, 1, "😀" * 768)
+
+    assert response.status_code == 200
+    assert await db.scalar(select(Message.text).where(Message.chat_id == chat_id)) == "😀" * 768
+
+
+async def test_a_reply_quotes_the_edited_text_of_its_original(signed_in_client, chat_id):
+    url = MESSAGES_URL.format(chat_id=chat_id)
+    await signed_in_client.post(url, json=payload("before"))
+    await signed_in_client.post(url, json=payload("answer", reply_to_seq=1))
+
+    await edit(signed_in_client, chat_id, 1, "after")
+
+    answer = (await signed_in_client.get(url)).json()["items"][1]
+    assert answer["reply_to"]["snippet"] == "after"
