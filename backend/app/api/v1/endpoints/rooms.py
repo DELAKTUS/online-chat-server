@@ -87,6 +87,16 @@ async def list_bans(
     )
 
 
+@router.delete("/{chat_id}/bans/{user_id}", status_code=204, response_model=None)
+async def unban(
+    chat_id: RowId,
+    user_id: RowId,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    await room_moderation_service.unban(db, chat_id=chat_id, target_id=user_id, actor=user)
+
+
 @router.get("/", response_model=PaginatedResponse[CatalogRoom])
 async def list_catalog(
     q: str = Query("", max_length=100),

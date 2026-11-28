@@ -43,6 +43,15 @@ class RoomModerationService:
         bans = await room_ban_repository.list_by_room(db, chat_id=chat_id, skip=skip, limit=limit)
         return bans, await room_ban_repository.count_by_room(db, chat_id=chat_id)
 
+    async def unban(self, db: AsyncSession, *, chat_id: int, target_id: int, actor: User) -> None:
+        if await room_repository.get_for_update(db, chat_id=chat_id) is None:
+            raise HTTPException(status_code=404, detail="Room not found")
+        if not await policy.is_room_admin(db, chat_id=chat_id, user_id=actor.id):
+            raise HTTPException(status_code=403, detail="Only room admins can do this")
+        if await room_ban_repository.remove(db, id=(chat_id, target_id)) is None:
+            raise HTTPException(status_code=404, detail="This user is not banned from this room")
+        await db.commit()
+
     async def remove_member(
         self,
         db: AsyncSession,
