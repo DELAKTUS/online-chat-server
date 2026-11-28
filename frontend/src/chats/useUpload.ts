@@ -14,6 +14,7 @@ export type Upload = {
   pending: PendingUpload | null;
   error: string | null;
   attach: (file: File) => Promise<void>;
+  attachFiles: (files: File[]) => void;
   discard: () => void;
   setComment: (comment: string) => void;
   take: () => { attachment_id: number; comment: string } | null;
@@ -78,6 +79,12 @@ export function useUpload(chatId: number): Upload {
     }
   }
 
+  function attachFiles(files: File[]) {
+    if (files.length === 0) return;
+    if (files.length > 1 || pending) setError("Attach one file per message");
+    else void attach(files[0]);
+  }
+
   function discard() {
     if (pending?.attachment) {
       const params = { path: { attachment_id: pending.attachment.id } };
@@ -99,5 +106,5 @@ export function useUpload(chatId: number): Upload {
     return taken;
   }
 
-  return { pending, error, attach, discard, setComment, take };
+  return { pending, error, attach, attachFiles, discard, setComment, take };
 }

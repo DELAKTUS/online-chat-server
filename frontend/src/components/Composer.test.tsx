@@ -420,7 +420,11 @@ describe("Composer paste", () => {
   const NOW = new Date(2026, 10, 28, 9, 5, 7);
   const paste = (field: HTMLElement, files: File[], text = "") =>
     fireEvent.paste(field, {
-      clipboardData: { files, types: files.length ? ["Files"] : ["text/plain"], getData: () => text },
+      clipboardData: {
+        files,
+        types: files.length ? ["Files"] : ["text/plain"],
+        getData: () => text,
+      },
     });
   const attached = (attachFiles: ReturnType<typeof vi.fn>) =>
     attachFiles.mock.calls[0][0] as File[];

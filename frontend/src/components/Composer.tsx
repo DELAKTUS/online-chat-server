@@ -7,6 +7,23 @@ const MAX_BYTES = 3072;
 const TYPING_SEND_MS = 3000;
 const encoder = new TextEncoder();
 
+function pastedName(file: File) {
+  if (file.name && !/^image\.[a-z0-9]+$/i.test(file.name)) return file;
+  const ext = file.name.split(".").pop() || file.type.split("/")[1] || "bin";
+  const now = new Date();
+  const two = (value: number) => String(value).padStart(2, "0");
+  const stamp = [
+    now.getMonth() + 1,
+    now.getDate(),
+    now.getHours(),
+    now.getMinutes(),
+    now.getSeconds(),
+  ]
+    .map(two)
+    .join("-");
+  return new File([file], `pasted-${now.getFullYear()}-${stamp}.${ext}`, { type: file.type });
+}
+
 const isSendKey = (event: KeyboardEvent) =>
   event.key === "Enter" &&
   !event.shiftKey &&
@@ -163,6 +180,12 @@ export default function Composer({
               }
             }}
             onKeyDown={onKeyDown}
+            onPaste={(event) => {
+              const files = Array.from(event.clipboardData.files);
+              if (files.length === 0 || editing) return;
+              event.preventDefault();
+              upload.attachFiles(files.map(pastedName));
+            }}
           />
           <button type="button" onClick={send} disabled={!canSend}>
             {editing ? "Save" : "Send"}
