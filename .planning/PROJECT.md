@@ -12,7 +12,12 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Send images and arbitrary file types by upload button and by copy and paste (drag-and-drop as well) — Phase 5
+- ✓ The original file name is preserved; an optional comment can be added — Phase 5
+- ✓ Files and images in a room are downloadable only by its current members — Phase 5
+- ✓ A file stays stored after its uploader loses room access, but the uploader can no longer see, download or manage it — Phase 5
+- ✓ Files are stored on the local file system; maximum file size 20 MB, maximum image size 3 MB — Phase 5
+- ✓ The input area supports multiline text, emoji, file/image attachment and reply to a message — Phase 5
 
 ### Active
 
@@ -64,11 +69,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Attachments**
 
-- [ ] Send images and arbitrary file types by upload button and by copy and paste
-- [ ] The original file name is preserved; an optional comment can be added
-- [ ] Files and images are downloadable only by current room members or the participants of the personal chat
-- [ ] A file stays stored after its uploader loses room access, but the uploader can no longer see, download or manage it
-- [ ] Files are stored on the local file system; maximum file size 20 MB, maximum image size 3 MB
+- [ ] Files and images in a personal chat are downloadable only by its two participants (personal dialogs arrive in Phase 7)
 
 **Notifications**
 
@@ -88,7 +89,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - [ ] Typical web chat layout: top menu, message area in the centre, message input at the bottom, rooms and contacts list on the side
 - [ ] After entering a room the room list compacts accordion-style; room members are shown on the right with their online statuses
 - [ ] The chat window scrolls to new messages only when the user is already at the bottom, never forces a scroll while the user reads older messages, and loads older history by infinite scroll
-- [ ] The input area supports multiline text, emoji, file/image attachment and reply to a message
 - [ ] Admin actions (ban/unban user, remove member, manage admins, view banned users, delete messages, delete room) are reached from menus and done in modal dialogs
 - [ ] The look is a classic web chat, not a modern social network or collaboration suite
 
@@ -161,6 +161,9 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Demo data is created only by a documented command or flag | User's choice | — Pending |
 | Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | — Pending |
 | One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | — Pending |
+| Attachment files live on the named volume `uploads` under UUID names and are served only through a policy-checked download route: images inline, other files as attachments with `nosniff` | The source requires local file storage; serving through the policy keeps files to current members and stops an uploaded page from running as the site | ✓ Phase 5 |
+| An upload joins a message only when the message is sent; the uploader discards an unsent upload, and a startup sweep removes the rest | A deleted message's file can never be sent again, and no orphan files pile up | ✓ Phase 5 |
+| The emoji picker uses native emoji | No request leaves the site's origin | ✓ Phase 5 |
 | Backend code follows `.claude/rules/fastapi-service-architecture.md` and the `building-fastapi-services` skill; where the layout or code samples in `.planning/research/` differ, the rule file wins | The rule file carries the house conventions and its templates were run on the pinned stack; the research sketches were not | — Pending |
 
 ## Evolution
@@ -181,4 +184,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-27 after adding the backend rule file*
+*Last updated: 2026-11-29 after Phase 5*

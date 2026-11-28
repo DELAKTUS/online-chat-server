@@ -1,43 +1,43 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 05
-current_phase_name: Attachments
+current_phase: 1
+current_phase_name: Runnable Stack and Accounts
 status: verifying
-stopped_at: Completed 05-14-PLAN.md
-last_updated: "2026-11-28T19:25:30.272Z"
-last_activity: 2026-11-28
-last_activity_desc: Phase 05 execution started
-state_head: 0c98c374a4617d8f16573e800391982a521b9456
+stopped_at: Phase 05 complete, ready to verify Phase 1
+last_updated: "2026-11-28T20:29:22.663Z"
+last_activity: 2026-11-29
+last_activity_desc: Phase 05 complete, transitioned to Phase 1
+state_head: 2c55f8fb2242ac222177b1661a1c85272ee998fe
 progress:
   total_phases: 10
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 80
   completed_plans: 69
-  percent: 0
+  percent: 10
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-27)
+See: .planning/PROJECT.md (updated 2026-11-29)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 05 — Attachments
+**Current focus:** Phase 1 — Runnable Stack and Accounts
 
 ## Current Position
 
-Phase: 05 (Attachments) — EXECUTING
-Plan: 14 of 14
+Phase: 1 — Runnable Stack and Accounts
+Plan: 15
 Status: Phase complete — ready for verification
-Last activity: 2026-11-28 — Phase 05 execution started
+Last activity: 2026-11-29 — Phase 05 complete, transitioned to Phase 1
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█████████████████░░░] 69/80 plans (86%)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
+- Total plans completed: 14
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -45,7 +45,7 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 05 | 14 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -232,7 +232,8 @@ None yet.
 ### Blockers/Concerns
 
 - Phase 2: "Message queues on server" from the source is still open; research reads it as a bounded outbound queue per connection with no external broker. Settle it in phase discussion.
-- Phases 2, 5, 6: build the membership, ban, owner and file-access constraints in the phase that adds them; Phase 8 (PERF-05) only proves them under concurrency.
+- Phases 2, 6: build the membership, ban, owner and file-access constraints in the phase that adds them; Phase 8 (PERF-05) only proves them under concurrency.
+- [Phase 5] `scripts/explain_plans.py` has open code-review findings WR-02..WR-05 and IN-01..IN-03: the gate re-runs mutating statements before EXPLAIN and some checks are weak; harden it in a follow-up.
 - Phase 9: spike needed. Open points are the ejabberd external-auth protocol, Python in the derived image, behaviour under login bursts, and whether Jabber starts with a plain `docker compose up` or behind a profile.
 - Phase 10: spike needed. Open points are Docker DNS, dialback and self-signed s2s trust. Federation traffic statistics have no verified source, and the dashboard must not show fixed numbers.
 
@@ -253,6 +254,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T19:25:29.988Z
-Stopped at: Completed 05-14-PLAN.md
+Last session: 2026-11-28T20:30:41.986Z
+Stopped at: Phase 05 complete, ready to verify Phase 1
 Resume file: None

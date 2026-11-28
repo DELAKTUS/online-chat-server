@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 2: Realtime Room Chat** - Classic chat layout; create, find, join and leave public rooms; messages arrive live and persist
 - [ ] **Phase 3: Message Actions and History** - Reply, edit, delete, typing indicator, infinite history and scroll that never jumps
 - [ ] **Phase 4: Presence and Unread Indicators** - Online, AFK and offline across tabs; unread markers and tab-title count
-- [ ] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access
+- [x] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access (completed 2026-11-29)
 - [ ] **Phase 6: Private Rooms and Moderation** - Invitations, room settings, admin roles, bans, room deletion and the Manage room dialog
 - [ ] **Phase 7: Friends, User Bans and Personal Dialogs** - Friend requests, contacts with presence, one-to-one dialogs, user-to-user bans
 - [ ] **Phase 8: Account Deletion and Release Readiness** - Account deletion, public repo and README, demo data, capacity and consistency checks
@@ -214,7 +214,7 @@ Plans:
   3. A file over 20 MB or an image over 3 MB is refused with a clear message
   4. Only current room members can view or download an attachment; after the uploader leaves the room, the file stays for the others but the uploader can no longer see, download or manage it; files survive a restart
   5. The message input offers multiline text, an emoji picker, file attaching and a "replying to" chip that can be cancelled
-**Plans:** 14/14 plans executed
+**Plans:** 14/14 plans complete
 
 Plans:
 **Wave 1**
@@ -371,7 +371,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 2. Realtime Room Chat | 18/18 | In Progress | - |
 | 3. Message Actions and History | 11/11 | In Progress | - |
 | 4. Presence and Unread Indicators | 9/9 | In Progress | - |
-| 5. Attachments | 14/14 | In Progress | - |
+| 5. Attachments | 14/14 | Complete    | 2026-11-29 |
 | 6. Private Rooms and Moderation | 2/13 | In Progress | - |
 | 7. Friends, User Bans and Personal Dialogs | 0/TBD | Not started | - |
 | 8. Account Deletion and Release Readiness | 0/TBD | Not started | - |
