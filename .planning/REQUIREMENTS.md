@@ -58,7 +58,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **ROOM-05**: A private room does not appear in the catalog and can be joined only through an invitation
 - [x] **ROOM-06**: A room member can invite another user to a private room by username; the invited user sees the invitation and accepts or declines it
 - [x] **ROOM-07**: User can leave a room they are a member of; the owner cannot leave their own room
-- [ ] **ROOM-08**: The owner can delete the room, which permanently deletes all its messages, files and images
+- [x] **ROOM-08**: The owner can delete the room, which permanently deletes all its messages, files and images
 - [x] **ROOM-09**: The owner can change the room's name, description and visibility; making a room private keeps its current members
 
 ### Room Roles and Moderation
@@ -71,7 +71,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **MOD-06**: An admin can ban a member from the room
 - [x] **MOD-07**: An admin can view the room's banned users with who banned each one and when
 - [x] **MOD-08**: An admin can remove a user from the room's ban list
-- [ ] **MOD-09**: A user who loses access to a room at once loses its messages, files and images in the interface, in direct requests and on already open connections
+- [x] **MOD-09**: A user who loses access to a room at once loses its messages, files and images in the interface, in direct requests and on already open connections
 
 ### Messaging
 
@@ -237,7 +237,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ROOM-05 | Phase 6 | Complete |
 | ROOM-06 | Phase 6 | Complete |
 | ROOM-07 | Phase 2 | Complete |
-| ROOM-08 | Phase 6 | Pending |
+| ROOM-08 | Phase 6 | Complete |
 | ROOM-09 | Phase 6 | Complete |
 | MOD-01 | Phase 6 | Complete |
 | MOD-02 | Phase 6 | Complete |
@@ -247,7 +247,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MOD-06 | Phase 6 | Complete |
 | MOD-07 | Phase 6 | Complete |
 | MOD-08 | Phase 6 | Complete |
-| MOD-09 | Phase 6 | Pending |
+| MOD-09 | Phase 6 | Complete |
 | MSG-01 | Phase 2 | Complete |
 | MSG-02 | Phase 7 | Pending |
 | MSG-03 | Phase 3 | Complete |

@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Private Rooms and Moderation
-status: executing
-stopped_at: Completed 06-12-PLAN.md
-last_updated: "2026-11-28T17:09:32.477Z"
+status: verifying
+stopped_at: Completed 06-13-PLAN.md
+last_updated: "2026-11-28T19:57:16.414Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 06 execution started
-state_head: b3f1d8a0b0d0262757d7d7bebf93bcf82e09747b
+state_head: 40a303e383898cca7e35e70a3c48f6eef039118b
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 80
-  completed_plans: 79
+  completed_plans: 80
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 06 (Private Rooms and Moderation) — EXECUTING
 Plan: 13 of 13
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-28 — Phase 06 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -135,6 +135,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P09 | 6 min | 2 tasks | 8 files |
 | Phase 05 P10 | 17 min | 2 tasks | 6 files |
 | Phase 05 P14 | 10 min | 3 tasks | 7 files |
+| Phase 06 P13 | 3 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -246,6 +247,7 @@ Recent decisions affecting current work:
 - [Phase 05]: One comment input serves pending uploads and attachment edits; text-only PATCH bodies omit comment.
 - [Phase 05]: 05-14: earlier default-cost EXPLAIN failures came from dead tuples left by rolled-back seeds; harness now runs VACUUM FULL and asserts n_dead_tup = 0
 - [Phase 05]: 05-14: keep the history LATERAL change (old SQL fails mixed workload); revert orphan-key batching and unread ORDER BY (old SQL passes both workloads)
+- [Phase 06]: Room delete unlinks blobs in the after-commit closure after revocations; a failed unlink is logged per blob and the startup sweep removes leftovers
 
 ### Pending Todos
 
@@ -276,6 +278,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T17:06:00.410Z
-Stopped at: Completed 06-12-PLAN.md
+Last session: 2026-11-28T19:57:16.149Z
+Stopped at: Completed 06-13-PLAN.md
 Resume file: None
