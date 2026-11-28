@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Dialog } from "radix-ui";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Virtuoso } from "react-virtuoso";
@@ -8,6 +9,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { dropChat, useChats } from "../chats/useChats";
 import { byUsername, STATUS_RANK, useMembers } from "../chats/useMembers";
+import InviteForm from "../rooms/InviteForm";
 import ManageRoomDialog from "../rooms/ManageRoomDialog";
 import { usePresenceStore } from "../state/presenceStore";
 import ConfirmDialog from "./ConfirmDialog";
@@ -57,6 +59,31 @@ function LeaveRoom({ chatId, name }: { chatId: number; name: string }) {
   );
 }
 
+function InviteUser({ chatId }: { chatId: number }) {
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger className="rounded-sm border border-accent px-3 py-1 text-accent">
+        Invite user
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-black/30" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed top-1/4 left-1/2 w-96 -translate-x-1/2 border border-line bg-white p-4"
+        >
+          <div className="mb-3 flex items-start justify-between">
+            <Dialog.Title className="text-lg font-semibold">Invite user</Dialog.Title>
+            <Dialog.Close aria-label="Close" className="rounded-sm border border-line px-2">
+              X
+            </Dialog.Close>
+          </div>
+          <InviteForm chatId={chatId} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 export default function RightPanel({ chatId }: { chatId: number }) {
   const { data: me } = useMe();
   const room = useChats().data?.find((chat) => chat.chat_id === chatId)?.room;
@@ -86,6 +113,7 @@ export default function RightPanel({ chatId }: { chatId: number }) {
         )}
       </section>
       <ManageRoomDialog chatId={chatId} />
+      {room?.visibility === "private" && <InviteUser chatId={chatId} />}
       <section>
         <h2 className="font-semibold">Admins</h2>
         <ul aria-label="Admins">

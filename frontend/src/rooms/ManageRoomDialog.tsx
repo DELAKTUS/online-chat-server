@@ -5,6 +5,7 @@ import { useChats } from "../chats/useChats";
 import { useMembers } from "../chats/useMembers";
 import AdminsTab from "./AdminsTab";
 import BannedUsersTab from "./BannedUsersTab";
+import InviteForm from "./InviteForm";
 import MembersTab from "./MembersTab";
 import SettingsTab from "./SettingsTab";
 
@@ -52,6 +53,9 @@ export default function ManageRoomDialog({ chatId }: { chatId: number }) {
                 <Tabs.Trigger value="banned" className={TRIGGER}>
                   Banned users
                 </Tabs.Trigger>
+                <Tabs.Trigger value="invitations" className={TRIGGER}>
+                  Invitations
+                </Tabs.Trigger>
                 {role === "owner" && (
                   <Tabs.Trigger value="settings" className={TRIGGER}>
                     Settings
@@ -71,6 +75,13 @@ export default function ManageRoomDialog({ chatId }: { chatId: number }) {
               </Tabs.Content>
               <Tabs.Content value="banned">
                 <BannedUsersTab chatId={chatId} />
+              </Tabs.Content>
+              <Tabs.Content value="invitations">
+                {room.visibility === "private" ? (
+                  <InviteForm chatId={chatId} />
+                ) : (
+                  <p>Public rooms are joined from the catalog.</p>
+                )}
               </Tabs.Content>
               {role === "owner" && (
                 <Tabs.Content value="settings">

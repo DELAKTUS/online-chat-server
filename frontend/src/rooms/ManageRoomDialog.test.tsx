@@ -649,7 +649,13 @@ describe("Settings tab", () => {
   it("shows Settings last to the owner and not to a non-owner admin", async () => {
     renderPanel(MEMBERS);
     let dialog = await openDialog();
-    expect(triggers(dialog)).toEqual(["Members", "Admins", "Banned users", "Invitations", "Settings"]);
+    expect(triggers(dialog)).toEqual([
+      "Members",
+      "Admins",
+      "Banned users",
+      "Invitations",
+      "Settings",
+    ]);
     cleanup();
 
     renderPanel(MEMBERS, BOB);
