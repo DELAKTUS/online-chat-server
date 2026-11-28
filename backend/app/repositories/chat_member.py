@@ -19,6 +19,8 @@ _unread_rows = (
         Message.seq > ChatMember.last_read_seq,
         Message.author_id.is_distinct_from(ChatMember.user_id),
     )
+    # Keep the capped scan on the chat/sequence index for old cursors.
+    .order_by(Message.seq)
     .limit(UNREAD_CAP)
     .correlate(ChatMember)
     .subquery()

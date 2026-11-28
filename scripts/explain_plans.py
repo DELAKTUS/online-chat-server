@@ -220,6 +220,13 @@ async def main() -> None:
             current.clear()
             event.remove(engine.sync_engine, "before_cursor_execute", capture)
 
+            await db.execute(
+                text(
+                    "UPDATE chat_members SET last_read_seq = 0 "
+                    "WHERE chat_id = :chat_id AND user_id = :user_id"
+                ),
+                {"chat_id": big, "user_id": probe},
+            )
             connection = await db.connection()
             failed = False
             for label, statement, parameters in captured:
