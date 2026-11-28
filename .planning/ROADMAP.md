@@ -257,42 +257,44 @@ Plans:
 **Plans:** 13 plans
 
 Plans:
-**Wave 1**
-- [ ] 06-01-PLAN.md — Wave 1: Tracer part 1: ban or remove a member over REST; membership.revoked with cause; removal matrix and refusal texts; leave locks the room
-- [ ] 06-02-PLAN.md — Wave 1: room_invitations table (0008) and username lookup; owner row pinned to admin by fk_rooms_owner_admin (0009)
-
-**Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 06-03-PLAN.md — Wave 2: Make and remove admin with member.updated; admin branch of message delete (rooms only)
-
-**Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 06-04-PLAN.md — Wave 3: Ban list oldest first with banner and time, pages of 50; unban
-
-**Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 06-05-PLAN.md — Wave 4: Shared username field and 404 helper; invite by username with the D-23 refusals; invitation.created; pending list
-
-**Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 06-06-PLAN.md — Wave 5: Join write step split from its policy; accept and decline; invitation.deleted
-
-**Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 06-07-PLAN.md — Wave 6: Owner settings with room.updated and invitations dropped on a switch to public; room delete step and route with cause deleted
-
-**Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 06-08-PLAN.md — Wave 7: Tracer part 2: Manage room dialog, Members tab with search, frozen order, row actions and confirmations; per-cause notice; demotion line
-
-**Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 06-09-PLAN.md — Wave 8: Admins, Banned users and Settings tabs; room delete in the UI; room.updated in every tab
-
-**Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 06-10-PLAN.md — Wave 9: Invitations cache, menu count "Private Rooms (1)", Private Rooms page with Accept and Decline
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 06-11-PLAN.md — Wave 10: Invite form, [Invite user] and the Invitations tab; admin "Delete" in the message menu
+- [ ] 06-10-PLAN.md — Wave 10: Invitations cache, menu count "Private Rooms (1)", Private Rooms page with Accept and Decline
 
 **Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 06-12-PLAN.md — Wave 11: EXPLAIN for the new reads; lost-access smoke through nginx (ban, unban, delete with an open socket)
+- [ ] 06-11-PLAN.md — Wave 11: Invite form, [Invite user] and the Invitations tab; admin "Delete" in the message menu
 
 **Wave 12** *(blocked on Wave 11 completion)*
-- [ ] 06-13-PLAN.md — Wave 12: Room delete unlinks the room's blobs; file downloads refused after a ban (needs Phase 5)
+- [ ] 06-12-PLAN.md — Wave 12: EXPLAIN for the new reads; lost-access smoke through nginx (ban, unban, delete with an open socket)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [ ] 06-13-PLAN.md — Wave 13: Room delete unlinks the room's blobs; file downloads refused after a ban (needs Phase 5)
+**Wave 1**
+- [ ] 06-01-PLAN.md — Wave 1: Tracer part 1: ban or remove a member over REST; membership.revoked with cause; removal matrix and refusal texts; leave locks the room
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 06-02-PLAN.md — Wave 2: room_invitations table (0008) and username lookup; owner row pinned to admin by fk_rooms_owner_admin (0009)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 06-03-PLAN.md — Wave 3: Make and remove admin with member.updated; admin branch of message delete (rooms only)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 06-04-PLAN.md — Wave 4: Ban list oldest first with banner and time, pages of 50; unban
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 06-05-PLAN.md — Wave 5: Shared username field and 404 helper; invite by username with the D-23 refusals; invitation.created; pending list
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 06-06-PLAN.md — Wave 6: Join write step split from its policy; accept and decline; invitation.deleted
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 06-07-PLAN.md — Wave 7: Owner settings with room.updated and invitations dropped on a switch to public; room delete step and route with cause deleted
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 06-08-PLAN.md — Wave 8: Tracer part 2: Manage room dialog, Members tab with search, frozen order, row actions and confirmations; per-cause notice; demotion line
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 06-09-PLAN.md — Wave 9: Admins, Banned users and Settings tabs; room delete in the UI; room.updated in every tab
 **UI hint**: yes
 
 ### Phase 7: Friends, User Bans and Personal Dialogs
