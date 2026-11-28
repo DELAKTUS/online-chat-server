@@ -1,10 +1,23 @@
 import io
+import logging
 import struct
+import uuid
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import func, select, update
 
-from app.services.attachment import UploadTooLarge, clean_name, sniff_image, store_blob
+from app.models.attachment import Attachment
+from app.repositories.attachment import attachment_repository
+from app.repositories.chat import chat_repository
+from app.services.attachment import (
+    UploadTooLarge,
+    attachment_service,
+    clean_name,
+    sniff_image,
+    store_blob,
+)
 
 PNG = b"\x89PNG\r\n\x1a\n"
 IMAGE_MAX = 3145728
@@ -188,3 +201,90 @@ def test_a_source_that_fails_midway_leaves_no_blob(tmp_path):
 )
 def test_a_name_loses_path_parts_and_control_characters_and_nothing_else(name, expected):
     assert clean_name(name) == expected
+
+
+async def add_attachment(
+    db, chat_id: int, user_id: int, upload_dir: Path, *, age_hours: int, sent: bool
+) -> uuid.UUID:
+    key = uuid.uuid4()
+    attachment = await attachment_repository.create(
+        db,
+        obj_in={
+            "chat_id": chat_id,
+            "uploader_id": user_id,
+            "storage_key": key,
+            "original_name": "notes.txt",
+            "size": 5,
+            "mime": "application/octet-stream",
+            "sent_at": func.now() if sent else None,
+        },
+    )
+    await db.execute(
+        update(Attachment)
+        .where(Attachment.id == attachment.id)
+        .values(created_at=func.now() - timedelta(hours=age_hours))
+    )
+    await db.commit()
+    (upload_dir / str(key)).write_bytes(b"hello")
+    return key
+
+
+async def row_keys(db) -> set[uuid.UUID]:
+    return set(await db.scalars(select(Attachment.storage_key)))
+
+
+async def test_the_sweep_removes_stale_unsent_uploads_and_orphan_blobs_and_nothing_else(
+    db, user, upload_dir, add_message
+):
+    chat_id = (await chat_repository.create(db, obj_in={"kind": "room"})).id
+    stale = await add_attachment(db, chat_id, user.id, upload_dir, age_hours=25, sent=False)
+    fresh = await add_attachment(db, chat_id, user.id, upload_dir, age_hours=23, sent=False)
+    sent = await add_attachment(db, chat_id, user.id, upload_dir, age_hours=48, sent=True)
+    seq = await add_message(chat_id, user.id)
+    await db.execute(
+        update(Attachment).where(Attachment.storage_key == sent).values(message_seq=seq)
+    )
+    deleted_message = await add_attachment(
+        db, chat_id, user.id, upload_dir, age_hours=48, sent=True
+    )
+    orphan = upload_dir / str(uuid.uuid4())
+    orphan.write_bytes(b"x")
+    (upload_dir / "notes.txt").write_bytes(b"x")
+
+    await attachment_service.sweep(db)
+
+    assert await row_keys(db) == {fresh, sent, deleted_message}
+    assert sorted(path.name for path in upload_dir.iterdir()) == sorted(
+        ["notes.txt", str(fresh), str(sent), str(deleted_message)]
+    )
+    assert not (upload_dir / str(stale)).exists()
+    assert not orphan.exists()
+
+
+async def test_the_sweep_over_an_empty_table_and_an_empty_directory_does_nothing(db, upload_dir):
+    await attachment_service.sweep(db)
+
+    assert list(upload_dir.iterdir()) == []
+
+
+async def test_the_sweep_over_a_missing_upload_directory_does_nothing(db, upload_dir):
+    upload_dir.rmdir()
+
+    await attachment_service.sweep(db)
+
+
+async def test_an_orphan_that_cannot_be_removed_is_logged_and_the_sweep_goes_on(
+    db, upload_dir, caplog
+):
+    stuck = upload_dir / str(uuid.uuid4())
+    stuck.mkdir()
+    (stuck / "inside").write_bytes(b"x")
+    other = upload_dir / str(uuid.uuid4())
+    other.write_bytes(b"x")
+
+    with caplog.at_level(logging.WARNING):
+        await attachment_service.sweep(db)
+
+    assert stuck.is_dir()
+    assert not other.exists()
+    assert stuck.name in caplog.text
