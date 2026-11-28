@@ -47,6 +47,14 @@ async def is_room_admin(db: AsyncSession, *, chat_id: int, user_id: int) -> bool
     return await chat_member_repository.room_role(db, chat_id=chat_id, user_id=user_id) == "admin"
 
 
+async def invite_refusal(db: AsyncSession, *, room: Room, inviter_id: int) -> str | None:
+    if not await can_read_chat(db, user_id=inviter_id, chat_id=room.chat_id):
+        return "You are not a member of this room"
+    if room.visibility == "public":
+        return "Public rooms are joined from the catalog"
+    return None
+
+
 def removal_refusal(*, room: Room, actor_id: int, target_id: int, target_role: str) -> str | None:
     if target_id == room.owner_id == actor_id:
         return "The owner cannot leave the room"

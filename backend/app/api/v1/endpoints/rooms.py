@@ -11,7 +11,10 @@ from app.schemas.pagination import PaginatedResponse
 from app.schemas.room import CatalogRoom, RoomCreate
 from app.schemas.room import Room as RoomSchema
 from app.schemas.room_ban import RoomBan as RoomBanSchema
+from app.schemas.room_invitation import Invitation as InvitationSchema
+from app.schemas.room_invitation import InvitationCreate
 from app.services.room import room_service
+from app.services.room_invitation import room_invitation_service
 from app.services.room_moderation import room_moderation_service
 
 router = APIRouter()
@@ -95,6 +98,16 @@ async def unban(
     user: User = Depends(current_user),
 ):
     await room_moderation_service.unban(db, chat_id=chat_id, target_id=user_id, actor=user)
+
+
+@router.post("/{chat_id}/invitations", response_model=InvitationSchema, status_code=201)
+async def invite(
+    chat_id: RowId,
+    obj_in: InvitationCreate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    return await room_invitation_service.invite(db, chat_id=chat_id, obj_in=obj_in, inviter=user)
 
 
 @router.get("/", response_model=PaginatedResponse[CatalogRoom])
