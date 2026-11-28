@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type DragEvent, useEffect, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
@@ -52,6 +52,7 @@ export default function ChatPage() {
   const upload = useUpload(chatId);
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const [dragDepth, setDragDepth] = useState(0);
   const [targetChatId, setTargetChatId] = useState(chatId);
   if (targetChatId !== chatId) {
     setTargetChatId(chatId);
@@ -162,6 +163,9 @@ export default function ChatPage() {
     if (userId !== undefined && inList) localStorage.setItem(`lastChat:${userId}`, String(chatId));
   }, [userId, chatId, inList]);
 
+  const dropActive = messages.data !== undefined && me !== undefined && target?.kind !== "edit";
+  const isFileDrag = (event: DragEvent) => dropActive && event.dataTransfer.types.includes("Files");
+
   const lostAccess =
     (messages.error instanceof HttpError && [403, 404].includes(messages.error.status)) ||
     (chats.isSuccess && !chats.isFetching && !inList);
@@ -176,7 +180,32 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <section
+      aria-label="Chat"
+      className="relative flex h-full flex-col"
+      onDragEnter={(event) => {
+        if (!isFileDrag(event)) return;
+        event.preventDefault();
+        setDragDepth((depth) => depth + 1);
+      }}
+      onDragOver={(event) => {
+        if (isFileDrag(event)) event.preventDefault();
+      }}
+      onDragLeave={(event) => {
+        if (isFileDrag(event)) setDragDepth((depth) => depth - 1);
+      }}
+      onDrop={(event) => {
+        if (!isFileDrag(event)) return;
+        event.preventDefault();
+        setDragDepth(0);
+        upload.attachFiles(Array.from(event.dataTransfer.files));
+      }}
+    >
+      {dropActive && dragDepth > 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-dashed border-line bg-white/70">
+          Drop file to attach
+        </div>
+      )}
       {room && (
         <header className="border-b border-line px-3 py-2">
           <h1 className="font-semibold"># {room.name}</h1>
@@ -237,6 +266,6 @@ export default function ChatPage() {
           />
         </>
       )}
-    </div>
+    </section>
   );
 }
