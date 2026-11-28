@@ -104,9 +104,10 @@ Existing infrastructure covers all phase requirements: pytest with the testconta
 
 ## Execution Evidence
 
-- 564 backend tests and 357 frontend tests passed. Ruff, mypy, Biome and the frontend production build passed.
+- 565 backend tests and 357 frontend tests passed. Ruff, mypy, Biome and the frontend production build passed.
 - Published port 8081 passed the limit, header and membership smoke checks. The test file SHA-256 matched after Compose down/up.
 - At the Compose database's default `random_page_cost = 4`, the plan 06 seed produced sequential scans for the orphan lookup and two unchanged unread queries. With three attached messages in each secondary room, newest history, older history and resync also scanned messages and attachments. The three history queries took 45–58 ms on that seed. Both runs rolled back (message count, attachment count and cursor sum stayed at `64|4|0`). See [EXPLAIN harness](../../../scripts/explain_plans.py) and [plan 06](05-06-PLAN.md).
+- The upload commit-acknowledgment test failed with a missing blob before `08853fb`. After the fix, the persisted row keeps readable bytes when the error propagates.
 - Browser layout, clipboard, drag, emoji focus and two-tab editing checks remain in the manual verification map.
 
 ## Validation Audit 2026-11-28
