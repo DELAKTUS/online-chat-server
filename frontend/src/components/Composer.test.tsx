@@ -9,6 +9,7 @@ const idleUpload = (overrides: Partial<Upload> = {}): Upload => ({
   pending: null,
   error: null,
   attach: vi.fn().mockResolvedValue(undefined),
+  attachFiles: vi.fn(),
   setComment: vi.fn(),
   discard: vi.fn(),
   take: vi.fn(),
@@ -412,6 +413,118 @@ describe("Composer attachment", () => {
 
     expect(attachButton().disabled).toBe(false);
     expect(attach).toHaveBeenCalledExactlyOnceWith(FILE);
+  });
+});
+
+describe("Composer paste", () => {
+  const NOW = new Date(2026, 10, 28, 9, 5, 7);
+  const paste = (field: HTMLElement, files: File[], text = "") =>
+    fireEvent.paste(field, {
+      clipboardData: { files, types: files.length ? ["Files"] : ["text/plain"], getData: () => text },
+    });
+  const attached = (attachFiles: ReturnType<typeof vi.fn>) =>
+    attachFiles.mock.calls[0][0] as File[];
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("attaches a pasted file, prevents the default and inserts no text", () => {
+    const attachFiles = vi.fn();
+    const { field } = setup(null, undefined, idleUpload({ attachFiles }));
+    const file = new File(["x"], "report.pdf", { type: "application/pdf" });
+
+    const notPrevented = paste(field, [file], "clipboard text");
+
+    expect(notPrevented).toBe(false);
+    expect(attachFiles).toHaveBeenCalledExactlyOnceWith([file]);
+    expect(field.value).toBe("");
+  });
+
+  it("leaves a text-only paste native and calls nothing", () => {
+    const attachFiles = vi.fn();
+    const { field } = setup(null, undefined, idleUpload({ attachFiles }));
+
+    const notPrevented = paste(field, [], "hello");
+
+    expect(notPrevented).toBe(true);
+    expect(attachFiles).not.toHaveBeenCalled();
+  });
+
+  it("leaves a paste that carries a file native while editing", () => {
+    const attachFiles = vi.fn();
+    const { field } = setup(
+      { kind: "edit", seq: 4, text: "mine" },
+      undefined,
+      idleUpload({ attachFiles }),
+    );
+
+    const notPrevented = paste(field, [new File(["x"], "report.pdf")]);
+
+    expect(notPrevented).toBe(true);
+    expect(attachFiles).not.toHaveBeenCalled();
+  });
+
+  it("names a pasted image.png from the local clock, keeping type and bytes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const attachFiles = vi.fn();
+    const { field } = setup(null, undefined, idleUpload({ attachFiles }));
+
+    paste(field, [new File(["png-bytes"], "image.png", { type: "image/png" })]);
+
+    const [file] = attached(attachFiles);
+    expect(file.name).toBe("pasted-2026-11-28-09-05-07.png");
+    expect(file.type).toBe("image/png");
+    expect(await file.text()).toBe("png-bytes");
+  });
+
+  it("matches the generic name in any letter case and keeps the extension as written", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const attachFiles = vi.fn();
+    const { field } = setup(null, undefined, idleUpload({ attachFiles }));
+
+    paste(field, [new File(["x"], "IMAGE.JPG", { type: "image/jpeg" })]);
+
+    expect(attached(attachFiles)[0].name).toBe("pasted-2026-11-28-09-05-07.JPG");
+  });
+
+  it("names an empty-named image from its type", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const attachFiles = vi.fn();
+    const { field } = setup(null, undefined, idleUpload({ attachFiles }));
+
+    paste(field, [new File(["x"], "", { type: "image/jpeg" })]);
+
+    expect(attached(attachFiles)[0].name).toBe("pasted-2026-11-28-09-05-07.jpeg");
+  });
+
+  it("falls back to bin for an empty name with no type", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const attachFiles = vi.fn();
+    const { field } = setup(null, undefined, idleUpload({ attachFiles }));
+
+    paste(field, [new File(["x"], "")]);
+
+    expect(attached(attachFiles)[0].name).toBe("pasted-2026-11-28-09-05-07.bin");
+  });
+
+  it("keeps every other name exactly", () => {
+    const attachFiles = vi.fn();
+    const { field } = setup(null, undefined, idleUpload({ attachFiles }));
+    const file = new File(["x"], "image.final.png", { type: "image/png" });
+
+    paste(field, [file]);
+
+    expect(attached(attachFiles)[0]).toBe(file);
+  });
+
+  it("passes several pasted files through so the one-file rule can refuse them", () => {
+    const attachFiles = vi.fn();
+    const { field } = setup(null, undefined, idleUpload({ attachFiles }));
+
+    paste(field, [new File(["a"], "a.txt"), new File(["b"], "b.txt")]);
+
+    expect(attached(attachFiles).map((file) => file.name)).toEqual(["a.txt", "b.txt"]);
   });
 });
 

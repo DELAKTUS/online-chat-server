@@ -301,4 +301,54 @@ describe("useUpload", () => {
     expect(result.current.error).toBe("notes.txt is larger than 20 MB");
     expect(result.current.pending).toBeNull();
   });
+
+  describe("attachFiles", () => {
+    const A = new File(["a"], "a.txt", { type: "text/plain" });
+    const B = new File(["b"], "b.txt", { type: "text/plain" });
+
+    it("refuses two files with the one-file text and sends no request", () => {
+      const post = vi.spyOn(client, "POST").mockReturnValue(new Promise(() => {}));
+      const { result } = setup();
+
+      act(() => result.current.attachFiles([A, B]));
+
+      expect(result.current.error).toBe("Attach one file per message");
+      expect(result.current.pending).toBeNull();
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it("refuses a file while one is pending and leaves the pending upload as it was", () => {
+      const post = vi.spyOn(client, "POST").mockReturnValue(new Promise(() => {}));
+      const { result } = setup();
+      act(() => result.current.attachFiles([A]));
+      const before = result.current.pending;
+
+      act(() => result.current.attachFiles([B]));
+
+      expect(result.current.error).toBe("Attach one file per message");
+      expect(result.current.pending).toBe(before);
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+
+    it("attaches exactly one file when nothing is pending", () => {
+      const post = vi.spyOn(client, "POST").mockReturnValue(new Promise(() => {}));
+      const { result } = setup();
+
+      act(() => result.current.attachFiles([A]));
+
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(result.current.pending?.file).toBe(A);
+      expect(result.current.error).toBeNull();
+    });
+
+    it("does nothing for an empty list", () => {
+      const post = vi.spyOn(client, "POST").mockReturnValue(new Promise(() => {}));
+      const { result } = setup();
+
+      act(() => result.current.attachFiles([]));
+
+      expect(post).not.toHaveBeenCalled();
+      expect(result.current.error).toBeNull();
+    });
+  });
 });
