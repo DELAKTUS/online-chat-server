@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Presence and Unread Indicators
 status: executing
-stopped_at: Completed 04-03-PLAN.md
-last_updated: "2026-11-28T13:56:34.577Z"
+stopped_at: Completed 04-04-PLAN.md
+last_updated: "2026-11-28T13:59:29.288Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 04 execution started
-state_head: 906c7d5c2a6c20bacecfd3ee32c7f86cf1db78de
+state_head: fba815e2d84212aed63c1a5792d10236f30b8395
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 53
-  completed_plans: 47
+  completed_plans: 48
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 04 (Presence and Unread Indicators) — EXECUTING
-Plan: 4 of 9
+Plan: 5 of 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 04 execution started
 
@@ -103,6 +103,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P01 | 5 min | 2 tasks | 12 files |
 | Phase 04 P02 | 6 min | 2 tasks | 12 files |
 | Phase 04 P03 | 3 min | 2 tasks | 8 files |
+| Phase 04 P04 | 6 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -173,6 +174,7 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-01: presence is in-memory only; presence.changed non-droppable; offline only from the grace timer
 - [Phase 04]: Phase 04 P02: unread_count is a separate statement after the cursor UPDATE in the same transaction (K023); author-less messages count as unread via IS DISTINCT FROM
 - [Phase 04]: Member presence comes only from GET /api/v1/presence/ and presence.changed, never from the members response (K035, K032 different-permissions exception)
+- [Phase 04]: Presence offline latency measured from session logout closing the last socket (4401), same close path as a closed tab
 
 ### Pending Todos
 
@@ -202,6 +204,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T13:56:34.371Z
-Stopped at: Completed 04-03-PLAN.md
+Last session: 2026-11-28T13:59:29.087Z
+Stopped at: Completed 04-04-PLAN.md
 Resume file: None
