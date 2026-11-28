@@ -12,7 +12,7 @@ The build starts from a stack that a reviewer brings up with `docker compose up`
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Runnable Stack and Accounts** - Fresh clone starts with `docker compose up`; users register, sign in, reset passwords and see their sessions
+- [x] **Phase 1: Runnable Stack and Accounts** - Fresh clone starts with `docker compose up`; users register, sign in, reset passwords and see their sessions (completed 2026-11-29)
 - [ ] **Phase 2: Realtime Room Chat** - Classic chat layout; create, find, join and leave public rooms; messages arrive live and persist
 - [ ] **Phase 3: Message Actions and History** - Reply, edit, delete, typing indicator, infinite history and scroll that never jumps
 - [ ] **Phase 4: Presence and Unread Indicators** - Online, AFK and offline across tabs; unread markers and tab-title count
@@ -35,7 +35,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User signs in with email and password; with "Keep me signed in" checked the login survives closing and reopening the browser, unchecked it ends when the browser closes; sign out ends only the current browser's session; a session is never logged out for inactivity; repeated wrong passwords are rate limited
   4. Forgot-password sends a link that the reviewer opens in the mail catcher inbox in the browser (real SMTP when its environment variables are set); the link sets a new password once, then expires, and signs out every session; repeated reset requests are rate limited; a signed-in user changes the password after entering the current one, and their other sessions stay signed in
   5. The Sessions screen lists the user's active sessions with browser and IP details, with the current session marked
-**Plans:** 15/15 plans executed
+**Plans:** 15/15 plans complete
 
 Plans:
 **Wave 1**
@@ -367,7 +367,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
+| 1. Runnable Stack and Accounts | 15/15 | Complete    | 2026-11-29 |
 | 2. Realtime Room Chat | 18/18 | In Progress | - |
 | 3. Message Actions and History | 11/11 | In Progress | - |
 | 4. Presence and Unread Indicators | 9/9 | In Progress | - |

@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 1
-current_phase_name: Runnable Stack and Accounts
+current_phase: 02
+current_phase_name: Realtime Room Chat
 status: verifying
-stopped_at: Phase 05 complete, ready to verify Phase 1
-last_updated: "2026-11-28T20:29:22.663Z"
+stopped_at: Phase 01 complete, ready to verify Phase 02
+last_updated: "2026-11-28T20:59:12.863Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 05 complete, transitioned to Phase 1
-state_head: 2c55f8fb2242ac222177b1661a1c85272ee998fe
+last_activity_desc: Phase 01 complete, transitioned to Phase 02
+state_head: db58cc64a32ff200270fd26f7938a9e7f24bbb8e
 progress:
   total_phases: 10
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 80
   completed_plans: 69
-  percent: 10
+  percent: 20
 ---
 
 # Project State
@@ -23,21 +23,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-29)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 1 — Runnable Stack and Accounts
+**Current focus:** Phase 2 — Realtime Room Chat
 
 ## Current Position
 
-Phase: 1 — Runnable Stack and Accounts
-Plan: 15
+Phase: 02 — Realtime Room Chat
+Plan: 18
 Status: Phase complete — ready for verification
-Last activity: 2026-11-29 — Phase 05 complete, transitioned to Phase 1
+Last activity: 2026-11-29 — Phase 01 complete, transitioned to Phase 02
 
 Progress: [█████████████████░░░] 69/80 plans (86%)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 14
+- Total plans completed: 29
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -46,6 +46,7 @@ Progress: [█████████████████░░░] 69/80 p
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 05 | 14 | - | - |
+| 01 | 15 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -234,6 +235,8 @@ None yet.
 - Phase 2: "Message queues on server" from the source is still open; research reads it as a bounded outbound queue per connection with no external broker. Settle it in phase discussion.
 - Phases 2, 6: build the membership, ban, owner and file-access constraints in the phase that adds them; Phase 8 (PERF-05) only proves them under concurrency.
 - [Phase 5] `scripts/explain_plans.py` has open code-review findings WR-02..WR-05 and IN-01..IN-03: the gate re-runs mutating statements before EXPLAIN and some checks are weak; harden it in a follow-up.
+- [Phase 1] Ten Info code-review findings (IN-01..IN-10 in `01-REVIEW.md`) are still untriaged in `01-REVIEW-DISPOSITION.md`; none touches a success criterion.
+- [Phase 1] `01-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
 - Phase 9: spike needed. Open points are the ejabberd external-auth protocol, Python in the derived image, behaviour under login bursts, and whether Jabber starts with a plain `docker compose up` or behind a profile.
 - Phase 10: spike needed. Open points are Docker DNS, dialback and self-signed s2s trust. Federation traffic statistics have no verified source, and the dashboard must not show fixed numbers.
 
@@ -249,11 +252,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 | Phase | State | Resume |
 |-------|-------|--------|
-| 1 | verification_deferred_human | /gsd-verify-work 1 |
 | 2 | verification_deferred_human | /gsd-verify-work 2 |
 
 ## Session Continuity
 
-Last session: 2026-11-28T20:30:41.986Z
-Stopped at: Phase 05 complete, ready to verify Phase 1
+Last session: 2026-11-28T21:00:29.077Z
+Stopped at: Phase 01 complete, ready to verify Phase 02
 Resume file: None
