@@ -116,7 +116,7 @@ export default function ChatPage() {
     });
     if (error) throw error;
     patchMessage(queryClient, data);
-    setTarget(null);
+    setTarget((current) => (current === target ? null : current));
   }
 
   function retry(message: PendingMessage) {

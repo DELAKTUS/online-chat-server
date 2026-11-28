@@ -887,6 +887,30 @@ describe("ChatPage edit", () => {
     expect(screen.getByText("Editing message")).toBeTruthy();
   });
 
+  it("keeps a reply started while a save is in flight", async () => {
+    let finish!: (response: Response) => void;
+    renderChat(
+      conversation,
+      [CHAT],
+      undefined,
+      () => new Promise<Response>((resolve) => (finish = resolve)),
+    );
+    await choose(/mine/, "Edit");
+    await screen.findByText("Editing message");
+    fireEvent.change(input(), { target: { value: "mine!" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    await waitFor(() => expect(finish).toBeDefined());
+
+    await choose(/hello/, "Reply");
+    await screen.findByText("Replying to: bob");
+    finish(
+      jsonResponse({ ...message(2, "mine!", at("09:06"), "alice"), edited_at: at("09:20") }, 200),
+    );
+
+    expect(await screen.findByText("(edited)")).toBeTruthy();
+    expect(screen.getByText("Replying to: bob")).toBeTruthy();
+  });
+
   it("ends the edit when Reply is chosen, and ends the reply when Edit is chosen", async () => {
     renderChat(conversation);
     await rowOf(/mine/);
