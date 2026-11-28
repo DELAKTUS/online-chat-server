@@ -59,6 +59,20 @@ class FriendRequestService:
         await run_after_commit(after_commit)
         return request
 
+    async def delete(self, db: AsyncSession, *, request_id: int, user: User) -> None:
+        row = await friend_request_repository.delete_for_participant(
+            db, request_id=request_id, user_id=user.id
+        )
+        if row is None:
+            raise HTTPException(status_code=404, detail=REQUEST_GONE)
+        sender_id, recipient_id = row.sender_id, row.recipient_id
+        await db.commit()
+
+        async def after_commit() -> None:
+            publish_request_deleted(request_id, sender_id, recipient_id)
+
+        await run_after_commit(after_commit)
+
     async def list_for_user(self, db: AsyncSession, *, user: User) -> list[FriendRequest]:
         return await friend_request_repository.list_for_user(db, user_id=user.id)
 

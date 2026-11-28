@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import current_user
+from app.api.dependencies import RowId, current_user
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.friend_request import FriendRequest as FriendRequestSchema
@@ -28,3 +28,12 @@ async def send_friend_request(
     if obj_in.username == user.username:
         raise HTTPException(status_code=422, detail="You cannot add yourself")
     return await friend_request_service.send(db, sender=user, obj_in=obj_in)
+
+
+@router.delete("/{request_id}", status_code=204, response_model=None)
+async def delete_friend_request(
+    request_id: RowId,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    await friend_request_service.delete(db, request_id=request_id, user=user)

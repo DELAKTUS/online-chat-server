@@ -121,3 +121,103 @@ async def test_text_over_500_characters_answers_422(db, signed_in_client, bob):
     assert response.status_code == 422
     assert response.json()["detail"][0]["msg"] == "Message is too long (max 500 characters)"
     assert await request_count(db) == 0
+
+
+def request_url(request_id: int) -> str:
+    return f"{REQUESTS_URL}{request_id}"
+
+
+async def send_request(client, username: str) -> int:
+    response = await client.post(REQUESTS_URL, json={"username": username})
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+async def test_the_recipient_declines_and_both_sockets_hear_only_the_id(
+    db, user, bob, carol, signed_in_client, bob_client, carol_client, ws_connect
+):
+    request_id = await send_request(signed_in_client, "bob")
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    carol_socket = await open_socket(ws_connect, carol_client)
+
+    response = await bob_client.delete(request_url(request_id))
+
+    assert response.status_code == 204
+    assert await request_count(db) == 0
+    for socket in (alice_socket, bob_socket):
+        assert await next_event(socket) == {
+            "type": "friend_request.deleted",
+            "friend_request": {"id": request_id},
+        }
+    await assert_nothing_pending(carol_socket, carol.id)
+    assert (await signed_in_client.get(REQUESTS_URL)).json() == []
+    assert (await bob_client.get(REQUESTS_URL)).json() == []
+    for socket in (alice_socket, bob_socket, carol_socket):
+        await socket.disconnect()
+
+
+async def test_the_sender_cancels_and_both_sockets_hear_it(
+    db, bob, signed_in_client, bob_client, ws_connect
+):
+    request_id = await send_request(signed_in_client, "bob")
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    response = await signed_in_client.delete(request_url(request_id))
+
+    assert response.status_code == 204
+    assert await request_count(db) == 0
+    for socket in (alice_socket, bob_socket):
+        assert await next_event(socket) == {
+            "type": "friend_request.deleted",
+            "friend_request": {"id": request_id},
+        }
+        await socket.disconnect()
+
+
+async def test_a_stranger_gets_404_and_the_request_stays(db, bob, signed_in_client, carol_client):
+    request_id = await send_request(signed_in_client, "bob")
+
+    response = await carol_client.delete(request_url(request_id))
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "This friend request no longer exists"}
+    assert await request_count(db) == 1
+
+
+async def test_a_second_delete_answers_404(bob, signed_in_client, bob_client):
+    request_id = await send_request(signed_in_client, "bob")
+    assert (await bob_client.delete(request_url(request_id))).status_code == 204
+
+    response = await bob_client.delete(request_url(request_id))
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "This friend request no longer exists"}
+
+
+async def test_after_a_decline_the_sender_can_send_again(bob, signed_in_client, bob_client):
+    request_id = await send_request(signed_in_client, "bob")
+    await bob_client.delete(request_url(request_id))
+
+    response = await signed_in_client.post(REQUESTS_URL, json={"username": "bob"})
+
+    assert response.status_code == 201
+
+
+async def test_a_failing_publish_on_decline_is_logged_and_the_row_stays_deleted(
+    db, bob, signed_in_client, bob_client, monkeypatch, caplog
+):
+    request_id = await send_request(signed_in_client, "bob")
+
+    def broken(*args) -> None:
+        raise RuntimeError("hub down")
+
+    monkeypatch.setattr(hub, "publish", broken)
+
+    with caplog.at_level(logging.WARNING):
+        response = await bob_client.delete(request_url(request_id))
+
+    assert response.status_code == 204
+    assert "Post-commit step failed" in caplog.text
+    assert await request_count(db) == 0
