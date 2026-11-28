@@ -11,7 +11,10 @@ const setup = () => renderHook(() => useUpload(7));
 
 function hangUntilAborted() {
   const signals: AbortSignal[] = [];
-  vi.spyOn(client, "POST").mockImplementation(((_path: string, options: { signal: AbortSignal }) => {
+  vi.spyOn(client, "POST").mockImplementation(((
+    _path: string,
+    options: { signal: AbortSignal },
+  ) => {
     signals.push(options.signal);
     return new Promise((_, reject) =>
       options.signal.addEventListener("abort", () =>

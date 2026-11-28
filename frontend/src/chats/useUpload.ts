@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
 import type { components } from "../api/schema";
@@ -11,6 +11,7 @@ export type Upload = {
   pending: PendingUpload | null;
   error: string | null;
   attach: (file: File) => Promise<void>;
+  discard: () => void;
   setComment: (comment: string) => void;
   take: () => { attachment_id: number; comment: string } | null;
 };
@@ -18,13 +19,21 @@ export type Upload = {
 export function useUpload(chatId: number): Upload {
   const [pending, setPending] = useState<PendingUpload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const controller = useRef<AbortController | null>(null);
+  const [seenChatId, setSeenChatId] = useState(chatId);
+  const [running, setRunning] = useState<AbortController | null>(null);
 
-  useEffect(() => () => controller.current?.abort(), []);
+  if (seenChatId !== chatId) {
+    setSeenChatId(chatId);
+    setRunning(null);
+    setPending(null);
+    setError(null);
+  }
+
+  useEffect(() => () => running?.abort(), [running]);
 
   async function attach(file: File) {
     const abort = new AbortController();
-    controller.current = abort;
+    setRunning(abort);
     setError(null);
     setPending({ file, attachment: null, comment: "" });
     const form = new FormData();
@@ -50,6 +59,15 @@ export function useUpload(chatId: number): Upload {
     }
   }
 
+  function discard() {
+    if (pending?.attachment) {
+      const params = { path: { attachment_id: pending.attachment.id } };
+      // a failed delete leaves a row the startup sweep removes
+      client.DELETE("/api/v1/attachments/{attachment_id}", { params }).catch(() => {});
+    } else running?.abort();
+    setPending(null);
+  }
+
   function setComment(comment: string) {
     setPending((current) => current && { ...current, comment });
   }
@@ -62,5 +80,5 @@ export function useUpload(chatId: number): Upload {
     return taken;
   }
 
-  return { pending, error, attach, setComment, take };
+  return { pending, error, attach, discard, setComment, take };
 }

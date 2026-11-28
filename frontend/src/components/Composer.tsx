@@ -97,6 +97,9 @@ export default function Composer({
             <span>{upload.pending.file.name}</span>
             <span>{formatSize(upload.pending.file.size)}</span>
             {uploading && <span>Uploading…</span>}
+            <button type="button" aria-label="Discard attachment" onClick={() => upload.discard()}>
+              ×
+            </button>
           </div>
           <input
             className="w-full border border-line px-2 py-1"
