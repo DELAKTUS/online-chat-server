@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 05
 current_phase_name: Attachments
 status: executing
-stopped_at: Completed 05-11-PLAN.md
-last_updated: "2026-11-28T16:32:57.328Z"
+stopped_at: Completed 05-12-PLAN.md
+last_updated: "2026-11-28T16:36:57.883Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 05 execution started
-state_head: c41cbf4cfe9567743a1c9bb4637ee1b3143ce57d
+state_head: fa691a8d0c2acd969735f48261a27a1c7288e328
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 58
+  completed_plans: 59
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 05 (Attachments) — EXECUTING
-Plan: 4 of 13
+Plan: 5 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 05 execution started
 
@@ -114,6 +114,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P01 | 10 min | 2 tasks | 4 files |
 | Phase 05 P02 | 3 min | 2 tasks | 11 files |
 | Phase 05 P11 | 6 min | 2 tasks | 10 files |
+| Phase 05 P12 | 3 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -198,6 +199,7 @@ Recent decisions affecting current work:
 - [Phase 05]: python-multipart 0.0.34 human-approved and pinned; emoji-picker-react 5.1.4 (shipstyles 1.0.0) pinned lockfile-only
 - [Phase 05]: Attachments migration numbered 0009 (chains onto head 0008) because Phase 6 migrations 0007 and 0008 were already at the base
 - [Phase 05]: Plan 05-11: sent_at, not message_seq, marks an attachment as sent so a deleted message's file cannot be re-sent; can_use_upload is the single uploader-right function for bind and discard
+- [Phase 05]: Downloads answer Cache-Control: private, no-cache; open_download serves only rows with message_seq set, so unsent and deleted-message files answer 404
 
 ### Pending Todos
 
@@ -227,6 +229,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:32:57.104Z
-Stopped at: Completed 05-11-PLAN.md
+Last session: 2026-11-28T16:36:57.663Z
+Stopped at: Completed 05-12-PLAN.md
 Resume file: None
