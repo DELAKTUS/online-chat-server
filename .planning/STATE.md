@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Private Rooms and Moderation
 status: executing
-stopped_at: Completed 06-04-PLAN.md
-last_updated: "2026-11-28T16:21:42.051Z"
+stopped_at: Completed 06-05-PLAN.md
+last_updated: "2026-11-28T16:25:44.510Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 06 execution started
-state_head: 360867e461dbf4906a9e6c287bcf51f147edbbcc
+state_head: 823dde97580cc98c9d6d90526f78076c232a91b3
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 57
+  completed_plans: 58
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Private Rooms and Moderation) — EXECUTING
-Plan: 5 of 13
+Plan: 6 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 06 execution started
 
@@ -113,6 +113,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P02 | 4 min | 2 tasks | 13 files |
 | Phase 06 P03 | 6 min | 2 tasks | 11 files |
 | Phase 06 P04 | 3 min | 2 tasks | 6 files |
+| Phase 06 P05 | 4 min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -197,6 +198,7 @@ Recent decisions affecting current work:
 - [Phase 06]: Plan 03: removing admin rights from a plain member answers 409 "{username} is not an admin"; the role route returns the same full Member row member.updated carries
 - [Phase 06]: Unban with no ban row answers 404 "This user is not banned from this room" (not in D-03)
 - [Phase 06]: list_bans reads the room without a lock; unban takes the room lock like every other membership write
+- [Phase 06]: Pending-invitations list is unpaged and unordered; non-member inviter gets 403 You are not a member of this room
 
 ### Pending Todos
 
@@ -226,6 +228,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:21:41.811Z
-Stopped at: Completed 06-04-PLAN.md
+Last session: 2026-11-28T16:25:44.319Z
+Stopped at: Completed 06-05-PLAN.md
 Resume file: None
