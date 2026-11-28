@@ -124,7 +124,7 @@ describe("RightPanel", () => {
     expect(await screen.findByText("Members (4)")).toBeTruthy();
     expect(screen.getByText("Room info")).toBeTruthy();
     expect(screen.getByText("Public room")).toBeTruthy();
-    expect(screen.getByText("Owner: alice")).toBeTruthy();
+    expect(screen.getByText("Owner:").textContent).toBe("Owner: ○ alice (offline)");
     expect(screen.getByText("Admins")).toBeTruthy();
     expect(adminNames()).toEqual(["○ alice (offline)", "○ bob (offline)"]);
     expect(memberRows().map((row) => row.textContent)).toEqual([
@@ -133,6 +133,80 @@ describe("RightPanel", () => {
       "○ carl (offline)",
       "○ Zed (offline)",
     ]);
+  });
+
+  it("marks owner, admins and members by status and orders each group by status then name", async () => {
+    renderPanel(MEMBERS);
+    await screen.findByText("Members (4)");
+
+    act(() => {
+      usePresenceStore.getState().apply({ user_id: 2, status: "online" });
+      usePresenceStore.getState().apply({ user_id: 3, status: "afk" });
+    });
+
+    expect(screen.getByText("Owner:").textContent).toBe("Owner: ○ alice (offline)");
+    expect(adminNames()).toEqual(["● bob online", "○ alice (offline)"]);
+    expect(memberRows().map((row) => row.textContent)).toEqual([
+      "● bob online",
+      "◐ carl (AFK)",
+      "○ alice (offline)",
+      "○ Zed (offline)",
+    ]);
+    expect(screen.getAllByText(/alice/)).toHaveLength(3);
+  });
+
+  it("re-sorts members at once when a status changes", async () => {
+    renderPanel(MEMBERS);
+    await screen.findByText("Members (4)");
+    act(() => usePresenceStore.getState().apply({ user_id: 2, status: "online" }));
+    expect(memberRows()[1].textContent).toBe("○ alice (offline)");
+
+    act(() => usePresenceStore.getState().apply({ user_id: 4, status: "online" }));
+
+    expect(memberRows().map((row) => row.textContent)).toEqual([
+      "● bob online",
+      "● Zed online",
+      "○ alice (offline)",
+      "○ carl (offline)",
+    ]);
+  });
+
+  it("keeps members with the same name in user id order", async () => {
+    renderPanel([
+      member(9, "Sam", "member"),
+      member(1, "alice", "owner"),
+      member(5, "sam", "member"),
+    ]);
+    await screen.findByText("Members (3)");
+
+    expect(memberRows().map((row) => row.textContent)).toEqual([
+      "○ alice (offline)",
+      "○ sam (offline)",
+      "○ Sam (offline)",
+    ]);
+  });
+
+  it("puts the leave action and the owner notice below the members list", async () => {
+    renderPanel(MEMBERS);
+    const notice = await screen.findByText("You own this room and cannot leave it.");
+    const list = screen.getByTestId("members-list");
+    expect(list.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const text = screen.getByRole("complementary").textContent ?? "";
+    const order = ["Room info", "Public room", "Owner:", "Admins", "Members (4)"].map((label) =>
+      text.indexOf(label),
+    );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
+  });
+
+  it("puts the leave button after the members list", async () => {
+    renderPanel(MEMBERS, "public", { me: CARL });
+    const button = await screen.findByRole("button", { name: "Leave room" });
+
+    expect(
+      screen.getByTestId("members-list").compareDocumentPosition(button) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("labels a private room", async () => {
@@ -184,12 +258,12 @@ describe("RightPanel", () => {
     });
 
     expect(memberRows().map((row) => row.textContent)).toEqual([
+      "● Zed online",
+      "◐ carl (AFK)",
       "○ alice (offline)",
       "○ bob (offline)",
-      "◐ carl (AFK)",
-      "● Zed online",
     ]);
-    const zed = memberRows()[3];
+    const zed = memberRows()[0];
     expect(zed.querySelector("[aria-hidden]")?.textContent).toBe("●");
     expect(zed.querySelector(".sr-only")?.textContent).toBe(" online");
   });
