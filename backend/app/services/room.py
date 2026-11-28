@@ -67,15 +67,7 @@ class RoomService:
         await run_after_commit(after_commit)
         return room
 
-    async def join_write_step(
-        self, db: AsyncSession, *, chat_id: int, user: User
-    ) -> tuple[Room, AfterCommit]:
-        room = await room_repository.get_for_update(db, chat_id=chat_id)
-        if room is None:
-            raise HTTPException(status_code=404, detail="Room not found")
-        refusal = await policy.join_refusal(db, room=room, user_id=user.id)
-        if refusal:
-            raise HTTPException(status_code=403, detail=refusal)
+    async def join_write_step(self, db: AsyncSession, *, chat_id: int, user: User) -> AfterCommit:
         membership = await chat_member_repository.create(
             db,
             obj_in={
@@ -104,11 +96,17 @@ class RoomService:
                     PresenceChanged(presence=UserPresence(user_id=member.user_id, status=status)),
                 )
 
-        return room, after_commit
+        return after_commit
 
     async def join_room(self, db: AsyncSession, *, chat_id: int, user: User) -> Room:
+        room = await room_repository.get_for_update(db, chat_id=chat_id)
+        if room is None:
+            raise HTTPException(status_code=404, detail="Room not found")
+        refusal = await policy.join_refusal(db, room=room, user_id=user.id)
+        if refusal:
+            raise HTTPException(status_code=403, detail=refusal)
         try:
-            room, after_commit = await self.join_write_step(db, chat_id=chat_id, user=user)
+            after_commit = await self.join_write_step(db, chat_id=chat_id, user=user)
             await db.commit()
         except IntegrityError as exc:
             await db.rollback()

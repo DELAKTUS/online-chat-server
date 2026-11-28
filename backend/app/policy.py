@@ -35,12 +35,16 @@ async def banned_room_ids(db: AsyncSession, *, user_id: int, chat_ids: list[int]
     return await room_ban_repository.banned_chat_ids(db, user_id=user_id, chat_ids=chat_ids)
 
 
+async def room_ban_refusal(db: AsyncSession, *, chat_id: int, user_id: int) -> str | None:
+    if await banned_room_ids(db, user_id=user_id, chat_ids=[chat_id]):
+        return "You are banned from this room"
+    return None
+
+
 async def join_refusal(db: AsyncSession, *, room: Room, user_id: int) -> str | None:
     if room.visibility == "private":
         return "This room can be joined only by invitation"
-    if await banned_room_ids(db, user_id=user_id, chat_ids=[room.chat_id]):
-        return "You are banned from this room"
-    return None
+    return await room_ban_refusal(db, chat_id=room.chat_id, user_id=user_id)
 
 
 async def is_room_admin(db: AsyncSession, *, chat_id: int, user_id: int) -> bool:
