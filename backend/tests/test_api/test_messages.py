@@ -6,6 +6,7 @@ import pytest_asyncio
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
+from app.models.attachment import Attachment
 from app.models.chat import Chat
 from app.models.chat_member import ChatMember
 from app.models.message import Message
@@ -182,6 +183,65 @@ async def test_blank_and_nul_text_are_refused(signed_in_client, chat_id, text, m
     response = await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload(text))
     assert response.status_code == 422
     assert response.json()["detail"][0]["msg"] == message
+
+
+async def send_attachment(client, chat_id: int, attachment_id: int, **fields):
+    return await client.post(
+        MESSAGES_URL.format(chat_id=chat_id),
+        json={**payload(""), "attachment_id": attachment_id, **fields},
+    )
+
+
+async def test_attachment_only_send_stores_empty_text_and_binds_the_attachment(
+    db, signed_in_client, upload, chat_id
+):
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+
+    response = await send_attachment(signed_in_client, chat_id, uploaded["id"])
+
+    assert response.status_code == 201
+    assert (response.json()["text"], response.json()["attachment"]["id"]) == ("", uploaded["id"])
+    assert await db.scalar(select(Attachment.message_seq)) == 1
+
+
+@pytest.mark.parametrize(("comment", "stored"), [("  latest  ", "latest"), ("   ", None)])
+async def test_comment_is_trimmed_and_a_blank_comment_is_stored_as_null(
+    db, signed_in_client, upload, chat_id, comment, stored
+):
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+
+    response = await send_attachment(signed_in_client, chat_id, uploaded["id"], comment=comment)
+
+    assert response.status_code == 201
+    assert response.json()["attachment"]["comment"] == stored
+    assert await db.scalar(select(Attachment.comment)) == stored
+
+
+async def test_oversize_comment_answers_422_and_leaves_the_upload_unsent(
+    db, signed_in_client, upload, chat_id
+):
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+
+    response = await send_attachment(signed_in_client, chat_id, uploaded["id"], comment="a" * 3073)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Comment is too long (max 3 KB)"
+    assert await db.scalar(select(Attachment.sent_at)) is None
+
+
+async def test_a_reply_to_an_attachment_only_message_quotes_the_file_name(
+    signed_in_client, upload, chat_id
+):
+    uploaded = (await upload(signed_in_client, chat_id, name="spec-v3.txt")).json()
+    await send_attachment(signed_in_client, chat_id, uploaded["id"])
+    url = MESSAGES_URL.format(chat_id=chat_id)
+
+    created = await signed_in_client.post(url, json=payload("see this", reply_to_seq=1))
+
+    assert created.json()["reply_to"]["snippet"] == "spec-v3.txt"
+    history = (await signed_in_client.get(url)).json()["items"]
+    assert history[1]["reply_to"] == created.json()["reply_to"]
+    assert set(history[1]["reply_to"]) == {"seq", "author_id", "author", "snippet"}
 
 
 async def test_missing_client_msg_id_is_refused(signed_in_client, chat_id):
@@ -379,8 +439,10 @@ async def shared_chat_id(db, bob, chat_id):
     return chat_id
 
 
-async def edit(client, chat_id: int, seq: int, text: str):
-    return await client.patch(MESSAGE_URL.format(chat_id=chat_id, seq=seq), json={"text": text})
+async def edit(client, chat_id: int, seq: int, text: str, **fields):
+    return await client.patch(
+        MESSAGE_URL.format(chat_id=chat_id, seq=seq), json={"text": text, **fields}
+    )
 
 
 async def test_author_edit_answers_200_and_reaches_another_members_socket(
@@ -499,7 +561,93 @@ async def test_edit_to_blank_text_answers_422(signed_in_client, chat_id):
     response = await edit(signed_in_client, chat_id, 1, "  \n ")
 
     assert response.status_code == 422
-    assert response.json()["detail"][0]["msg"] == "Message cannot be empty"
+    assert response.json()["detail"] == "Message cannot be empty"
+
+
+async def send_with_attachment(client, upload, chat_id: int, text: str, comment: str | None):
+    uploaded = (await upload(client, chat_id)).json()
+    response = await client.post(
+        MESSAGES_URL.format(chat_id=chat_id),
+        json={**payload(text), "attachment_id": uploaded["id"], "comment": comment},
+    )
+    assert response.status_code == 201
+
+
+@pytest.fixture
+def published(monkeypatch) -> list:
+    events: list = []
+    monkeypatch.setattr(hub, "publish", lambda topic, event: events.append(event))
+    return events
+
+
+async def test_edit_of_an_attachment_message_may_clear_its_text(signed_in_client, upload, chat_id):
+    await send_with_attachment(signed_in_client, upload, chat_id, "caption", "latest")
+
+    response = await edit(signed_in_client, chat_id, 1, "")
+
+    assert response.status_code == 200
+    assert (response.json()["text"], response.json()["attachment"]["comment"]) == ("", "latest")
+    assert response.json()["edited_at"] is not None
+
+
+async def test_a_comment_only_edit_sets_edited_at_and_publishes_the_new_comment(
+    signed_in_client, upload, chat_id, published
+):
+    await send_with_attachment(signed_in_client, upload, chat_id, "", "latest")
+    published.clear()
+
+    response = await edit(signed_in_client, chat_id, 1, "", comment="final")
+
+    assert response.status_code == 200
+    assert response.json()["attachment"]["comment"] == "final"
+    assert response.json()["edited_at"] is not None
+    assert [event.message.attachment.comment for event in published] == ["final"]
+
+
+async def test_an_edit_changing_neither_text_nor_normalised_comment_writes_nothing(
+    signed_in_client, upload, chat_id, published
+):
+    await send_with_attachment(signed_in_client, upload, chat_id, "same", "final")
+    published.clear()
+
+    response = await edit(signed_in_client, chat_id, 1, "same", comment="  final ")
+
+    assert response.status_code == 200
+    assert (response.json()["edited_at"], response.json()["attachment"]["comment"]) == (
+        None,
+        "final",
+    )
+    assert published == []
+
+
+async def test_an_edit_with_a_null_comment_clears_it(signed_in_client, upload, chat_id, published):
+    await send_with_attachment(signed_in_client, upload, chat_id, "same", "final")
+    published.clear()
+
+    response = await edit(signed_in_client, chat_id, 1, "same", comment=None)
+
+    assert response.status_code == 200
+    assert response.json()["attachment"]["comment"] is None
+    assert response.json()["edited_at"] is not None
+    assert len(published) == 1
+
+
+async def test_an_edit_without_a_comment_key_keeps_the_comment(signed_in_client, upload, chat_id):
+    await send_with_attachment(signed_in_client, upload, chat_id, "old", "final")
+
+    response = await edit(signed_in_client, chat_id, 1, "new")
+
+    assert response.status_code == 200
+    assert (response.json()["text"], response.json()["attachment"]["comment"]) == ("new", "final")
+
+
+async def test_an_edit_with_an_oversize_comment_answers_422(signed_in_client, upload, chat_id):
+    await send_with_attachment(signed_in_client, upload, chat_id, "same", "final")
+
+    response = await edit(signed_in_client, chat_id, 1, "same", comment="a" * 3073)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "Comment is too long (max 3 KB)"
 
 
 async def test_edit_over_3072_bytes_answers_422(signed_in_client, chat_id):

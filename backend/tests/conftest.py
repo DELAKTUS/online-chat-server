@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 
+import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -45,6 +46,30 @@ def fresh_login_limiter(monkeypatch):
         "anonymous_limiter",
         RateLimiter(settings.ANONYMOUS_WRITE_LIMIT, settings.ANONYMOUS_WRITE_WINDOW_SECONDS),
     )
+
+
+@pytest.fixture(autouse=True)
+def upload_dir(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "UPLOAD_DIR", tmp_path)
+    return tmp_path
+
+
+@pytest.fixture
+def upload():
+    async def post(
+        client: httpx.AsyncClient,
+        chat_id: int,
+        name: str = "notes.txt",
+        data: bytes = b"hello",
+        content_type: str = "text/plain",
+    ) -> httpx.Response:
+        return await client.post(
+            "/api/v1/attachments",
+            data={"chat_id": str(chat_id)},
+            files={"file": (name, data, content_type)},
+        )
+
+    return post
 
 
 @pytest.fixture(autouse=True)

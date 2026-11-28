@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type DragEvent, useEffect, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
@@ -19,6 +19,7 @@ import {
 import { clearUnread } from "../chats/unread";
 import { useChats } from "../chats/useChats";
 import { useMembers } from "../chats/useMembers";
+import { useUpload } from "../chats/useUpload";
 import Composer, { type ComposerTarget } from "../components/Composer";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MessageList from "../components/MessageList";
@@ -52,8 +53,10 @@ export default function ChatPage() {
   const socketOpen = useChatStore((state) => state.status === "open");
   const [visible, setVisible] = useState(document.visibilityState === "visible");
 
+  const upload = useUpload(chatId);
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   const [deleting, setDeleting] = useState<Message | null>(null);
+  const [dragDepth, setDragDepth] = useState(0);
   const [targetChatId, setTargetChatId] = useState(chatId);
   if (targetChatId !== chatId) {
     setTargetChatId(chatId);
@@ -89,12 +92,18 @@ export default function ChatPage() {
     },
   });
 
-  async function post({ client_msg_id, text, reply_to_seq }: PendingMessage) {
+  async function post({
+    client_msg_id,
+    text,
+    reply_to_seq,
+    attachment_id,
+    comment,
+  }: PendingMessage) {
     const { setPendingStatus } = useChatStore.getState();
     try {
       const { data, response } = await client.POST("/api/v1/chats/{chat_id}/messages", {
         params: { path: { chat_id: chatId } },
-        body: { text, client_msg_id, reply_to_seq },
+        body: { text, client_msg_id, reply_to_seq, attachment_id, comment },
       });
       if (data) mergeIntoCache(queryClient, chatId, [data]);
       else if (response.status === 409) {
@@ -112,17 +121,18 @@ export default function ChatPage() {
       text,
       reply_to_seq: target?.seq ?? null,
       status: "sending",
+      ...upload.take(),
     };
     useChatStore.getState().addPending(chatId, message);
     setTarget(null);
     void post(message);
   }
 
-  async function save(text: string) {
+  async function save(text: string, comment?: string) {
     if (target?.kind !== "edit") return;
     const { data, error } = await client.PATCH("/api/v1/chats/{chat_id}/messages/{seq}", {
       params: { path: { chat_id: chatId, seq: target.seq } },
-      body: { text },
+      body: comment === undefined ? { text } : { text, comment },
     });
     if (error) throw error;
     patchMessage(queryClient, data);
@@ -157,6 +167,9 @@ export default function ChatPage() {
     if (userId !== undefined && inList) localStorage.setItem(`lastChat:${userId}`, String(chatId));
   }, [userId, chatId, inList]);
 
+  const dropActive = messages.data !== undefined && me !== undefined && target?.kind !== "edit";
+  const isFileDrag = (event: DragEvent) => dropActive && event.dataTransfer.types.includes("Files");
+
   const lostAccess =
     (messages.error instanceof HttpError && [403, 404].includes(messages.error.status)) ||
     (chats.isSuccess && !chats.isFetching && !inList);
@@ -171,7 +184,32 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <section
+      aria-label="Chat"
+      className="relative flex h-full flex-col"
+      onDragEnter={(event) => {
+        if (!isFileDrag(event)) return;
+        event.preventDefault();
+        setDragDepth((depth) => depth + 1);
+      }}
+      onDragOver={(event) => {
+        if (isFileDrag(event)) event.preventDefault();
+      }}
+      onDragLeave={(event) => {
+        if (isFileDrag(event)) setDragDepth((depth) => depth - 1);
+      }}
+      onDrop={(event) => {
+        if (!isFileDrag(event)) return;
+        event.preventDefault();
+        setDragDepth(0);
+        upload.attachFiles(Array.from(event.dataTransfer.files));
+      }}
+    >
+      {dropActive && dragDepth > 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-dashed border-line bg-white/70">
+          Drop file to attach
+        </div>
+      )}
       {room && (
         <header className="border-b border-line px-3 py-2">
           <h1 className="font-semibold"># {room.name}</h1>
@@ -194,7 +232,12 @@ export default function ChatPage() {
               setDeleting(original);
             }}
             onEdit={(original) =>
-              setTarget({ kind: "edit", seq: original.seq, text: original.text })
+              setTarget({
+                kind: "edit",
+                seq: original.seq,
+                text: original.text,
+                attachment: original.attachment,
+              })
             }
             onReply={(original) =>
               setTarget({
@@ -230,12 +273,13 @@ export default function ChatPage() {
             key={`composer-${chatId}`}
             onSend={send}
             onSave={save}
+            upload={upload}
             target={target}
             onCancelTarget={() => setTarget(null)}
             onTyping={() => sendTyping(chatId)}
           />
         </>
       )}
-    </div>
+    </section>
   );
 }

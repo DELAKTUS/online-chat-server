@@ -29,6 +29,17 @@ export default function AppLayout() {
       document.title = "Chat";
     };
   }, [unread]);
+  useEffect(() => {
+    const cancelFileDrag = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", cancelFileDrag);
+    window.addEventListener("drop", cancelFileDrag);
+    return () => {
+      window.removeEventListener("dragover", cancelFileDrag);
+      window.removeEventListener("drop", cancelFileDrag);
+    };
+  }, []);
   const signOut = useMutation({
     mutationFn: async () => {
       stopSocket();

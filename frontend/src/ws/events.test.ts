@@ -25,6 +25,7 @@ const message = (seq: number, clientMsgId: string | null = null): Message => ({
   edited_at: null,
   reply_to_seq: null,
   reply_to: null,
+  attachment: null,
 });
 
 const member = (userId: number, username: string): Member => ({

@@ -70,6 +70,7 @@ def message_event(*, chat_id: int, seq: int, author: UserRef, text: str) -> Mess
             edited_at=None,
             reply_to_seq=None,
             reply_to=None,
+            attachment=None,
         )
     )
 
@@ -108,6 +109,7 @@ async def test_published_event_reaches_only_the_sockets_subscribed_to_its_topic(
         "edited_at",
         "reply_to_seq",
         "reply_to",
+        "attachment",
         "snippet",
     }
     assert frame["message"]["text"] == text

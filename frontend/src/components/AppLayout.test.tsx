@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, renderAt } from "../test-utils";
@@ -123,5 +123,34 @@ describe("AppLayout Private Rooms link", () => {
 
     await screen.findByText("sessions page");
     await waitFor(() => expect(screen.getByRole("link", { name: "Private Rooms" })).toBeTruthy());
+  });
+});
+
+describe("AppLayout file drag guard", () => {
+  const drag = (types: string[]) => ({ dataTransfer: { types } });
+
+  it("cancels window dragover and drop that carry files", async () => {
+    renderLayout([0]);
+    await screen.findByText("sessions page");
+
+    expect(fireEvent.dragOver(window, drag(["Files"]))).toBe(false);
+    expect(fireEvent.drop(window, drag(["Files"]))).toBe(false);
+  });
+
+  it("leaves drags without files alone", async () => {
+    renderLayout([0]);
+    await screen.findByText("sessions page");
+
+    expect(fireEvent.dragOver(window, drag(["text/plain"]))).toBe(true);
+    expect(fireEvent.drop(window, drag(["text/plain"]))).toBe(true);
+  });
+
+  it("stops guarding when the layout unmounts", async () => {
+    renderLayout([0]);
+    await screen.findByText("sessions page");
+
+    cleanup();
+
+    expect(fireEvent.drop(window, drag(["Files"]))).toBe(true);
   });
 });

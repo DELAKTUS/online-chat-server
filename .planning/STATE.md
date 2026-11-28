@@ -11,8 +11,8 @@ state_head: b3f1d8a0b0d0262757d7d7bebf93bcf82e09747b
 progress:
   total_phases: 10
   completed_phases: 0
-  total_plans: 79
-  completed_plans: 65
+  total_plans: 80
+  completed_plans: 79
   percent: 0
 ---
 
@@ -121,6 +121,20 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P10 | 3 min | 2 tasks | 12 files |
 | Phase 06 P11 | 3 min | 2 tasks | 9 files |
 | Phase 06 P12 | 3 min | 2 tasks | 2 files |
+| Phase 05 P01 | 10 min | 2 tasks | 4 files |
+| Phase 05 P02 | 3 min | 2 tasks | 11 files |
+| Phase 05 P11 | 6 min | 2 tasks | 10 files |
+| Phase 05 P12 | 3 min | 3 tasks | 5 files |
+| Phase 05 P03 | 5 min | 2 tasks | 3 files |
+| Phase 05 P04 | 4 min | 2 tasks | 6 files |
+| Phase 05 P05 | 4 min | 2 tasks | 9 files |
+| Phase 05 P06 | 9 min | 2 tasks | 5 files |
+| Phase 05 P13 | 3 min | 2 tasks | 8 files |
+| Phase 05 P07 | 8 min | 2 tasks | 7 files |
+| Phase 05 P08 | 4 min | 2 tasks | 4 files |
+| Phase 05 P09 | 6 min | 2 tasks | 8 files |
+| Phase 05 P10 | 17 min | 2 tasks | 6 files |
+| Phase 05 P14 | 10 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -214,6 +228,24 @@ Recent decisions affecting current work:
 - [Phase 06]: Plan 06-10: invitations cache is one query patched by events and refetched on reconnect; menu count is the plain number, not the 99+ format
 - [Phase 06]: 06-11: Invite user dialog title repeats the button text; Invitation sent line uses the submitted lowercased name; Delete admin check reads the members list, rooms only
 - [Phase 06]: 06-12: no index or query change needed; all five new Phase 6 reads pass the K029 plan table
+- [Phase 05]: python-multipart 0.0.34 human-approved and pinned; emoji-picker-react 5.1.4 (shipstyles 1.0.0) pinned lockfile-only
+- [Phase 05]: Attachments migration numbered 0009 (chains onto head 0008) because Phase 6 migrations 0007 and 0008 were already at the base
+- [Phase 05]: Plan 05-11: sent_at, not message_seq, marks an attachment as sent so a deleted message's file cannot be re-sent; can_use_upload is the single uploader-right function for bind and discard
+- [Phase 05]: Downloads answer Cache-Control: private, no-cache; open_download serves only rows with message_seq set, so unsent and deleted-message files answer 404
+- [Phase 05]: 05-03: store_blob unlinks only inside its open block, so an existing blob is never deleted by FileExistsError
+- [Phase 05]: 05-04: edit PATCH keeps the stored comment when the comment key is absent and clears it on null; a comment for a message without an attachment is ignored
+- [Phase 05]: 05-05: discard asks policy.can_use_upload only, no membership check; an uploader who left may discard their own unsent upload
+- [Phase 05]: 05-05: startup sweep deletes by sent_at IS NULL and treats only canonical UUID file names as blobs
+- [Phase 05]: Blobs live on the named volume uploads at /data/uploads; the nginx cap is 21m on /api/ only
+- [Phase 05]: Plan check runs EXPLAIN at random_page_cost 1.1 (SET LOCAL): at the default 4.0 the planner picks scans on 10,000-row tables
+- [Phase 05]: 05-07: pending upload lives in useUpload(chatId) in ChatPage, passed to Composer as one upload prop; Attach disabled while editing (chip hidden in edit mode, D-28)
+- [Phase 05]: 05-08: running AbortController held in state so a chatId-keyed cleanup passes Biome without a suppression
+- [Phase 05]: 05-08: size pre-check checks image limit before file limit; any non-string 413 body shows the 20 MB text
+- [Phase 05]: Drop zone root is a section with aria-label Chat: Biome a11y rejects drag handlers on a bare div and K025 forbids suppression
+- [Phase 05]: EmojiPicker lazy-loads in its own Popover module and returns focus to the composer textarea.
+- [Phase 05]: One comment input serves pending uploads and attachment edits; text-only PATCH bodies omit comment.
+- [Phase 05]: 05-14: earlier default-cost EXPLAIN failures came from dead tuples left by rolled-back seeds; harness now runs VACUUM FULL and asserts n_dead_tup = 0
+- [Phase 05]: 05-14: keep the history LATERAL change (old SQL fails mixed workload); revert orphan-key batching and unread ORDER BY (old SQL passes both workloads)
 
 ### Pending Todos
 

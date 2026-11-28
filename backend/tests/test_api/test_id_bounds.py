@@ -46,6 +46,12 @@ async def test_a_reply_to_seq_above_the_bigint_column_answers_422(signed_in_clie
     assert (await signed_in_client.post(f"{CHATS}/1/messages", json=body)).status_code == 422
 
 
+async def test_an_attachment_id_above_the_integer_column_answers_422(signed_in_client):
+    body = {**BODY, "attachment_id": INT_OVER}
+
+    assert (await signed_in_client.post(f"{CHATS}/1/messages", json=body)).status_code == 422
+
+
 @pytest.mark.parametrize("path", ["/api/v1/rooms/", "/api/v1/sessions/"])
 async def test_an_offset_above_the_bigint_column_answers_422(signed_in_client, path):
     response = await signed_in_client.get(path, params={"skip": BIGINT_OVER})
@@ -55,5 +61,31 @@ async def test_an_offset_above_the_bigint_column_answers_422(signed_in_client, p
 
 async def test_a_session_id_above_the_integer_column_answers_422(signed_in_client):
     response = await signed_in_client.delete(f"/api/v1/sessions/{INT_OVER}")
+
+    assert response.status_code == 422
+
+
+async def test_a_chat_id_above_the_integer_column_answers_422_on_an_upload(signed_in_client):
+    response = await signed_in_client.post(
+        "/api/v1/attachments",
+        data={"chat_id": str(INT_OVER)},
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+    )
+
+    assert response.status_code == 422
+
+
+async def test_an_attachment_id_above_the_integer_column_answers_422_on_a_download(
+    signed_in_client,
+):
+    response = await signed_in_client.get(f"/api/v1/attachments/{INT_OVER}/file")
+
+    assert response.status_code == 422
+
+
+async def test_an_attachment_id_above_the_integer_column_answers_422_on_a_discard(
+    signed_in_client,
+):
+    response = await signed_in_client.delete(f"/api/v1/attachments/{INT_OVER}")
 
     assert response.status_code == 422

@@ -19,6 +19,7 @@ const message = (seq: number): Message => ({
   edited_at: null,
   reply_to_seq: null,
   reply_to: null,
+  attachment: null,
 });
 
 const realLocation = window.location;

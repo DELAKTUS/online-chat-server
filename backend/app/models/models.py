@@ -1,3 +1,4 @@
+from app.models.attachment import Attachment
 from app.models.chat import Chat
 from app.models.chat_member import ChatMember
 from app.models.message import Message

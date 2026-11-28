@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BUNDLED_MAIL_HOST = "mailpit"
@@ -38,6 +40,10 @@ class Settings(BaseSettings):
     PRESENCE_SWEEP_SECONDS: float = 1.0
     PRESENCE_OFFLINE_GRACE_SECONDS: float = 1.0
     PRESENCE_FIRST_ACTIVITY_SECONDS: float = 5.0
+    UPLOAD_DIR: Path = Path("/data/uploads")
+    MAX_FILE_BYTES: int = 20971520
+    MAX_IMAGE_BYTES: int = 3145728
+    PENDING_UPLOAD_TTL_HOURS: int = 24
 
     @property
     def bundled_inbox_url(self) -> str | None:

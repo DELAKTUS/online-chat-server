@@ -1,10 +1,24 @@
 import asyncio
 import logging
 
+import pytest
+
 from app.core.config import settings
 from app.core.lifespan import lifespan
 from app.main import app
 from app.realtime.presence import presence
+from app.services.attachment import attachment_service
+
+
+@pytest.fixture(autouse=True)
+def attachment_sweeps(monkeypatch):
+    calls = []
+
+    async def stub(db):
+        calls.append(db)
+
+    monkeypatch.setattr(attachment_service, "sweep", stub)
+    return calls
 
 
 def sweep_task() -> asyncio.Task | None:
@@ -44,3 +58,8 @@ async def test_a_failed_sweep_is_logged_and_later_sweeps_run(monkeypatch, caplog
             await asyncio.wait_for(recovered.wait(), timeout=1)
 
     assert "Presence sweep failed" in caplog.text
+
+
+async def test_the_attachment_sweep_is_awaited_once_before_the_lifespan_yields(attachment_sweeps):
+    async with lifespan(app):
+        assert len(attachment_sweeps) == 1

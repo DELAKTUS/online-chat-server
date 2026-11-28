@@ -1,11 +1,12 @@
 import asyncio
-import re
 import sys
+import uuid
 from typing import Any
 
 from sqlalchemy import event, text
 
 from app.db.base import SessionLocal, engine
+from app.repositories.attachment import attachment_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.message import message_repository
 from app.repositories.room import room_repository
@@ -14,7 +15,20 @@ from app.repositories.room_invitation import room_invitation_repository
 
 USERS, ROOMS, BIG_MEMBERS, BIG_MESSAGES, PAGE, JOINED = 5000, 2000, 1000, 10500, 50, 10
 BIG_BANS, PROBE_INVITATIONS = 300, 40
-FORBIDDEN = ("Seq Scan on messages", "Seq Scan on chat_members", "temp written")
+UNSENT, KEYS, SECONDARY_MESSAGES = 200, 1000, 3
+TOUCHED = (
+    "users",
+    "chats",
+    "chat_members",
+    "rooms",
+    "room_bans",
+    "room_invitations",
+    "messages",
+    "attachments",
+)
+ANALYZE = "ANALYZE " + ", ".join(TOUCHED)
+LARGE_TABLES = {"messages", "attachments", "chat_members"}
+JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
 
 
 async def seed(db) -> tuple[int, list[int], list[int], int]:
@@ -133,11 +147,125 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
             "chats": chat_ids[100 : 100 + PROBE_INVITATIONS],
         },
     )
-    await db.execute(text("ANALYZE"))
+    await db.execute(
+        text(
+            "INSERT INTO attachments "
+            "(chat_id, uploader_id, message_seq, storage_key, original_name, size, mime, sent_at) "
+            "SELECT chat_id, author_id, seq, gen_random_uuid(), 'file-' || seq || '.bin', 1024, "
+            "'application/octet-stream', now() "
+            "FROM messages WHERE chat_id = :chat_id AND seq % 10 <> 0"
+        ),
+        {"chat_id": big},
+    )
+    await db.execute(
+        text(
+            "INSERT INTO attachments "
+            "(chat_id, uploader_id, storage_key, original_name, size, mime, created_at) "
+            "SELECT :chat_id, :uploader_id, gen_random_uuid(), 'unsent-' || n || '.bin', 1024, "
+            "'application/octet-stream', "
+            "now() - CASE WHEN n % 2 = 0 THEN interval '30 hours' ELSE interval '0' END "
+            "FROM generate_series(1, :unsent) AS n"
+        ),
+        {"chat_id": big, "uploader_id": user_ids[0], "unsent": UNSENT},
+    )
+    await db.execute(text(ANALYZE))
     return probe, chat_ids, user_ids, big
 
 
-async def main() -> None:
+async def seed_secondary_rooms(db, chat_ids: list[int], user_ids: list[int]) -> None:
+    secondary = {"chat_ids": chat_ids[1:], "owner_ids": user_ids[1:ROOMS], "n": SECONDARY_MESSAGES}
+    await db.execute(
+        text(
+            "INSERT INTO messages (chat_id, seq, author_id, text, client_msg_id) "
+            "SELECT c, n, u, 'secondary ' || n, gen_random_uuid() "
+            "FROM unnest(CAST(:chat_ids AS int[]), CAST(:owner_ids AS int[])) AS t(c, u) "
+            "CROSS JOIN generate_series(1, :n) AS n"
+        ),
+        secondary,
+    )
+    await db.execute(
+        text(
+            "INSERT INTO attachments "
+            "(chat_id, uploader_id, message_seq, storage_key, original_name, size, mime, sent_at) "
+            "SELECT chat_id, author_id, seq, gen_random_uuid(), 'file-' || seq || '.bin', 1024, "
+            "'application/octet-stream', now() "
+            "FROM messages WHERE chat_id = ANY(CAST(:chat_ids AS int[]))"
+        ),
+        {"chat_ids": chat_ids[1:]},
+    )
+    await db.execute(
+        text("UPDATE chats SET last_seq = :n WHERE id = ANY(CAST(:chat_ids AS int[]))"),
+        {"n": SECONDARY_MESSAGES, "chat_ids": chat_ids[1:]},
+    )
+    await db.execute(text(ANALYZE))
+
+
+async def reset_dead_tuples() -> None:
+    # Rolled-back seeds leave dead tuples that skew estimates; only plain VACUUM resets n_dead_tup.
+    await engine.dispose()
+    async with engine.connect() as conn:
+        conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        for table in TOUCHED:
+            await conn.execute(text(f"VACUUM FULL {table}"))
+            await conn.execute(text(f"VACUUM {table}"))
+        await conn.execute(text("SELECT pg_stat_force_next_flush()"))
+        dead = (
+            await conn.execute(
+                text(
+                    "SELECT relname, n_dead_tup FROM pg_stat_user_tables "
+                    "WHERE schemaname = 'public' AND relname = ANY(CAST(:tables AS text[])) "
+                    "AND n_dead_tup > 0"
+                ),
+                {"tables": list(TOUCHED)},
+            )
+        ).all()
+    if dead:
+        raise SystemExit(f"dead tuples remain after VACUUM FULL: {dead}")
+    print(f"dead tuples: 0 in {', '.join(TOUCHED)}")
+
+
+def render(node: dict[str, Any], depth: int = 0) -> list[str]:
+    index = f" using {node['Index Name']}" if "Index Name" in node else ""
+    relation = f" on {node['Relation Name']}" if "Relation Name" in node else ""
+    batches = f" batches={node['Hash Batches']}" if "Hash Batches" in node else ""
+    line = (
+        f"{'  ' * depth}{node['Node Type']}{index}{relation} (estimated rows={node['Plan Rows']} "
+        f"actual rows={node['Actual Rows']} loops={node['Actual Loops']}{batches})"
+    )
+    return [line, *(row for child in node.get("Plans", []) for row in render(child, depth + 1))]
+
+
+def violations(node: dict[str, Any], path: str = "", truncated: bool = False) -> list[str]:
+    name = f"{path}/{node['Node Type']}" + (
+        f" on {node['Relation Name']}" if "Relation Name" in node else ""
+    )
+    found = []
+    if "Seq Scan" in node["Node Type"] and node.get("Relation Name") in LARGE_TABLES:
+        found.append(f"{name}: sequential scan of a large table")
+    if node.get("Hash Batches", 1) > 1:
+        found.append(f"{name}: hash spilled into {node['Hash Batches']} batches")
+    if node.get("Temp Written Blocks", 0) > 0:
+        found.append(f"{name}: {node['Temp Written Blocks']} temporary blocks written")
+    children = node.get("Plans", [])
+    if node["Node Type"] in JOINS and not truncated:
+        for child in children:
+            estimated, actual = child["Plan Rows"], child["Actual Rows"]
+            if child["Actual Loops"] == 0:
+                continue
+            if actual == 0 and estimated > 1 or actual > 0 and not (
+                actual / 10 <= estimated <= actual * 10
+            ):
+                found.append(
+                    f"{name}/{child['Node Type']}: join input estimated {estimated} rows, "
+                    f"actual {actual}"
+                )
+    capped = node["Node Type"] == "Limit" and node["Actual Rows"] >= node["Plan Rows"]
+    for child in children:
+        found += violations(child, name, truncated or capped)
+    return found
+
+
+async def run(workload: str, mixed: bool) -> bool:
     captured: list[tuple[str, str, Any]] = []
     current: list[str] = []
 
@@ -145,10 +273,26 @@ async def main() -> None:
         if current:
             captured.append((current[0], statement, parameters))
 
+    failed = False
+    await reset_dead_tuples()
     async with SessionLocal() as db:
         try:
-            probe, chat_ids, _, big = await seed(db)
+            cost = await db.scalar(text("SHOW random_page_cost"))
+            print(f"##### workload: {workload}, random_page_cost={cost}")
+            if cost != "4":
+                raise SystemExit(f"random_page_cost is {cost}, expected the Compose default 4")
+            probe, chat_ids, user_ids, big = await seed(db)
+            if mixed:
+                await seed_secondary_rooms(db, chat_ids, user_ids)
             page_ids = chat_ids[:PAGE]
+            sent_keys = await db.scalars(
+                text("SELECT storage_key FROM attachments WHERE sent_at IS NOT NULL LIMIT :n"),
+                {"n": KEYS // 2},
+            )
+            keys = [*sent_keys, *(uuid.uuid4() for _ in range(KEYS // 2))]
+            unsent_id = await db.scalar(
+                text("SELECT id FROM attachments WHERE sent_at IS NULL LIMIT 1")
+            )
             calls = {
                 "members of the 1,000-member room": lambda: chat_member_repository.list_members(
                     db, chat_id=big
@@ -167,6 +311,16 @@ async def main() -> None:
                 ),
                 "row lock of a message": lambda: message_repository.get_for_update(
                     db, chat_id=big, seq=10490
+                ),
+                "attachment of a message": lambda: attachment_repository.get_by_message(
+                    db, chat_id=big, seq=10491
+                ),
+                "stale unsent uploads": lambda: attachment_repository.delete_stale_pending(
+                    db, older_than_hours=24
+                ),
+                "orphan key lookup": lambda: attachment_repository.existing_keys(db, keys=keys),
+                "upload row lock": lambda: attachment_repository.get_for_update(
+                    db, attachment_id=unsent_id
                 ),
                 "catalog page, search": lambda: room_repository.list_public(
                     db, q="room-19", skip=0, limit=PAGE
@@ -228,21 +382,28 @@ async def main() -> None:
                 {"chat_id": big, "user_id": probe},
             )
             connection = await db.connection()
-            failed = False
+            orphan = [c for c in captured if c[0] == "orphan key lookup"]
+            print(f"orphan key lookup: {len(orphan)} statements for {len(keys)} keys")
             for label, statement, parameters in captured:
                 rows = await connection.exec_driver_sql(
-                    "EXPLAIN (ANALYZE, BUFFERS) " + statement, parameters
+                    "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement, parameters
                 )
-                plan = "\n".join(rows.scalars())
-                print(f"=== {label}\n{plan}\n")
-                bad = [word for word in FORBIDDEN if word in plan]
-                bad += [f"Batches: {n}" for n in re.findall(r"Batches: (\d+)", plan) if int(n) > 1]
-                if bad:
+                plan = rows.scalar_one()[0]["Plan"]
+                print(f"=== {workload} / {label}\nSQL: {statement}\nPARAMETERS: {parameters}")
+                print("\n".join(render(plan)))
+                for problem in violations(plan):
                     failed = True
-                    print(f"FAIL {label}: {bad}")
+                    print(f"FAIL {workload} / {label}: {problem}")
+                print()
+            print(f"{workload}: {len(captured)} statements explained")
         finally:
             await db.rollback()
-    if failed:
+    return not failed
+
+
+async def main() -> None:
+    results = [await run("concentrated", mixed=False), await run("mixed", mixed=True)]
+    if not all(results):
         sys.exit(1)
     print("EXPLAIN OK")
 
