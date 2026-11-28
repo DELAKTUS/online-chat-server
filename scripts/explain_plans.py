@@ -1,18 +1,26 @@
 import asyncio
 import re
 import sys
+import uuid
 from typing import Any
 
 from sqlalchemy import event, text
 
 from app.db.base import SessionLocal, engine
+from app.repositories.attachment import attachment_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.message import message_repository
 from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
 
 USERS, ROOMS, BIG_MEMBERS, BIG_MESSAGES, PAGE, JOINED = 5000, 2000, 1000, 10500, 50, 10
-FORBIDDEN = ("Seq Scan on messages", "Seq Scan on chat_members", "temp written")
+UNSENT, KEYS = 200, 1000
+FORBIDDEN = (
+    "Seq Scan on messages",
+    "Seq Scan on chat_members",
+    "Seq Scan on attachments",
+    "temp written",
+)
 
 
 async def seed(db) -> tuple[int, list[int], list[int], int]:
@@ -109,6 +117,27 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
         ),
         {"probe": probe, "chats": chat_ids[1:4] + chat_ids[PAGE : PAGE + 10]},
     )
+    await db.execute(
+        text(
+            "INSERT INTO attachments "
+            "(chat_id, uploader_id, message_seq, storage_key, original_name, size, mime, sent_at) "
+            "SELECT chat_id, author_id, seq, gen_random_uuid(), 'file-' || seq || '.bin', 1024, "
+            "'application/octet-stream', now() "
+            "FROM messages WHERE chat_id = :chat_id AND seq % 10 <> 0"
+        ),
+        {"chat_id": big},
+    )
+    await db.execute(
+        text(
+            "INSERT INTO attachments "
+            "(chat_id, uploader_id, storage_key, original_name, size, mime, created_at) "
+            "SELECT :chat_id, :uploader_id, gen_random_uuid(), 'unsent-' || n || '.bin', 1024, "
+            "'application/octet-stream', "
+            "now() - CASE WHEN n % 2 = 0 THEN interval '30 hours' ELSE interval '0' END "
+            "FROM generate_series(1, :unsent) AS n"
+        ),
+        {"chat_id": big, "uploader_id": user_ids[0], "unsent": UNSENT},
+    )
     await db.execute(text("ANALYZE"))
     return probe, chat_ids, user_ids, big
 
@@ -125,6 +154,14 @@ async def main() -> None:
         try:
             probe, chat_ids, _, big = await seed(db)
             page_ids = chat_ids[:PAGE]
+            sent_keys = await db.scalars(
+                text("SELECT storage_key FROM attachments WHERE sent_at IS NOT NULL LIMIT :n"),
+                {"n": KEYS // 2},
+            )
+            keys = [*sent_keys, *(uuid.uuid4() for _ in range(KEYS // 2))]
+            unsent_id = await db.scalar(
+                text("SELECT id FROM attachments WHERE sent_at IS NULL LIMIT 1")
+            )
             calls = {
                 "members of the 1,000-member room": lambda: chat_member_repository.list_members(
                     db, chat_id=big
@@ -143,6 +180,16 @@ async def main() -> None:
                 ),
                 "row lock of a message": lambda: message_repository.get_for_update(
                     db, chat_id=big, seq=10490
+                ),
+                "attachment of a message": lambda: attachment_repository.get_by_message(
+                    db, chat_id=big, seq=10491
+                ),
+                "stale unsent uploads": lambda: attachment_repository.delete_stale_pending(
+                    db, older_than_hours=24
+                ),
+                "orphan key lookup": lambda: attachment_repository.existing_keys(db, keys=keys),
+                "upload row lock": lambda: attachment_repository.get_for_update(
+                    db, attachment_id=unsent_id
                 ),
                 "catalog page, search": lambda: room_repository.list_public(
                     db, q="room-19", skip=0, limit=PAGE
@@ -182,6 +229,8 @@ async def main() -> None:
             event.remove(engine.sync_engine, "before_cursor_execute", capture)
 
             connection = await db.connection()
+            # SSD-grade cost: the default 4.0 prices an index probe as a disk seek
+            await connection.exec_driver_sql("SET LOCAL random_page_cost = 1.1")
             failed = False
             for label, statement, parameters in captured:
                 rows = await connection.exec_driver_sql(
