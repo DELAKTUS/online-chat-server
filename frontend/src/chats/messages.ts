@@ -7,6 +7,9 @@ export type Message = components["schemas"]["Message"];
 export type MessagesCache = { items: Message[]; hasOlder: boolean };
 
 export const PAGE_SIZE = 50;
+export const REREAD_LIMIT = 100;
+
+const rereadUpdates = new Map<number, Message[]>();
 
 export const messagesKey = (chatId: number) => ["messages", chatId];
 
@@ -46,6 +49,7 @@ export function mergeIntoCache(
 export function patchMessage(queryClient: QueryClient, message: Message) {
   const { seq, author_id, author, snippet } = message;
   if (useChatStore.getState().deleted[message.chat_id]?.includes(seq)) return;
+  rereadUpdates.get(message.chat_id)?.push(message);
   queryClient.setQueryData<MessagesCache>(
     messagesKey(message.chat_id),
     (old) =>
@@ -98,5 +102,42 @@ export async function resyncMessages(queryClient: QueryClient, chatId: number) {
     });
     mergeIntoCache(queryClient, chatId, page.items);
     hasMore = page.has_more && page.items.length > 0;
+  }
+}
+
+export async function rereadMessages(
+  queryClient: QueryClient,
+  chatId: number,
+  oldestSeq: number,
+  newestSeq: number,
+) {
+  const updates: Message[] = [];
+  rereadUpdates.set(chatId, updates);
+  try {
+    let cursor = newestSeq + 1;
+    while (cursor > oldestSeq && queryClient.getQueryData(messagesKey(chatId))) {
+      const page = await fetchMessagePage(chatId, { before_seq: cursor, limit: REREAD_LIMIT });
+      const floor =
+        page.has_more && page.items.length > 0 ? Math.max(page.items[0].seq, oldestSeq) : oldestSeq;
+      const gone = useChatStore.getState().deleted[chatId] ?? [];
+      const fresh = page.items.filter(
+        (message) => message.seq >= floor && message.seq < cursor && !gone.includes(message.seq),
+      );
+      queryClient.setQueryData<MessagesCache>(
+        messagesKey(chatId),
+        (old) =>
+          old && {
+            ...old,
+            items: mergeMessages(
+              old.items.filter((item) => item.seq < floor || item.seq >= cursor),
+              fresh,
+            ),
+          },
+      );
+      cursor = page.has_more ? floor : oldestSeq;
+    }
+  } finally {
+    rereadUpdates.delete(chatId);
+    for (const message of updates) patchMessage(queryClient, message);
   }
 }

@@ -25,7 +25,8 @@ const message = (seq: number, text = `v1-${seq}`): Message => ({
   reply_to: null,
 });
 
-const page = (items: Message[], hasMore: boolean) => jsonResponse({ items, has_more: hasMore }, 200);
+const page = (items: Message[], hasMore: boolean) =>
+  jsonResponse({ items, has_more: hasMore }, 200);
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => message(from + i));
 
