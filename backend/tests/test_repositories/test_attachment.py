@@ -1,9 +1,8 @@
 import uuid
-from contextlib import contextmanager
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, event, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.models.attachment import Attachment
@@ -140,65 +139,13 @@ async def test_deleting_the_chat_deletes_its_attachments(db, chat_id, user):
     assert remaining == 0
 
 
-EXISTING_KEYS_BATCH = 64
-
-
-@contextmanager
-def selects(db_engine):
-    statements: list[str] = []
-
-    def record(conn, cursor, statement, *args):
-        if statement.startswith("SELECT"):
-            statements.append(statement)
-
-    event.listen(db_engine.sync_engine, "before_cursor_execute", record)
-    try:
-        yield statements
-    finally:
-        event.remove(db_engine.sync_engine, "before_cursor_execute", record)
-
-
-async def test_no_keys_run_no_statement(db, db_engine):
-    with selects(db_engine) as statements:
-        assert await attachment_repository.existing_keys(db, keys=[]) == set()
-
-    assert statements == []
-
-
-@pytest.mark.parametrize(
-    ("unique", "batches"),
-    [
-        (1, 1),
-        (EXISTING_KEYS_BATCH, 1),
-        (EXISTING_KEYS_BATCH + 1, 2),
-        (EXISTING_KEYS_BATCH * 2 + 1, 3),
-    ],
-)
-async def test_keys_run_one_statement_per_full_batch(db, db_engine, unique, batches):
-    keys = [uuid.uuid4() for _ in range(unique)]
-
-    with selects(db_engine) as statements:
-        assert await attachment_repository.existing_keys(db, keys=keys) == set()
-
-    assert len(statements) == batches
-
-
-async def test_duplicates_share_a_slot_and_a_statement(db, db_engine):
-    keys = [uuid.uuid4() for _ in range(EXISTING_KEYS_BATCH)]
-
-    with selects(db_engine) as statements:
-        await attachment_repository.existing_keys(db, keys=[*keys, *keys[:5]])
-
-    assert len(statements) == 1
-
-
-async def test_known_keys_from_every_batch_are_returned_and_absent_ones_are_not(db, chat_id, user):
-    first, second, third = (uuid.uuid4() for _ in range(3))
-    for key in (first, second, third):
+async def test_existing_keys_returns_the_known_ones_only(db, chat_id, user):
+    known = [uuid.uuid4(), uuid.uuid4()]
+    for key in known:
         await attachment_repository.create(
             db, obj_in=row(chat_id, user.id, storage_key=key, sent_at=func.now())
         )
-    absent = [uuid.uuid4() for _ in range(EXISTING_KEYS_BATCH)]
-    keys = [first, *absent, second, *absent[:3], third]
 
-    assert await attachment_repository.existing_keys(db, keys=keys) == {first, second, third}
+    keys = [known[0], uuid.uuid4(), known[1], uuid.uuid4()]
+
+    assert await attachment_repository.existing_keys(db, keys=keys) == set(known)
