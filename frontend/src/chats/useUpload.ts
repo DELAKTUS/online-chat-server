@@ -5,6 +5,9 @@ import type { components } from "../api/schema";
 
 type Attachment = components["schemas"]["Attachment"];
 
+const IMAGE_MAX_BYTES = 3145728;
+const FILE_MAX_BYTES = 20971520;
+
 export type PendingUpload = { file: File; attachment: Attachment | null; comment: string };
 
 export type Upload = {
@@ -32,6 +35,15 @@ export function useUpload(chatId: number): Upload {
   useEffect(() => () => running?.abort(), [running]);
 
   async function attach(file: File) {
+    const tooLarge = `${file.name} is larger than 20 MB`;
+    if (file.type.startsWith("image/") && file.size > IMAGE_MAX_BYTES) {
+      setError(`${file.name} is an image larger than 3 MB`);
+      return;
+    }
+    if (file.size > FILE_MAX_BYTES) {
+      setError(tooLarge);
+      return;
+    }
     const abort = new AbortController();
     setRunning(abort);
     setError(null);
@@ -40,7 +52,11 @@ export function useUpload(chatId: number): Upload {
     form.append("chat_id", String(chatId));
     form.append("file", file);
     try {
-      const { data, error: failure } = await client.POST("/api/v1/attachments", {
+      const {
+        data,
+        error: failure,
+        response,
+      } = await client.POST("/api/v1/attachments", {
         body: { chat_id: chatId, file: file.name },
         bodySerializer: () => form,
         signal: abort.signal,
@@ -51,7 +67,10 @@ export function useUpload(chatId: number): Upload {
         return;
       }
       setPending(null);
-      setError(errorMessage(failure));
+      const detail = (failure as { detail?: unknown } | undefined)?.detail;
+      setError(
+        response.status === 413 && typeof detail !== "string" ? tooLarge : errorMessage(failure),
+      );
     } catch (thrown) {
       if (abort.signal.aborted) return;
       setPending(null);

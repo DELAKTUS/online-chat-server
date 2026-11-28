@@ -42,10 +42,14 @@ export default function Composer({
   const editing = target?.kind === "edit";
   const bytes = encoder.encode(text).length;
   const tooLong = bytes > MAX_BYTES;
+  const commentTooLong = encoder.encode(upload.pending?.comment.trim() ?? "").length > MAX_BYTES;
   const uploading = upload.pending !== null && upload.pending.attachment === null;
   const attached = upload.pending?.attachment != null;
   const canSend =
-    !tooLong && (editing ? text.trim() !== "" : !uploading && (text.trim() !== "" || attached));
+    !tooLong &&
+    (editing
+      ? text.trim() !== ""
+      : !uploading && !commentTooLong && (text.trim() !== "" || attached));
 
   if (target !== seenTarget) {
     setSeenTarget(target);
@@ -113,6 +117,7 @@ export default function Composer({
               }
             }}
           />
+          {commentTooLong && <p className="text-sm text-red-600">Comment is too long (max 3 KB)</p>}
         </div>
       )}
       <div className="flex items-end gap-2">
