@@ -381,6 +381,24 @@ describe("handleServerEvent", () => {
     expect((vi.mocked(fetch).mock.calls[0][0] as Request).url).toMatch(/\/api\/v1\/presence\/$/);
   });
 
+  it("replaces the member with the same user id and leaves the others", () => {
+    queryClient.setQueryData(["members", 7], [member(2, "bob"), member(3, "carol")]);
+
+    handleServerEvent(
+      queryClient,
+      { type: "member.updated", member: { ...member(3, "carol"), role: "admin" } },
+      ME,
+    );
+
+    expect(
+      queryClient.getQueryData<Member[]>(["members", 7])?.map((m) => [m.user_id, m.role]),
+    ).toEqual([
+      [2, "member"],
+      [3, "admin"],
+    ]);
+    expect(queryClient.getQueryData(["members", 8])).toBeUndefined();
+  });
+
   it("removes a leaving member from the members list", () => {
     queryClient.setQueryData(["members", 7], [member(2, "bob"), member(3, "carol")]);
 

@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RightPanel from "../components/RightPanel";
 import { usePresenceStore } from "../state/presenceStore";
 import { jsonResponse, renderAt } from "../test-utils";
+import { handleServerEvent } from "../ws/events";
 
 const user = (id: number, username: string) => ({ id, email: `${username}@x.com`, username });
 const ALICE = user(1, "alice");
@@ -98,6 +99,12 @@ const sent = (method: string) =>
     .mocked(fetch)
     .mock.calls.map(([input]) => input as Request)
     .filter((request) => request.method === method && request.url.includes("/members/"));
+
+const usernames = (dialog: HTMLElement) =>
+  within(dialog)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => row.querySelector("td")?.textContent);
 
 beforeEach(() => {
   usePresenceStore.setState({ byUser: {} });
@@ -243,5 +250,97 @@ describe("Manage room dialog", () => {
 
     const list = screen.getByTestId("members-list");
     expect(within(list).queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("Members tab order, search and live updates", () => {
+  const search = (dialog: HTMLElement, text: string) =>
+    fireEvent.change(within(dialog).getByLabelText("Search member"), { target: { value: text } });
+  const live = (
+    queryClient: ReturnType<typeof renderPanel>,
+    event: Parameters<typeof handleServerEvent>[1],
+  ) =>
+    act(async () => {
+      handleServerEvent(queryClient, event, 1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+  it("orders by role, then status, then name on open and keeps it when presence changes", async () => {
+    usePresenceStore.setState({ byUser: { 4: "online" } });
+    renderPanel(MEMBERS);
+
+    const dialog = await openDialog();
+
+    expect(usernames(dialog)).toEqual(["alice", "bob", "Zed", "carol"]);
+
+    act(() => usePresenceStore.getState().apply({ user_id: 3, status: "online" }));
+
+    expect(usernames(dialog)).toEqual(["alice", "bob", "Zed", "carol"]);
+    expect(within(rowOf(dialog, "carol")).getByText("online")).toBeTruthy();
+  });
+
+  it("filters by a case-insensitive substring and re-sorts when the search changes", async () => {
+    usePresenceStore.setState({ byUser: { 4: "online" } });
+    renderPanel(MEMBERS);
+    const dialog = await openDialog();
+    act(() => usePresenceStore.getState().apply({ user_id: 3, status: "online" }));
+
+    search(dialog, "BO");
+    expect(usernames(dialog)).toEqual(["bob"]);
+
+    search(dialog, "");
+    expect(usernames(dialog)).toEqual(["alice", "bob", "carol", "Zed"]);
+  });
+
+  it("shows a role change in place and in the right panel's admins", async () => {
+    const queryClient = renderPanel(MEMBERS);
+    const dialog = await openDialog();
+
+    await live(queryClient, { type: "member.updated", member: member(3, "carol", "admin") });
+
+    expect(within(rowOf(dialog, "carol")).getByText("Admin")).toBeTruthy();
+    expect(usernames(dialog)).toEqual(["alice", "bob", "carol", "Zed"]);
+    const admins = screen.getByRole("list", { name: "Admins", hidden: true });
+    expect(within(admins).getByText(/carol/)).toBeTruthy();
+  });
+
+  it("removes a leaving member and appends a joining match at the end", async () => {
+    const queryClient = renderPanel(MEMBERS);
+    const dialog = await openDialog();
+
+    await live(queryClient, { type: "member.left", member: { chat_id: 7, user_id: 3 } });
+    expect(usernames(dialog)).toEqual(["alice", "bob", "Zed"]);
+
+    await live(queryClient, { type: "member.joined", member: member(6, "erin", "member") });
+    expect(usernames(dialog)).toEqual(["alice", "bob", "Zed", "erin"]);
+  });
+
+  it("does not show a joining member the search does not match", async () => {
+    const queryClient = renderPanel(MEMBERS);
+    const dialog = await openDialog();
+    search(dialog, "zz");
+
+    await live(queryClient, { type: "member.joined", member: member(6, "erin", "member") });
+
+    expect(usernames(dialog)).toEqual([]);
+    search(dialog, "");
+    expect(usernames(dialog)).toEqual(["alice", "bob", "carol", "erin", "Zed"]);
+  });
+
+  it("replaces the tabs with one line when the viewer loses admin rights", async () => {
+    const queryClient = renderPanel(MEMBERS, BOB);
+    const dialog = await openDialog();
+
+    await live(queryClient, { type: "member.updated", member: member(2, "bob", "member") });
+
+    expect(
+      within(dialog).getByText("You are no longer an admin of #engineering-room."),
+    ).toBeTruthy();
+    expect(within(dialog).queryByRole("tab")).toBeNull();
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["X"]);
   });
 });
