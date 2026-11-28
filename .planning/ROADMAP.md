@@ -142,7 +142,33 @@ Plans:
   3. Scrolling up loads older history as the user scrolls, and a room with 10,000 or more messages stays usable
   4. A new message scrolls the chat only when the user is already at the bottom; while the user reads older messages the chat never moves
   5. User sees when another participant of the open chat is typing
-**Plans**: TBD
+**Plans:** 11 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md — Wave 1: Tracer part 1: reply_to_seq (migration 0006), live quote in every message answer from one loader, reply refusals, one SELECT per page
+- [ ] 03-02-PLAN.md — Wave 1: Typing relay: client typing frame, throttle, can_post check, typing.started to other members only; ClientMessage in OpenAPI
+- [ ] 03-03-PLAN.md — Wave 1: Scroll-up paging with a fixed-height history row; follow only at the bottom; own send scrolls; New messages pill
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-04-PLAN.md — Wave 2: Edit and delete own messages over REST: policy, row lock, message.updated / message.deleted after commit, race tests
+- [ ] 03-05-PLAN.md — Wave 2: Tracer part 2: regenerated types; reply rows with quote or "message deleted"; gray "(edited)"
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-06-PLAN.md — Wave 3: Message actions menu with Reply; "Replying to" chip; replies sent with reply_to_seq
+- [ ] 03-07-PLAN.md — Wave 3: Smoke through nginx for reply, edit, typing and delete; EXPLAIN with the reply join on 10,500 messages; long-room check
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03-08-PLAN.md — Wave 4: Edit in the composer (Save, cancel, draft set-aside); message.updated patches rows and quotes
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 03-09-PLAN.md — Wave 5: Delete with the shared confirmation dialog; message.deleted removal that never comes back; anchor restore while scrolled up
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 03-10-PLAN.md — Wave 6: Typing line under the list and throttled typing frames from the composer
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 03-11-PLAN.md — Wave 7: Reconnect re-read of the held range after the resync, with live edits and deletes kept
 **UI hint**: yes
 
 ### Phase 4: Presence and Unread Indicators
