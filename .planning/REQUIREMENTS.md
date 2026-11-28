@@ -216,7 +216,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SESS-02 | Phase 2 | Complete |
 | SESS-03 | Phase 1 | Complete |
 | SESS-04 | Phase 1 | Complete |
-| PRES-01 | Phase 4 | Pending |
+| PRES-01 | Phase 4, Phase 7 | Pending |
 | PRES-02 | Phase 4 | Pending |
 | PRES-03 | Phase 4 | Pending |
 | PRES-04 | Phase 4 | Pending |
@@ -302,6 +302,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | XMPP-10 | Phase 9 | Pending |
 | XMPP-11 | Phase 10 | Pending |
 
+PRES-01 is split across two phases: Phase 4 delivers presence for every room member, and Phase 7 delivers presence for every contact together with FRND-01.
+
 **Coverage:**
 - v1 requirements: 101 total
 - Mapped to phases: 101
@@ -309,4 +311,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-11-27*
-*Last updated: 2026-11-27 after roadmap creation*
+*Last updated: 2026-11-28 after Phase 4 planning (PRES-01 split)*

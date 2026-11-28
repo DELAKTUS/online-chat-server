@@ -547,14 +547,16 @@ Status wire values `online | afk | offline` as a `str, Enum` in the schema modul
 | A10 | Sorting 1000 rows per presence change stays under one frame | Pattern 6 | Deferred "batched re-sorting" idea becomes necessary (Phase 8 check) |
 | A11 | Settings names `PRESENCE_*` and the 1 s read coalescing | Patterns 1, 5 | None; discretion |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **How are WebSocket handlers tested?**
+1. **How are WebSocket handlers tested?** RESOLVED
    - What we know: tracker and read service can be tested without a socket; the conftest patches `SessionLocal` per module.
    - What's unclear: the Phase 2 WS test harness (A4).
    - Recommendation: plan Phase 4 handler tests on whatever Phase 2 ships; put the timing-heavy logic in the tracker so most tests are pure unit tests.
-2. **Where does the tracker instance live?**
+   - Resolution: Phase 2 shipped the harness, the `ws_connect` fixture and `AsgiSocket` in `backend/tests/conftest.py` (04-PATTERNS.md, Backend tests). Plans 01 and 02 test the activity and read frames through it (`test_activity.py`, `test_read.py`, reusing the `test_typing.py` helper shapes), and plan 01 tests the timing rules on the tracker with a fake clock (`test_presence.py`); the `fresh_hub` fixture also resets the tracker.
+2. **Where does the tracker instance live?** RESOLVED
    - Recommendation: next to the Phase 2 hub instance, created in `lifespan`, the same way (module singleton or `app.state`).
+   - Resolution: a module singleton `presence` in `backend/app/realtime/presence.py`, beside the `hub` singleton in `hub.py`; the lifespan starts its sweep task and cancels it on shutdown (plan 01), and plan 03 reads its `published` map for the snapshot.
 
 ## Environment Availability
 
