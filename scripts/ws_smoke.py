@@ -117,6 +117,74 @@ async def main() -> None:
         )
         require("delivery within 3 s", latency < 3, latency)
         print(f"     delivery latency {latency:.3f} s")
+        first_seq = message["seq"]
+        messages_path = f"/api/v1/chats/{chat_id}/messages"
+
+        quoted = asyncio.create_task(next_event(socket_b, "message.created"))
+        await asyncio.sleep(0.2)
+        reply_body = {
+            "text": "smoke reply",
+            "client_msg_id": str(uuid.uuid4()),
+            "reply_to_seq": first_seq,
+        }
+        reply = expect(
+            "A1 replies to the first message", a1.call("POST", messages_path, reply_body), 201
+        )
+        quote = (await asyncio.wait_for(quoted, 3))["message"]["reply_to"]
+        require(
+            "B's socket got the reply with the original's snippet",
+            quote is not None
+            and quote["seq"] == first_seq
+            and quote["snippet"] == "smoke \U0001f44b",
+            quote,
+        )
+
+        updated = asyncio.create_task(next_event(socket_b, "message.updated"))
+        await asyncio.sleep(0.2)
+        sent = time.monotonic()
+        edited = expect(
+            "A1 edits the first message",
+            a1.call("PATCH", f"{messages_path}/{first_seq}", {"text": "smoke edited"}),
+            200,
+        )
+        require("the edit response carries edited_at", edited["edited_at"] is not None, edited)
+        change = (await asyncio.wait_for(updated, 3))["message"]
+        latency = time.monotonic() - sent
+        require(
+            "B's socket got message.updated with the new text and edited_at",
+            change["seq"] == first_seq and change["text"] == "smoke edited" and change["edited_at"],
+            change,
+        )
+        print(f"     edit latency {latency:.3f} s")
+
+        typing = asyncio.create_task(next_event(socket_a2, "typing.started"))
+        await asyncio.sleep(0.2)
+        await socket_b.send(json.dumps({"type": "typing", "typing": {"chat_id": chat_id}}))
+        signal = (await asyncio.wait_for(typing, 3))["typing"]
+        require(
+            "A2's socket got typing.started with B's username",
+            signal["chat_id"] == chat_id and signal["username"] == name_b,
+            signal,
+        )
+
+        removed = asyncio.create_task(next_event(socket_b, "message.deleted"))
+        await asyncio.sleep(0.2)
+        expect(
+            "A1 deletes the first message", a1.call("DELETE", f"{messages_path}/{first_seq}"), 204
+        )
+        gone = (await asyncio.wait_for(removed, 3))["message"]
+        require(
+            "B's socket got message.deleted with the message ref",
+            gone == {"chat_id": chat_id, "seq": first_seq, "author_id": room["owner_id"]},
+            gone,
+        )
+        history = expect("A1 reads history", a1.call("GET", messages_path), 200)["items"]
+        kept = next(item for item in history if item["seq"] == reply["seq"])
+        require(
+            "the reply lost its quote but kept reply_to_seq",
+            kept["reply_to"] is None and kept["reply_to_seq"] == first_seq,
+            kept,
+        )
 
         sessions = expect("A1 lists sessions", a1.call("GET", "/api/v1/sessions/"), 200)["items"]
         other = [item for item in sessions if not item["is_current"]]
