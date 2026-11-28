@@ -7,6 +7,7 @@ import { useMe } from "../auth/useMe";
 import {
   fetchMessagePage,
   HttpError,
+  type Message,
   type MessagesCache,
   mergeIntoCache,
   messagesKey,
@@ -17,6 +18,7 @@ import {
 } from "../chats/messages";
 import { clearUnread } from "../chats/unread";
 import { useChats } from "../chats/useChats";
+import { useMembers } from "../chats/useMembers";
 import Composer, { type ComposerTarget } from "../components/Composer";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MessageList from "../components/MessageList";
@@ -43,13 +45,15 @@ export default function ChatPage() {
   const cursor = chat?.last_read_seq;
   const inList = room !== undefined;
   const userId = me?.id;
+  const viewerRole = useMembers(chatId).data?.find((member) => member.user_id === userId)?.role;
+  const canDeleteAny = chat?.kind === "room" && (viewerRole === "owner" || viewerRole === "admin");
   const revokedNotice = useChatStore((state) => state.revoked[chatId]);
   const reconnecting = useChatStore((state) => state.status === "reconnecting");
   const socketOpen = useChatStore((state) => state.status === "open");
   const [visible, setVisible] = useState(document.visibilityState === "visible");
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
-  const [deleting, setDeleting] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<Message | null>(null);
   const [targetChatId, setTargetChatId] = useState(chatId);
   if (targetChatId !== chatId) {
     setTargetChatId(chatId);
@@ -184,9 +188,10 @@ export default function ChatPage() {
             meId={me.id}
             beginning={room ? `Beginning of #${room.name}` : "Beginning of conversation"}
             onRetry={retry}
+            canDeleteAny={canDeleteAny}
             onDelete={(original) => {
               remove.reset();
-              setDeleting(original.seq);
+              setDeleting(original);
             }}
             onEdit={(original) =>
               setTarget({ kind: "edit", seq: original.seq, text: original.text })
@@ -205,9 +210,13 @@ export default function ChatPage() {
               setDeleting(null);
               remove.reset();
             }}
-            title="Delete message?"
+            title={
+              deleting === null || deleting.author_id === me.id
+                ? "Delete message?"
+                : `Delete ${displayName(deleting.author_id, deleting.author, me.id)}'s message?`
+            }
             action="Delete"
-            onConfirm={() => deleting !== null && remove.mutate(deleting)}
+            onConfirm={() => deleting !== null && remove.mutate(deleting.seq)}
             pending={remove.isPending}
             error={remove.isError ? errorMessage(remove.error) : null}
           />

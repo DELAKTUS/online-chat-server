@@ -28,9 +28,11 @@ export default function MessageRow({
   onReply,
   onEdit,
   onDelete,
+  canDeleteAny,
 }: {
   message: Message | PendingMessage;
   meId: number;
+  canDeleteAny?: boolean;
   onRetry?: () => void;
   onReply?: (message: Message) => void;
   onEdit?: (message: Message) => void;
@@ -99,7 +101,9 @@ export default function MessageRow({
           onReply={() => onReply(confirmed)}
           onEdit={onEdit && confirmed.author_id === meId ? () => onEdit(confirmed) : undefined}
           onDelete={
-            onDelete && confirmed.author_id === meId ? () => onDelete(confirmed) : undefined
+            onDelete && (canDeleteAny || confirmed.author_id === meId)
+              ? () => onDelete(confirmed)
+              : undefined
           }
         />
       )}

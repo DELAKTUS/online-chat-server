@@ -42,6 +42,7 @@ export default function MessageList({
   cache,
   meId,
   beginning,
+  canDeleteAny,
   onRetry,
   onReply,
   onEdit,
@@ -51,6 +52,7 @@ export default function MessageList({
   cache: MessagesCache;
   meId: number;
   beginning: string;
+  canDeleteAny: boolean;
   onRetry: (message: PendingMessage) => void;
   onReply: (message: Message) => void;
   onEdit: (message: Message) => void;
@@ -183,6 +185,7 @@ export default function MessageList({
               onReply={onReply}
               onEdit={onEdit}
               onDelete={onDelete}
+              canDeleteAny={canDeleteAny}
             />
           </>
         )}
