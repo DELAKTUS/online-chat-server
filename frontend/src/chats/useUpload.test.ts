@@ -9,6 +9,19 @@ const STORED = { id: 51, original_name: "notes.txt", size: 5, mime: "text/plain"
 
 const setup = () => renderHook(() => useUpload(7));
 
+function hangUntilAborted() {
+  const signals: AbortSignal[] = [];
+  vi.spyOn(client, "POST").mockImplementation(((_path: string, options: { signal: AbortSignal }) => {
+    signals.push(options.signal);
+    return new Promise((_, reject) =>
+      options.signal.addEventListener("abort", () =>
+        reject(new DOMException("Aborted", "AbortError")),
+      ),
+    );
+  }) as unknown as typeof client.POST);
+  return signals;
+}
+
 describe("useUpload", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -126,5 +139,92 @@ describe("useUpload", () => {
 
     expect(taken).toBeNull();
     expect(result.current.pending?.file).toBe(FILE);
+  });
+
+  it("discard while the upload runs aborts it, clears pending and shows no error", async () => {
+    const signals = hangUntilAborted();
+    const { result } = setup();
+    act(() => {
+      void result.current.attach(FILE);
+    });
+
+    await act(async () => result.current.discard());
+
+    expect(signals[0].aborted).toBe(true);
+    expect(result.current.pending).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("discard after the upload sends one DELETE for the attachment and clears pending", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(STORED, 201));
+    const remove = vi
+      .spyOn(client, "DELETE")
+      .mockResolvedValue({ response: new Response(null, { status: 204 }) } as never);
+    const { result } = setup();
+    await act(() => result.current.attach(FILE));
+
+    act(() => result.current.discard());
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith("/api/v1/attachments/{attachment_id}", {
+      params: { path: { attachment_id: 51 } },
+    });
+    expect(result.current.pending).toBeNull();
+  });
+
+  it("shows nothing when the DELETE fails", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(STORED, 201));
+    vi.spyOn(client, "DELETE").mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = setup();
+    await act(() => result.current.attach(FILE));
+
+    await act(async () => result.current.discard());
+
+    expect(result.current.pending).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("aborts a running upload and clears pending and error when the chat changes", async () => {
+    const signals = hangUntilAborted();
+    const { result, rerender } = renderHook(({ id }) => useUpload(id), {
+      initialProps: { id: 7 },
+    });
+    act(() => {
+      void result.current.attach(FILE);
+    });
+
+    await act(async () => rerender({ id: 8 }));
+
+    expect(signals[0].aborted).toBe(true);
+    expect(result.current.pending).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("ignores a late answer for the chat it left", async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.mocked(fetch).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result, rerender } = renderHook(({ id }) => useUpload(id), {
+      initialProps: { id: 7 },
+    });
+    act(() => {
+      void result.current.attach(FILE);
+    });
+    rerender({ id: 8 });
+
+    await act(async () => answer(jsonResponse({ detail: "boom" }, 500)));
+
+    expect(result.current.pending).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("aborts a running upload on unmount", () => {
+    const signals = hangUntilAborted();
+    const { result, unmount } = setup();
+    act(() => {
+      void result.current.attach(FILE);
+    });
+
+    unmount();
+
+    expect(signals[0].aborted).toBe(true);
   });
 });

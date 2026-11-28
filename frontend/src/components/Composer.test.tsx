@@ -10,6 +10,7 @@ const idleUpload = (overrides: Partial<Upload> = {}): Upload => ({
   error: null,
   attach: vi.fn().mockResolvedValue(undefined),
   setComment: vi.fn(),
+  discard: vi.fn(),
   take: vi.fn(),
   ...overrides,
 });
@@ -350,6 +351,15 @@ describe("Composer attachment", () => {
     setup(null, undefined, idleUpload({ error: "File is too large" }));
 
     expect(screen.getByRole("alert").textContent).toBe("File is too large");
+  });
+
+  it("calls discard once from the chip's Discard attachment button", () => {
+    const discard = vi.fn();
+    setup(null, undefined, uploaded({ discard }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Discard attachment" }));
+
+    expect(discard).toHaveBeenCalledTimes(1);
   });
 
   it("shows the reply target and the chip together", () => {
