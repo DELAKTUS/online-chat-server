@@ -1,4 +1,5 @@
 import asyncio
+import os
 import shutil
 import uuid
 from pathlib import Path
@@ -20,6 +21,9 @@ def _write_blob(source: BinaryIO, path: Path) -> int:
     with path.open("xb") as target:
         shutil.copyfileobj(source, target)
         return target.tell()
+
+
+INLINE_IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 
 
 class AttachmentService:
@@ -50,6 +54,21 @@ class AttachmentService:
             await asyncio.to_thread(path.unlink, missing_ok=True)
             raise
         return attachment
+
+    async def open_download(
+        self, db: AsyncSession, *, user: User, attachment_id: int
+    ) -> tuple[Attachment, Path, os.stat_result]:
+        attachment = await attachment_repository.get(db, attachment_id)
+        if attachment is None or attachment.message_seq is None:
+            raise HTTPException(status_code=404, detail="Attachment not found")
+        if not await policy.can_read_chat(db, user_id=user.id, chat_id=attachment.chat_id):
+            raise HTTPException(status_code=403, detail="You are not a member of this chat")
+        path = settings.UPLOAD_DIR / str(attachment.storage_key)
+        try:
+            stat = await asyncio.to_thread(os.stat, path)
+        except FileNotFoundError:
+            raise HTTPException(status_code=404, detail="Attachment not found") from None
+        return attachment, path, stat
 
 
 attachment_service = AttachmentService()

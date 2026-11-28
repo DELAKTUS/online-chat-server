@@ -206,3 +206,21 @@ async def test_an_attachment_of_a_deleted_message_cannot_be_sent_again(
     again = await signed_in_client.post(url, json=send_body(uploaded["id"]))
 
     assert (again.status_code, again.json()["detail"]) == (409, "Attachment already sent")
+
+
+async def test_a_member_downloads_a_sent_file_with_the_disposition_nosniff_and_no_cache_headers(
+    signed_in_client, bob_client, upload, shared_chats
+):
+    chat_id = shared_chats[0]
+    uploaded = (await upload(signed_in_client, chat_id)).json()
+    await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=send_body(uploaded["id"])
+    )
+
+    response = await bob_client.get(f"/api/v1/attachments/{uploaded['id']}/file")
+
+    assert response.status_code == 200
+    assert response.content == b"hello"
+    assert response.headers["content-disposition"] == "attachment; filename*=UTF-8''notes.txt"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["cache-control"] == "private, no-cache"
