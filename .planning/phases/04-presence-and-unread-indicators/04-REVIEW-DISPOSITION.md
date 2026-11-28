@@ -5,19 +5,19 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "`read` frames are not rate limited and each one opens a DB session"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "a DB error inside `mark_read` kills the WebSocket"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "one exception in a sweep permanently stops AFK and first-activity transitions"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "the plan check measures unread and cursor queries after the cursor was already moved"
   - id: IN-01
     severity: info
@@ -39,19 +39,19 @@ findings:
     severity: info
     disposition: open
     title: "sleep-based synchronization in realtime tests"
-open: 9
+open: 5
 total: 9
-recorded: 2026-11-28T14:28:11.284Z
+recorded: 2026-11-28T17:47:25.765Z
 ---
 
 # Phase 04: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
+| WR-01 | warning | skipped | 04-REVIEW-FIX.md |
+| WR-02 | warning | fixed | 04-REVIEW-FIX.md |
+| WR-03 | warning | fixed | 04-REVIEW-FIX.md |
+| WR-04 | warning | fixed | 04-REVIEW-FIX.md |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
