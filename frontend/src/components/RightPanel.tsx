@@ -17,10 +17,7 @@ type Member = components["schemas"]["Member"];
 const byUsername = (a: Member, b: Member) =>
   a.username.localeCompare(b.username, undefined, { sensitivity: "base" });
 
-function MemberRow({ member }: { member: Member }) {
-  const status = usePresenceStore((state) => state.byUser[member.user_id] ?? "offline");
-  return <PresenceMarker name={member.username} status={status} />;
-}
+const STATUS_RANK = { online: 0, afk: 1, offline: 2 } as const;
 
 function LeaveRoom({ chatId, name }: { chatId: number; name: string }) {
   const queryClient = useQueryClient();
@@ -84,7 +81,14 @@ export default function RightPanel({ chatId }: { chatId: number }) {
     },
   });
 
-  const sorted = useMemo(() => [...(members.data ?? [])].sort(byUsername), [members.data]);
+  const statuses = usePresenceStore((state) => state.byUser);
+  const statusOf = (userId: number) => statuses[userId] ?? "offline";
+  const sorted = useMemo(() => {
+    const rank = (member: Member) => STATUS_RANK[statuses[member.user_id] ?? "offline"];
+    return [...(members.data ?? [])].sort(
+      (a, b) => rank(a) - rank(b) || byUsername(a, b) || a.user_id - b.user_id,
+    );
+  }, [members.data, statuses]);
   const admins = sorted.filter((member) => member.role !== "member");
 
   return (
@@ -94,13 +98,9 @@ export default function RightPanel({ chatId }: { chatId: number }) {
         {room && (
           <>
             <p>{room.visibility === "public" ? "Public room" : "Private room"}</p>
-            <p>Owner: {room.owner.username}</p>
-            {me &&
-              (room.owner_id === me.id ? (
-                <p>You own this room and cannot leave it.</p>
-              ) : (
-                <LeaveRoom chatId={chatId} name={room.name} />
-              ))}
+            <p>
+              Owner: <PresenceMarker name={room.owner.username} status={statusOf(room.owner.id)} />
+            </p>
           </>
         )}
       </section>
@@ -109,7 +109,7 @@ export default function RightPanel({ chatId }: { chatId: number }) {
         <ul aria-label="Admins">
           {admins.map((member) => (
             <li key={member.user_id}>
-              <MemberRow member={member} />
+              <PresenceMarker name={member.username} status={statusOf(member.user_id)} />
             </li>
           ))}
         </ul>
@@ -121,9 +121,18 @@ export default function RightPanel({ chatId }: { chatId: number }) {
           style={{ flex: 1 }}
           data={sorted}
           computeItemKey={(_, member) => member.user_id}
-          itemContent={(_, member) => <MemberRow member={member} />}
+          itemContent={(_, member) => (
+            <PresenceMarker name={member.username} status={statusOf(member.user_id)} />
+          )}
         />
       </section>
+      {room &&
+        me &&
+        (room.owner_id === me.id ? (
+          <p>You own this room and cannot leave it.</p>
+        ) : (
+          <LeaveRoom chatId={chatId} name={room.name} />
+        ))}
     </aside>
   );
 }
