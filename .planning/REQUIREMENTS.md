@@ -35,7 +35,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [ ] **PRES-02**: A user appears online while they are active in at least one open browser tab
 - [ ] **PRES-03**: A user appears AFK only when none of their open tabs has had any interaction for more than 1 minute
 - [ ] **PRES-04**: A user appears offline only when they have no open tab with the application
-- [ ] **PRES-05**: A presence change is visible to other users within 2 seconds
+- [x] **PRES-05**: A presence change is visible to other users within 2 seconds
 
 ### Contacts and Friends
 
@@ -220,7 +220,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PRES-02 | Phase 4 | Pending |
 | PRES-03 | Phase 4 | Pending |
 | PRES-04 | Phase 4 | Pending |
-| PRES-05 | Phase 4 | Pending |
+| PRES-05 | Phase 4 | Complete |
 | FRND-01 | Phase 7 | Pending |
 | FRND-02 | Phase 7 | Pending |
 | FRND-03 | Phase 7 | Pending |

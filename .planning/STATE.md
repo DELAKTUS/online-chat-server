@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Presence and Unread Indicators
 status: executing
-stopped_at: Completed 04-04-PLAN.md
-last_updated: "2026-11-28T13:59:29.288Z"
+stopped_at: Completed 04-05-PLAN.md
+last_updated: "2026-11-28T14:03:31.055Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 04 execution started
-state_head: fba815e2d84212aed63c1a5792d10236f30b8395
+state_head: c10e9cea8f79e7a84e89ea4f8146a1b4d072dcff
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 53
-  completed_plans: 48
+  completed_plans: 49
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 04 (Presence and Unread Indicators) — EXECUTING
-Plan: 5 of 9
+Plan: 6 of 9
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 04 execution started
 
@@ -104,6 +104,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P02 | 6 min | 2 tasks | 12 files |
 | Phase 04 P03 | 3 min | 2 tasks | 8 files |
 | Phase 04 P04 | 6 min | 2 tasks | 2 files |
+| Phase 04 P05 | 4 min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -175,6 +176,7 @@ Recent decisions affecting current work:
 - [Phase 04]: Phase 04 P02: unread_count is a separate statement after the cursor UPDATE in the same transaction (K023); author-less messages count as unread via IS DISTINCT FROM
 - [Phase 04]: Member presence comes only from GET /api/v1/presence/ and presence.changed, never from the members response (K035, K032 different-permissions exception)
 - [Phase 04]: Presence offline latency measured from session logout closing the last socket (4401), same close path as a closed tab
+- [Phase 04]: Presence lives in one zustand map; the REST snapshot replaces it on every socket open and own join, with events that race the request replayed over it
 
 ### Pending Todos
 
@@ -204,6 +206,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T13:59:29.087Z
-Stopped at: Completed 04-04-PLAN.md
+Last session: 2026-11-28T14:03:30.847Z
+Stopped at: Completed 04-05-PLAN.md
 Resume file: None
