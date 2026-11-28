@@ -81,7 +81,12 @@ class Hub:
             del self.sessions[connection.session_id]
 
     def publish(
-        self, topic: str, event: ServerEvent, *, exclude_user_id: int | None = None
+        self,
+        topic: str,
+        event: ServerEvent,
+        *,
+        exclude_user_id: int | None = None,
+        droppable: bool = False,
     ) -> None:
         frame = server_event_adapter.dump_json(event).decode()
         for connection in self.topics.get(topic, ()):
@@ -90,7 +95,8 @@ class Hub:
             try:
                 connection.queue.put_nowait(frame)
             except asyncio.QueueFull:
-                self.close(connection, 1013)
+                if not droppable:
+                    self.close(connection, 1013)
 
     def close(self, connection: Connection, code: int) -> None:
         if connection.closing:

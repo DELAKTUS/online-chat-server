@@ -6,7 +6,7 @@ import pytest
 from fastapi import WebSocket
 
 from app.realtime.hub import Connection, Hub
-from app.schemas.events import MemberLeft, MemberRef
+from app.schemas.events import MemberLeft, MemberRef, TypingSignal, TypingStarted
 
 
 class FakeSocket:
@@ -63,6 +63,24 @@ async def test_publish_to_a_full_queue_closes_the_connection_once_without_waitin
     await settle(hub)
 
     assert socket.closes == [1013]
+
+
+async def test_publish_of_a_droppable_event_to_a_full_queue_skips_it_and_keeps_the_connection(hub):
+    socket = FakeSocket()
+    connection = connect(hub, socket=socket)
+    for _ in range(256):
+        hub.publish("user:1", left(7, 2))
+
+    hub.publish(
+        "user:1",
+        TypingStarted(typing=TypingSignal(chat_id=7, user_id=2, username="bob")),
+        droppable=True,
+    )
+    await settle(hub)
+
+    assert socket.closes == []
+    assert not connection.closing
+    assert connection.queue.qsize() == 256
 
 
 async def test_close_twice_sends_one_close_frame(hub):

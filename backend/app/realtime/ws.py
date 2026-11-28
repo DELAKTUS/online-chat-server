@@ -72,6 +72,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     )
                 ),
                 exclude_user_id=connection.user_id,
+                droppable=True,
             )
     finally:
         expiry.cancel()
