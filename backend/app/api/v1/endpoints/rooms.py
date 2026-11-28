@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import RowId, current_user
 from app.db.base import get_db
 from app.models.user import User
-from app.schemas.member import MembershipCause
+from app.schemas.member import Member, MembershipCause, RoleUpdate
 from app.schemas.pagination import PaginatedResponse
 from app.schemas.room import CatalogRoom, RoomCreate
 from app.schemas.room import Room as RoomSchema
@@ -53,6 +53,19 @@ async def remove_member(
 ):
     await room_moderation_service.remove_member(
         db, chat_id=chat_id, target_id=user_id, cause=cause, actor=user
+    )
+
+
+@router.patch("/{chat_id}/members/{user_id}", response_model=Member)
+async def change_role(
+    chat_id: RowId,
+    user_id: RowId,
+    obj_in: RoleUpdate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    return await room_moderation_service.change_role(
+        db, chat_id=chat_id, target_id=user_id, role=obj_in.role, actor=user
     )
 
 

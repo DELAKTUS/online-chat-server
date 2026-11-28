@@ -2,25 +2,22 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import policy
+from app.models.chat_member import ChatMember
+from app.models.room import Room
 from app.models.user import User
 from app.realtime.hub import hub, run_after_commit
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
 from app.repositories.user import user_repository
-from app.schemas.member import MembershipCause
+from app.schemas.events import MemberUpdated
+from app.schemas.member import Member, MemberRole, MembershipCause
 
 
 class RoomModerationService:
-    async def remove_member(
-        self,
-        db: AsyncSession,
-        *,
-        chat_id: int,
-        target_id: int,
-        cause: MembershipCause,
-        actor: User,
-    ) -> None:
+    async def _locked_target(
+        self, db: AsyncSession, *, chat_id: int, target_id: int, actor: User
+    ) -> tuple[Room, str, ChatMember]:
         room = await room_repository.get_for_update(db, chat_id=chat_id)
         if room is None:
             raise HTTPException(status_code=404, detail="Room not found")
@@ -33,6 +30,20 @@ class RoomModerationService:
         membership = await chat_member_repository.get(db, (chat_id, target_id))
         if membership is None:
             raise HTTPException(status_code=404, detail=f"{username} is not a member of this room")
+        return room, username, membership
+
+    async def remove_member(
+        self,
+        db: AsyncSession,
+        *,
+        chat_id: int,
+        target_id: int,
+        cause: MembershipCause,
+        actor: User,
+    ) -> None:
+        room, _, membership = await self._locked_target(
+            db, chat_id=chat_id, target_id=target_id, actor=actor
+        )
         refusal = policy.removal_refusal(
             room=room, actor_id=actor.id, target_id=target_id, target_role=membership.role
         )
@@ -44,6 +55,37 @@ class RoomModerationService:
         )
         await db.commit()
         await run_after_commit(lambda: hub.revoke_membership(target_id, chat_id, cause))
+
+    async def change_role(
+        self, db: AsyncSession, *, chat_id: int, target_id: int, role: MemberRole, actor: User
+    ) -> Member:
+        room, username, membership = await self._locked_target(
+            db, chat_id=chat_id, target_id=target_id, actor=actor
+        )
+        if role == MemberRole.admin:
+            if membership.role == MemberRole.admin:
+                raise HTTPException(status_code=409, detail=f"{username} is already an admin")
+        else:
+            refusal = policy.demotion_refusal(room=room, actor_id=actor.id, target_id=target_id)
+            if refusal:
+                raise HTTPException(status_code=403, detail=refusal)
+            if membership.role != MemberRole.admin:
+                raise HTTPException(status_code=409, detail=f"{username} is not an admin")
+        await chat_member_repository.update(db, db_obj=membership, obj_in={"role": role.value})
+        member = Member(
+            chat_id=chat_id,
+            user_id=target_id,
+            username=username,
+            role=role,
+            joined_at=membership.joined_at,
+        )
+        await db.commit()
+
+        async def publish() -> None:
+            hub.publish(f"chat:{chat_id}", MemberUpdated(member=member))
+
+        await run_after_commit(publish)
+        return member
 
 
 room_moderation_service = RoomModerationService()

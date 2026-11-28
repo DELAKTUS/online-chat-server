@@ -53,6 +53,14 @@ def removal_refusal(*, room: Room, actor_id: int, target_id: int, target_role: s
     return None
 
 
+def demotion_refusal(*, room: Room, actor_id: int, target_id: int) -> str | None:
+    if target_id == room.owner_id:
+        return "The owner cannot lose admin rights"
+    if target_id == actor_id:
+        return "You cannot remove your own admin rights"
+    return None
+
+
 def can_see_presence(*, viewer_topics: set[str], subject_topics: set[str]) -> bool:
     return not viewer_topics.isdisjoint(subject_topics)
 

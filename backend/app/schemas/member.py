@@ -1,5 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -15,6 +16,10 @@ class MembershipCause(StrEnum):
     removed = "removed"
     banned = "banned"
     deleted = "deleted"
+
+
+class RoleUpdate(BaseModel):
+    role: Literal[MemberRole.admin, MemberRole.member]
 
 
 class Member(BaseModel):

@@ -33,6 +33,11 @@ class MemberJoined(BaseModel):
     member: Member
 
 
+class MemberUpdated(BaseModel):
+    type: Literal["member.updated"] = "member.updated"
+    member: Member
+
+
 class MemberRef(BaseModel):
     chat_id: int
     user_id: int
@@ -85,6 +90,7 @@ ServerEvent = Annotated[
     | MessageUpdated
     | MessageDeleted
     | MemberJoined
+    | MemberUpdated
     | MemberLeft
     | MembershipRevoked
     | TypingStarted
