@@ -30,6 +30,10 @@ const message = (seq: number, text: string, createdAt: string, author: string | 
   author_id: author === "alice" ? 1 : author === null ? null : 2,
   author: author === null ? null : { id: author === "alice" ? 1 : 2, username: author },
   client_msg_id: null,
+  snippet: text.split("\n")[0],
+  edited_at: null,
+  reply_to_seq: null,
+  reply_to: null,
 });
 
 const at = (hhmm: string, day = "2026-11-27") => `${day}T${hhmm}:00`;
@@ -136,6 +140,67 @@ describe("ChatPage", () => {
     expect(row.className).toContain("whitespace-pre-wrap");
     expect((await rowOf(/<img src=x/)).textContent).toContain("<img src=x onerror=alert(1)>");
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  describe("replies and edits", () => {
+    const quoteOf = (original: ReturnType<typeof message>, snippet = original.snippet) => ({
+      seq: original.seq,
+      author_id: original.author_id,
+      author: original.author,
+      snippet,
+    });
+    const reply = (
+      seq: number,
+      text: string,
+      createdAt: string,
+      author: string | null,
+      replyToSeq: number,
+      replyTo: ReturnType<typeof quoteOf> | null,
+    ) => ({
+      ...message(seq, text, createdAt, author),
+      reply_to_seq: replyToSeq,
+      reply_to: replyTo,
+    });
+    const original = message(1, "Hello team\nsecond line", at("10:20"));
+
+    it("shows the quote of a live original and the deleted note of a deleted one", async () => {
+      renderChat((query) =>
+        query.has("after_seq")
+          ? quiet
+          : {
+              items: [
+                original,
+                reply(2, "agreed", at("10:25"), "carol", 1, quoteOf(original)),
+                reply(3, "what was that", at("10:26"), "carol", 9, null),
+              ],
+              has_more: false,
+            },
+      );
+
+      expect((await timeOf("[10:25]")).parentElement?.textContent).toBe(
+        "[10:25] carol replied to bob:",
+      );
+      expect(await screen.findByText("> Hello team")).toBeTruthy();
+      expect((await timeOf("[10:26]")).parentElement?.textContent).toBe("[10:26] carol replied:");
+      expect(await screen.findByText("> message deleted")).toBeTruthy();
+      expect(screen.getByText("agreed")).toBeTruthy();
+    });
+
+    it("names the viewer You in the header and the quote", async () => {
+      const mine = message(5, "mine", at("10:30"), "alice");
+      renderChat((query) =>
+        query.has("after_seq")
+          ? quiet
+          : {
+              items: [mine, reply(6, "again", at("10:31"), "alice", 5, quoteOf(mine))],
+              has_more: false,
+            },
+      );
+
+      expect((await timeOf("[10:31]")).parentElement?.textContent).toBe(
+        "[10:31] You replied to You:",
+      );
+    });
   });
 
   it("separates days with a centred date line", async () => {

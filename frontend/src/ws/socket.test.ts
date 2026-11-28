@@ -14,6 +14,10 @@ const message = (seq: number): Message => ({
   author_id: 2,
   author: { id: 2, username: "bob" },
   client_msg_id: null,
+  snippet: `m${seq}`,
+  edited_at: null,
+  reply_to_seq: null,
+  reply_to: null,
 });
 
 const realLocation = window.location;

@@ -141,6 +141,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chats/{chat_id}/messages/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Message */
+        delete: operations["delete_message_api_v1_chats__chat_id__messages__seq__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Message */
+        patch: operations["edit_message_api_v1_chats__chat_id__messages__seq__patch"];
+        trace?: never;
+    };
     "/api/v1/rooms/": {
         parameters: {
             query?: never;
@@ -352,22 +370,32 @@ export interface components {
         MemberRole: "owner" | "admin" | "member";
         /** Message */
         Message: {
+            /** Text */
+            text: string;
+            /**
+             * Snippet
+             * @default
+             */
+            snippet: string;
             /** Chat Id */
             chat_id: number;
             /** Seq */
             seq: number;
-            /** Text */
-            text: string;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Edited At */
+            edited_at: string | null;
             /** Author Id */
             author_id: number | null;
             author: components["schemas"]["UserRef"] | null;
             /** Client Msg Id */
             client_msg_id: string | null;
+            /** Reply To Seq */
+            reply_to_seq: number | null;
+            reply_to: components["schemas"]["MessageQuote"] | null;
         };
         /** MessageCreate */
         MessageCreate: {
@@ -378,6 +406,8 @@ export interface components {
              * Format: uuid
              */
             client_msg_id: string;
+            /** Reply To Seq */
+            reply_to_seq?: number | null;
         };
         /** MessagePage */
         MessagePage: {
@@ -385,6 +415,24 @@ export interface components {
             items: components["schemas"]["Message"][];
             /** Has More */
             has_more: boolean;
+        };
+        /** MessageQuote */
+        MessageQuote: {
+            /**
+             * Snippet
+             * @default
+             */
+            snippet: string;
+            /** Seq */
+            seq: number;
+            /** Author Id */
+            author_id: number | null;
+            author: components["schemas"]["UserRef"] | null;
+        };
+        /** MessageUpdate */
+        MessageUpdate: {
+            /** Text */
+            text: string;
         };
         /** PaginatedResponse[CatalogRoom] */
         PaginatedResponse_CatalogRoom_: {
@@ -581,7 +629,67 @@ export interface components {
             type: "message.created";
             message: components["schemas"]["Message"];
         };
-        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"];
+        /** MessageDeleted */
+        MessageDeleted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "message.deleted";
+            message: components["schemas"]["MessageRef"];
+        };
+        /** MessageRef */
+        MessageRef: {
+            /** Chat Id */
+            chat_id: number;
+            /** Seq */
+            seq: number;
+            /** Author Id */
+            author_id: number | null;
+        };
+        /** MessageUpdated */
+        MessageUpdated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "message.updated";
+            message: components["schemas"]["Message"];
+        };
+        /** TypingSignal */
+        TypingSignal: {
+            /** Chat Id */
+            chat_id: number;
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+        };
+        /** TypingStarted */
+        TypingStarted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "typing.started";
+            typing: components["schemas"]["TypingSignal"];
+        };
+        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"];
+        /** Typing */
+        Typing: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "typing";
+            typing: components["schemas"]["TypingTarget"];
+        };
+        /** TypingTarget */
+        TypingTarget: {
+            /** Chat Id */
+            chat_id: number;
+        };
+        ClientMessage: components["schemas"]["Typing"];
     };
     responses: never;
     parameters: never;
@@ -842,6 +950,72 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_message_api_v1_chats__chat_id__messages__seq__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_message_api_v1_chats__chat_id__messages__seq__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -23,24 +23,20 @@ export default function MessageRow({
 }) {
   const confirmed = "seq" in message ? message : null;
   const created = confirmed && new Date(confirmed.created_at);
-  const name = !confirmed
-    ? "You"
-    : !confirmed.author
-      ? "deleted user"
-      : confirmed.author_id === meId
-        ? "You"
-        : confirmed.author.username;
-
-  return (
-    <div className="whitespace-pre-wrap px-3 py-0.5">
-      {confirmed && created && (
-        <>
-          <time dateTime={confirmed.created_at} title={FULL.format(created)} className="text-sm">
-            [{TIME.format(created)}]
-          </time>{" "}
-        </>
-      )}
-      {name}: {message.text}
+  const nameOf = (authorId: number | null, author: { username: string } | null) =>
+    !author ? "deleted user" : authorId === meId ? "You" : author.username;
+  const name = confirmed ? nameOf(confirmed.author_id, confirmed.author) : "You";
+  const time = confirmed && created && (
+    <>
+      <time dateTime={confirmed.created_at} title={FULL.format(created)} className="text-sm">
+        [{TIME.format(created)}]
+      </time>{" "}
+    </>
+  );
+  const reply = confirmed && confirmed.reply_to_seq !== null ? confirmed : null;
+  const body = (
+    <>
+      {message.text}
       {"status" in message &&
         (message.status === "sending" ? (
           <span className="ml-2 text-sm text-gray-500">sending</span>
@@ -52,6 +48,31 @@ export default function MessageRow({
             </button>
           </>
         ))}
+    </>
+  );
+
+  if (reply) {
+    return (
+      <div className="whitespace-pre-wrap px-3 py-0.5">
+        <div>
+          {time}
+          {name}
+          {reply.reply_to
+            ? ` replied to ${nameOf(reply.reply_to.author_id, reply.reply_to.author)}:`
+            : " replied:"}
+        </div>
+        <div className="text-gray-500">
+          &gt; {reply.reply_to ? reply.reply_to.snippet : "message deleted"}
+        </div>
+        <div>{body}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="whitespace-pre-wrap px-3 py-0.5">
+      {time}
+      {name}: {body}
     </div>
   );
 }
