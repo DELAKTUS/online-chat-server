@@ -3,7 +3,13 @@ import { useRef } from "react";
 
 const ITEM = "cursor-pointer px-3 py-1 outline-none data-highlighted:bg-panel";
 
-export default function MessageActionsMenu({ onReply }: { onReply: () => void }) {
+export default function MessageActionsMenu({
+  onReply,
+  onEdit,
+}: {
+  onReply: () => void;
+  onEdit?: () => void;
+}) {
   const chosen = useRef<(() => void) | null>(null);
 
   return (
@@ -35,6 +41,16 @@ export default function MessageActionsMenu({ onReply }: { onReply: () => void })
           >
             Reply
           </DropdownMenu.Item>
+          {onEdit && (
+            <DropdownMenu.Item
+              className={ITEM}
+              onSelect={() => {
+                chosen.current = onEdit;
+              }}
+            >
+              Edit
+            </DropdownMenu.Item>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

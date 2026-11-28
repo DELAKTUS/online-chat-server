@@ -775,7 +775,8 @@ describe("ChatPage edit", () => {
           items: [message(1, "hello", at("09:05")), message(2, "mine", at("09:06"), "alice")],
           has_more: false,
         };
-  const input = () => screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line") as HTMLTextAreaElement;
+  const input = () =>
+    screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line") as HTMLTextAreaElement;
   const openMenu = async (text: RegExp) => {
     const row = (await rowOf(text)).parentElement as HTMLElement;
     const trigger = await within(row).findByRole("button", { name: "Message actions" });
@@ -796,7 +797,10 @@ describe("ChatPage edit", () => {
     );
   const accept: Patch = async (request) =>
     jsonResponse(
-      { ...message(2, (await request.clone().json()).text, at("09:06"), "alice"), edited_at: at("09:20") },
+      {
+        ...message(2, (await request.clone().json()).text, at("09:06"), "alice"),
+        edited_at: at("09:20"),
+      },
       200,
     );
 
@@ -834,7 +838,9 @@ describe("ChatPage edit", () => {
     fireEvent.change(input(), { target: { value: "mine!" } });
     fireEvent.keyDown(input(), { key: "Enter" });
 
-    expect((await screen.findByText("(edited)")).parentElement?.textContent).toBe("mine! (edited)");
+    expect((await screen.findByText("(edited)")).parentElement?.textContent).toBe(
+      "[09:06] You: mine! (edited)",
+    );
     const [{ url, body }] = await patches();
     expect(new URL(url).pathname).toBe("/api/v1/chats/7/messages/2");
     expect(body).toEqual({ text: "mine!" });

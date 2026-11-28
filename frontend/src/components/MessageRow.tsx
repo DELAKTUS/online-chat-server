@@ -26,11 +26,13 @@ export default function MessageRow({
   meId,
   onRetry,
   onReply,
+  onEdit,
 }: {
   message: Message | PendingMessage;
   meId: number;
   onRetry?: () => void;
   onReply?: (message: Message) => void;
+  onEdit?: (message: Message) => void;
 }) {
   const confirmed = "seq" in message ? message : null;
   const created = confirmed && new Date(confirmed.created_at);
@@ -90,7 +92,12 @@ export default function MessageRow({
           </>
         )}
       </div>
-      {confirmed && onReply && <MessageActionsMenu onReply={() => onReply(confirmed)} />}
+      {confirmed && onReply && (
+        <MessageActionsMenu
+          onReply={() => onReply(confirmed)}
+          onEdit={onEdit && confirmed.author_id === meId ? () => onEdit(confirmed) : undefined}
+        />
+      )}
     </div>
   );
 }

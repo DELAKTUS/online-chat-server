@@ -4,7 +4,10 @@ import Composer, { type ComposerTarget } from "./Composer";
 
 const PLACEHOLDER = "Enter to send, Shift+Enter for a new line";
 
-function setup(target: ComposerTarget | null = null, onSave = vi.fn().mockResolvedValue(undefined)) {
+function setup(
+  target: ComposerTarget | null = null,
+  onSave = vi.fn().mockResolvedValue(undefined),
+) {
   const onSend = vi.fn();
   const onCancelTarget = vi.fn();
   const view = render(
@@ -16,7 +19,7 @@ function setup(target: ComposerTarget | null = null, onSave = vi.fn().mockResolv
     );
   const field = screen.getByPlaceholderText(PLACEHOLDER) as HTMLTextAreaElement;
   const type = (value: string) => fireEvent.change(field, { target: { value } });
-  const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
+  const send = screen.getByRole("button", { name: /^(Send|Save)$/ }) as HTMLButtonElement;
   return { onSend, onSave, onCancelTarget, field, type, send, retarget };
 }
 
@@ -162,7 +165,10 @@ describe("Composer edit mode", () => {
   });
 
   it("keeps the text and shows the reason when the save is refused, then clears it on typing", async () => {
-    const { field, type } = setup(EDIT, vi.fn().mockRejectedValue({ detail: "This message no longer exists" }));
+    const { field, type } = setup(
+      EDIT,
+      vi.fn().mockRejectedValue({ detail: "This message no longer exists" }),
+    );
 
     type("mine!");
     fireEvent.click(saveButton());

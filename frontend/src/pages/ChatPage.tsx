@@ -11,6 +11,7 @@ import {
   mergeIntoCache,
   messagesKey,
   PAGE_SIZE,
+  patchMessage,
   resyncMessages,
 } from "../chats/messages";
 import { useChats } from "../chats/useChats";
@@ -89,6 +90,17 @@ export default function ChatPage() {
     void post(message);
   }
 
+  async function save(text: string) {
+    if (target?.kind !== "edit") return;
+    const { data, error } = await client.PATCH("/api/v1/chats/{chat_id}/messages/{seq}", {
+      params: { path: { chat_id: chatId, seq: target.seq } },
+      body: { text },
+    });
+    if (error) throw error;
+    patchMessage(queryClient, data);
+    setTarget(null);
+  }
+
   function retry(message: PendingMessage) {
     useChatStore.getState().setPendingStatus(chatId, message.client_msg_id, "sending");
     void post(message);
@@ -129,6 +141,9 @@ export default function ChatPage() {
             meId={me.id}
             beginning={room ? `Beginning of #${room.name}` : "Beginning of conversation"}
             onRetry={retry}
+            onEdit={(original) =>
+              setTarget({ kind: "edit", seq: original.seq, text: original.text })
+            }
             onReply={(original) =>
               setTarget({
                 kind: "reply",
@@ -145,6 +160,7 @@ export default function ChatPage() {
           <Composer
             key={`composer-${chatId}`}
             onSend={send}
+            onSave={save}
             target={target}
             onCancelTarget={() => setTarget(null)}
           />
