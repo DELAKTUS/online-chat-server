@@ -9,11 +9,11 @@ from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
 
 
-async def make_chat(db, *member_ids: int) -> int:
+async def make_chat(db, *member_ids: int, role: str = "member") -> int:
     chat = await chat_repository.create(db, obj_in={"kind": "room"})
     for member_id in member_ids:
         await chat_member_repository.create(
-            db, obj_in={"chat_id": chat.id, "user_id": member_id, "role": "member"}
+            db, obj_in={"chat_id": chat.id, "user_id": member_id, "role": role}
         )
     await db.commit()
     return chat.id
@@ -40,7 +40,7 @@ async def test_readable_chat_ids_are_only_the_callers_chats(db, user, bob, share
 
 
 async def make_room(db, owner_id: int, name: str, visibility: str = "public") -> int:
-    chat_id = await make_chat(db, owner_id)
+    chat_id = await make_chat(db, owner_id, role="admin")
     await room_repository.create(
         db,
         obj_in={"chat_id": chat_id, "name": name, "visibility": visibility, "owner_id": owner_id},

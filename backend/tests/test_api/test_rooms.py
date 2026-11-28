@@ -29,7 +29,7 @@ async def test_database_refuses_removing_the_owners_membership(db, user):
     with pytest.raises(IntegrityError) as raised:
         await chat_member_repository.remove(db, id=(chat_id, user.id))
 
-    assert raised.value.orig.diag.constraint_name == "fk_rooms_owner_member"
+    assert raised.value.orig.diag.constraint_name == "fk_rooms_owner_admin"
 
 
 async def room_count(db, name: str) -> int:
@@ -54,7 +54,9 @@ async def test_create_answers_201_with_the_room_and_makes_the_creator_owner(
     assert body["owner"] == {"id": user.id, "username": "alice"}
     membership = await chat_member_repository.get(db, (body["chat_id"], user.id))
     assert membership.role == "admin"
-    assert (await room_repository.get(db, body["chat_id"])).owner_id == user.id
+    room = await room_repository.get(db, body["chat_id"])
+    assert room.owner_id == user.id
+    assert room.owner_role == "admin"
 
 
 async def test_empty_description_is_stored_as_an_empty_string(db, signed_in_client):
