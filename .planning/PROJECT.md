@@ -12,7 +12,14 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Private rooms are not in the catalog and are joined by invitation only; users can invite other users to private rooms — Phase 6
+- ✓ Deleting a room permanently deletes all its messages, files and images — Phase 6
+- ✓ One owner per room, always an admin and unable to lose admin rights — Phase 6
+- ✓ Admins can delete messages, remove members, ban members, view the banned list with who banned each user, unban, and remove admin status from other admins except the owner — Phase 6
+- ✓ The owner can do everything an admin can, remove any admin, remove any member and delete the room — Phase 6
+- ✓ Removal by an admin is a ban: the user leaves the room and cannot rejoin until removed from the ban list — Phase 6
+- ✓ A user who loses access to a room loses its messages in the UI and all its files and images; the files stay stored unless the room is deleted — Phase 6
+- ✓ Admin actions (ban/unban user, remove member, manage admins, view banned users, delete messages, delete room) are reached from menus and done in modal dialogs — Phase 6
 
 ### Active
 
@@ -43,14 +50,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 - [ ] Any registered user can create a room with name (unique), description, visibility (public or private), owner, admins, members and a banned-users list
 - [ ] Public room catalog showing name, description and current member count, with simple search; any authenticated user can join a public room unless banned from it
-- [ ] Private rooms are not in the catalog and are joined by invitation only; users can invite other users to private rooms
 - [ ] Users leave rooms freely; the owner cannot leave and can only delete the room
-- [ ] Deleting a room permanently deletes all its messages, files and images
-- [ ] One owner per room, always an admin and unable to lose admin rights
-- [ ] Admins can delete messages, remove members, ban members, view the banned list with who banned each user, unban, and remove admin status from other admins except the owner
-- [ ] The owner can do everything an admin can, remove any admin, remove any member and delete the room
-- [ ] Removal by an admin is a ban: the user leaves the room and cannot rejoin until removed from the ban list
-- [ ] A user who loses access to a room loses its messages in the UI and all its files and images; the files stay stored unless the room is deleted
 
 **Messaging**
 
@@ -89,7 +89,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - [ ] After entering a room the room list compacts accordion-style; room members are shown on the right with their online statuses
 - [ ] The chat window scrolls to new messages only when the user is already at the bottom, never forces a scroll while the user reads older messages, and loads older history by infinite scroll
 - [ ] The input area supports multiline text, emoji, file/image attachment and reply to a message
-- [ ] Admin actions (ban/unban user, remove member, manage admins, view banned users, delete messages, delete room) are reached from menus and done in modal dialogs
 - [ ] The look is a classic web chat, not a modern social network or collaboration suite
 
 **Jabber (XMPP) — advanced, built after the core**
@@ -162,6 +161,9 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | — Pending |
 | One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | — Pending |
 | Backend code follows `.claude/rules/fastapi-service-architecture.md` and the `building-fastapi-services` skill; where the layout or code samples in `.planning/research/` differ, the rule file wins | The rule file carries the house conventions and its templates were run on the pinned stack; the research sketches were not | — Pending |
+| Ban and Remove from room share one route and service; the cause travels only in the membership.revoked event and is never stored | Removal by an admin is a ban (MOD-05), so one path keeps the two identical | ✓ Good — Phase 6 |
+| The owner's admin role is pinned by a composite foreign key (fk_rooms_owner_admin), not only by service checks | MOD-01 must hold for every writer, including scripts and future paths | ✓ Good — Phase 6 |
+| Room delete unlinks file blobs after the commit; a failed unlink is logged and the startup sweep removes leftovers | A file-system error must not roll back a delete that ROOM-08 requires to be permanent | ✓ Good — Phase 6 |
 
 ## Evolution
 
@@ -181,4 +183,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-27 after adding the backend rule file*
+*Last updated: 2026-11-29 after Phase 6*

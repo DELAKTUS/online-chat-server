@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 3: Message Actions and History** - Reply, edit, delete, typing indicator, infinite history and scroll that never jumps
 - [ ] **Phase 4: Presence and Unread Indicators** - Online, AFK and offline across tabs; unread markers and tab-title count
 - [ ] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access
-- [ ] **Phase 6: Private Rooms and Moderation** - Invitations, room settings, admin roles, bans, room deletion and the Manage room dialog
+- [x] **Phase 6: Private Rooms and Moderation** - Invitations, room settings, admin roles, bans, room deletion and the Manage room dialog (completed 2026-11-29)
 - [ ] **Phase 7: Friends, User Bans and Personal Dialogs** - Friend requests, contacts with presence, one-to-one dialogs, user-to-user bans
 - [ ] **Phase 8: Account Deletion and Release Readiness** - Account deletion, public repo and README, demo data, capacity and consistency checks
 - [ ] **Phase 9: Jabber Client Access** - ejabberd container; Jabber login with web credentials, one-to-one chat, public rooms as MUC
@@ -264,7 +264,7 @@ Plans:
   3. An admin gives admin rights to a member and removes them from another admin, but never from the owner, who stays an admin
   4. An admin deletes any message in the room, removes or bans a member who then cannot rejoin, views the banned users with who banned each one and when, and takes a user off the ban list
   5. A user who is removed or banned loses the room's messages, files and images at once in the interface, through direct requests and on already open connections
-**Plans:** 13/13 plans executed
+**Plans:** 13/13 plans complete
 
 Plans:
 **Wave 1**
@@ -372,7 +372,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 3. Message Actions and History | 11/11 | In Progress | - |
 | 4. Presence and Unread Indicators | 9/9 | In Progress | - |
 | 5. Attachments | 14/14 | In Progress | - |
-| 6. Private Rooms and Moderation | 13/13 | In Progress | - |
+| 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 0/TBD | Not started | - |
 | 8. Account Deletion and Release Readiness | 0/TBD | Not started | - |
 | 9. Jabber Client Access | 0/TBD | Not started | - |

@@ -1,43 +1,43 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 06
-current_phase_name: Private Rooms and Moderation
+current_phase: 1
+current_phase_name: Runnable Stack and Accounts
 status: verifying
-stopped_at: Completed 06-13-PLAN.md
-last_updated: "2026-11-28T19:57:16.414Z"
-last_activity: 2026-11-28
-last_activity_desc: Phase 06 execution started
-state_head: 40a303e383898cca7e35e70a3c48f6eef039118b
+stopped_at: Phase 06 complete, ready to verify Phase 1
+last_updated: "2026-11-28T20:33:37.392Z"
+last_activity: 2026-11-29
+last_activity_desc: Phase 06 complete, transitioned to Phase 1
+state_head: 49bc6ab4e201a49ee4598b29464d3f444baa22e7
 progress:
   total_phases: 10
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 80
   completed_plans: 80
-  percent: 0
+  percent: 10
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-27)
+See: .planning/PROJECT.md (updated 2026-11-29)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 06 — Private Rooms and Moderation
+**Current focus:** Phase 1 — Runnable Stack and Accounts (UAT outstanding for Phases 1–5)
 
 ## Current Position
 
-Phase: 06 (Private Rooms and Moderation) — EXECUTING
-Plan: 13 of 13
+Phase: 1 — Runnable Stack and Accounts
+Plan: 15
 Status: Phase complete — ready for verification
-Last activity: 2026-11-28 — Phase 06 execution started
+Last activity: 2026-11-29 — Phase 06 complete, transitioned to Phase 1
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 10%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
+- Total plans completed: 13
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -45,7 +45,7 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 06 | 13 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -259,7 +259,7 @@ None yet.
 - Phases 2, 5, 6: build the membership, ban, owner and file-access constraints in the phase that adds them; Phase 8 (PERF-05) only proves them under concurrency.
 - Phase 9: spike needed. Open points are the ejabberd external-auth protocol, Python in the derived image, behaviour under login bursts, and whether Jabber starts with a plain `docker compose up` or behind a profile.
 - Phase 10: spike needed. Open points are Docker DNS, dialback and self-signed s2s trust. Federation traffic statistics have no verified source, and the dashboard must not show fixed numbers.
-- Phase 6: plan 06-13 (room delete unlinks blobs; downloads refused after a ban) waits for Phase 5. Plans 06-01 to 06-12 are executed. Execute Phase 5, then re-run /gsd-execute-phase 6: it runs 06-13, then code review, security and verification for the whole phase. The Alembic head is 0008 (Phase 6 took 0007 and 0008), so the Phase 5 migration lands as 0009.
+- Phase 8: prove the Phase 6 races with two connections: a join or accept racing a ban or unban, and a send or join racing a room delete (deferred by the Phase 6 verification).
 
 ## Deferred Items
 
@@ -278,6 +278,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T19:57:16.149Z
-Stopped at: Completed 06-13-PLAN.md
+Last session: 2026-11-28T20:35:32.528Z
+Stopped at: Phase 06 complete, ready to verify Phase 1
 Resume file: None
