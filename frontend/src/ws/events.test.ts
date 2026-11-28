@@ -53,7 +53,7 @@ let queryClient: QueryClient;
 
 beforeEach(() => {
   queryClient = new QueryClient();
-  useChatStore.setState({ pending: {}, revoked: {}, arrivals: {} });
+  useChatStore.setState({ pending: {}, revoked: {}, arrivals: {}, deleted: {} });
 });
 
 describe("handleServerEvent", () => {
@@ -149,6 +149,88 @@ describe("handleServerEvent", () => {
     handleServerEvent(queryClient, { type: "message.updated", message: message(1) }, ME);
 
     expect(queryClient.getQueryData(["messages", 7])).toBeUndefined();
+  });
+
+  describe("message.deleted", () => {
+    const quoteOf = (original: Message) => ({
+      seq: original.seq,
+      author_id: original.author_id,
+      author: original.author,
+      snippet: original.snippet,
+    });
+    const items = () => queryClient.getQueryData<MessagesCache>(["messages", 7])?.items;
+    const seed = () => {
+      const original = message(1);
+      queryClient.setQueryData<MessagesCache>(["messages", 7], {
+        items: [
+          original,
+          { ...message(2), reply_to_seq: 1, reply_to: quoteOf(original) },
+          message(3),
+        ],
+        hasOlder: false,
+      });
+    };
+    const deleted = (chatId: number, seq: number) =>
+      ({
+        type: "message.deleted",
+        message: { chat_id: chatId, seq, author_id: 2 },
+      }) as const;
+
+    it("removes the row and turns loaded quotes of it into a deleted reply", () => {
+      seed();
+
+      handleServerEvent(queryClient, deleted(7, 1), ME);
+
+      expect(items()?.map((m) => m.seq)).toEqual([2, 3]);
+      expect(items()?.[0]).toMatchObject({ reply_to: null, reply_to_seq: 1 });
+    });
+
+    it("keeps the seq out of every later merge and patch", () => {
+      seed();
+      handleServerEvent(queryClient, deleted(7, 1), ME);
+
+      mergeIntoCache(queryClient, 7, [message(1), message(4)]);
+      handleServerEvent(queryClient, { type: "message.created", message: message(1) }, ME);
+      handleServerEvent(queryClient, { type: "message.updated", message: message(1) }, ME);
+
+      expect(items()?.map((m) => m.seq)).toEqual([2, 3, 4]);
+    });
+
+    it("still clears the pending row of a deleted message that a late answer carries", () => {
+      seed();
+      useChatStore.setState({
+        pending: { 7: [{ client_msg_id: "c-1", text: "m1", reply_to_seq: null, status: "sending" }] },
+      });
+      handleServerEvent(queryClient, deleted(7, 1), ME);
+
+      mergeIntoCache(queryClient, 7, [message(1, "c-1")]);
+
+      expect(items()?.map((m) => m.seq)).toEqual([2, 3]);
+      expect(useChatStore.getState().pending[7]).toEqual([]);
+    });
+
+    it("records the seq for an uncached chat so its first load drops it", () => {
+      handleServerEvent(queryClient, deleted(7, 1), ME);
+      expect(queryClient.getQueryData(["messages", 7])).toBeUndefined();
+
+      queryClient.setQueryData<MessagesCache>(["messages", 7], { items: [], hasOlder: false });
+      mergeIntoCache(queryClient, 7, [message(1), message(2)]);
+
+      expect(items()?.map((m) => m.seq)).toEqual([2]);
+    });
+
+    it("leaves the same seq of another chat alone", () => {
+      seed();
+      queryClient.setQueryData<MessagesCache>(["messages", 8], {
+        items: [{ ...message(1), chat_id: 8 }],
+        hasOlder: false,
+      });
+
+      handleServerEvent(queryClient, deleted(7, 1), ME);
+      mergeIntoCache(queryClient, 8, [{ ...message(1), chat_id: 8 }]);
+
+      expect(queryClient.getQueryData<MessagesCache>(["messages", 8])?.items).toHaveLength(1);
+    });
   });
 
   it("creates nothing for an uncached chat", () => {
