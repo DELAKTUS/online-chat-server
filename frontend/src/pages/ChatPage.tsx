@@ -15,6 +15,7 @@ import {
   removeMessage,
   resyncMessages,
 } from "../chats/messages";
+import { clearUnread } from "../chats/unread";
 import { useChats } from "../chats/useChats";
 import Composer, { type ComposerTarget } from "../components/Composer";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -22,7 +23,7 @@ import MessageList from "../components/MessageList";
 import { displayName } from "../components/MessageRow";
 import TypingLine from "../components/TypingLine";
 import { type PendingMessage, useChatStore } from "../state/chatStore";
-import { sendTyping } from "../ws/socket";
+import { sendFrame, sendTyping } from "../ws/socket";
 
 function newClientMsgId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -37,11 +38,15 @@ export default function ChatPage() {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const chats = useChats();
-  const room = chats.data?.find((chat) => chat.chat_id === chatId)?.room;
+  const chat = chats.data?.find((item) => item.chat_id === chatId);
+  const room = chat?.room;
+  const cursor = chat?.last_read_seq;
   const inList = room !== undefined;
   const userId = me?.id;
   const revokedNotice = useChatStore((state) => state.revoked[chatId]);
   const reconnecting = useChatStore((state) => state.status === "reconnecting");
+  const socketOpen = useChatStore((state) => state.status === "open");
+  const [visible, setVisible] = useState(document.visibilityState === "visible");
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
@@ -124,6 +129,25 @@ export default function ChatPage() {
     useChatStore.getState().setPendingStatus(chatId, message.client_msg_id, "sending");
     void post(message);
   }
+
+  useEffect(() => {
+    const onChange = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+
+  useEffect(() => {
+    useChatStore.getState().setOpenChatId(chatId);
+    return () => useChatStore.getState().setOpenChatId(null);
+  }, [chatId]);
+
+  const newestSeq = messages.data?.items.at(-1)?.seq;
+  useEffect(() => {
+    if (!visible || !socketOpen || newestSeq === undefined || cursor === undefined) return;
+    if (newestSeq <= cursor) return;
+    clearUnread(queryClient, chatId, newestSeq);
+    sendFrame({ type: "read", read: { chat_id: chatId, seq: newestSeq } });
+  }, [queryClient, chatId, newestSeq, cursor, visible, socketOpen]);
 
   useEffect(() => {
     if (userId !== undefined && inList) localStorage.setItem(`lastChat:${userId}`, String(chatId));
