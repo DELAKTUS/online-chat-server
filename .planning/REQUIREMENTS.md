@@ -97,7 +97,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **ATT-06**: An attachment can be viewed or downloaded only by current members of its room or the two participants of its personal dialog
 - [ ] **ATT-07**: A file stays stored after its uploader loses access to the room; the uploader can then no longer see, download or manage it
 - [x] **ATT-08**: Uploaded files are stored on the server's local file system and survive a restart
-- [ ] **ATT-09**: Images are shown inside the message; other files are shown as a card with name and comment and are downloaded instead of opened in the browser
+- [x] **ATT-09**: Images are shown inside the message; other files are shown as a card with name and comment and are downloaded instead of opened in the browser
 
 ### Notifications
 
@@ -267,7 +267,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ATT-06 | Phase 5 | Complete |
 | ATT-07 | Phase 5 | Pending |
 | ATT-08 | Phase 5 | Complete |
-| ATT-09 | Phase 5 | Pending |
+| ATT-09 | Phase 5 | Complete |
 | NOTF-01 | Phase 4 | Complete |
 | NOTF-02 | Phase 7 | Pending |
 | NOTF-03 | Phase 4 | Complete |
