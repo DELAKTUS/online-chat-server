@@ -85,7 +85,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **MSG-08**: Messages sent while a user was offline are shown when the user next opens the application
 - [x] **MSG-09**: A sent message reaches online recipients within 3 seconds
 - [x] **MSG-10**: After a lost connection is restored, the user sees every message sent in the meantime, each exactly once
-- [ ] **MSG-11**: User sees when another participant of the open chat is typing
+- [x] **MSG-11**: User sees when another participant of the open chat is typing
 
 ### Attachments
 
@@ -258,7 +258,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MSG-08 | Phase 2 | Complete |
 | MSG-09 | Phase 2 | Complete |
 | MSG-10 | Phase 2 | Complete |
-| MSG-11 | Phase 3 | Pending |
+| MSG-11 | Phase 3 | Complete |
 | ATT-01 | Phase 5 | Pending |
 | ATT-02 | Phase 5 | Pending |
 | ATT-03 | Phase 5 | Pending |

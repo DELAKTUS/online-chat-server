@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Message Actions and History
 status: executing
-stopped_at: Completed 03-09-PLAN.md
-last_updated: "2026-11-28T03:01:33.009Z"
+stopped_at: Completed 03-10-PLAN.md
+last_updated: "2026-11-28T03:04:53.554Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 03 execution started
-state_head: f9cbd13e20b820cb50684e39d93f566c1e3f4f43
+state_head: aca685f4f08ff93ca1091fdce5f65fa87eeffe3e
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 44
-  completed_plans: 42
+  completed_plans: 43
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 03 (Message Actions and History) — EXECUTING
-Plan: 10 of 11
+Plan: 11 of 11
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 03 execution started
 
@@ -98,6 +98,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P07 | 2 min | 2 tasks | 2 files |
 | Phase 03 P08 | 4 min | 2 tasks | 10 files |
 | Phase 03 P09 | 4 min | 3 tasks | 11 files |
+| Phase 03 P10 | 2 min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -162,6 +163,8 @@ Recent decisions affecting current work:
 - [Phase 03]: Reply target lives in ChatPage state and resets on chatId change
 - [Phase 03]: 03-08: refused saves show the server detail inline under the composer; edit chip close button labelled Cancel edit
 - [Phase 03]: Deleted seqs live in the chat store per chat so a late page or first load racing a delete cannot bring the message back
+- [Phase 03]: Typists live in the chat store with per-entry expiry, pruned by one interval that runs only while the typing list is non-empty
+- [Phase 03]: sendTyping drops the frame unless the socket is open; typing is never queued
 
 ### Pending Todos
 
@@ -191,6 +194,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T03:01:32.874Z
-Stopped at: Completed 03-09-PLAN.md
+Last session: 2026-11-28T03:04:53.422Z
+Stopped at: Completed 03-10-PLAN.md
 Resume file: None
