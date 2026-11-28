@@ -38,12 +38,19 @@ const MEMBERS = [
 type Handlers = {
   del?: () => Response;
   patch?: () => Response;
+  bans?: (request: Request) => Response;
+  unban?: () => Response;
 };
 
 function mockApi(
   members: unknown[],
   me: typeof ALICE,
-  { del = () => new Response(null, { status: 204 }), patch }: Handlers = {},
+  {
+    del = () => new Response(null, { status: 204 }),
+    patch,
+    bans = () => jsonResponse({ items: [], total: 0 }, 200),
+    unban = () => new Response(null, { status: 204 }),
+  }: Handlers = {},
 ) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const request = input as Request;
@@ -57,6 +64,8 @@ function mockApi(
       );
     }
     if (pathname === "/api/v1/chats/7/members") return jsonResponse(members, 200);
+    if (request.method === "GET" && pathname === "/api/v1/rooms/7/bans") return bans(request);
+    if (request.method === "DELETE" && pathname.startsWith("/api/v1/rooms/7/bans/")) return unban();
     if (request.method === "DELETE" && pathname.startsWith("/api/v1/rooms/7/members/"))
       return del();
     if (request.method === "PATCH" && pathname.startsWith("/api/v1/rooms/7/members/")) {
@@ -342,5 +351,196 @@ describe("Members tab order, search and live updates", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["X"]);
+  });
+});
+
+const openTab = (dialog: HTMLElement, name: string) =>
+  fireEvent.mouseDown(within(dialog).getByRole("tab", { name }));
+
+const ban = (userId: number, username: string, bannedBy: string | null, createdAt: Date) => ({
+  chat_id: 7,
+  user_id: userId,
+  user: { id: userId, username },
+  banned_by: bannedBy === null ? null : 1,
+  banned_by_user: bannedBy === null ? null : { id: 1, username: bannedBy },
+  created_at: createdAt.toISOString(),
+});
+
+const banRequests = (method: string) =>
+  vi
+    .mocked(fetch)
+    .mock.calls.map(([input]) => input as Request)
+    .filter((request) => request.method === method && request.url.includes("/bans"));
+
+describe("Admins tab", () => {
+  const DAVE = member(5, "dave", "admin");
+
+  it("lists the owner first, the owner line and a Remove admin button per other admin", async () => {
+    renderPanel([...MEMBERS, DAVE]);
+    const dialog = await openDialog();
+
+    openTab(dialog, "Admins");
+
+    expect(await within(dialog).findByText("Current admins: alice, bob, dave")).toBeTruthy();
+    expect(within(dialog).getByText("alice = owner (cannot lose admin rights)")).toBeTruthy();
+    const lines = within(dialog).getAllByRole("listitem");
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "bobRemove admin",
+      "daveRemove admin",
+    ]);
+  });
+
+  it("gives a non-owner admin no button on their own line", async () => {
+    renderPanel([...MEMBERS, DAVE], BOB);
+    const dialog = await openDialog();
+
+    openTab(dialog, "Admins");
+
+    const lines = await within(dialog).findAllByRole("listitem");
+    expect(lines.map((line) => line.textContent)).toEqual(["bob", "daveRemove admin"]);
+  });
+
+  it("demotes with role member", async () => {
+    renderPanel([...MEMBERS, DAVE]);
+    const dialog = await openDialog();
+    openTab(dialog, "Admins");
+
+    const line = (await within(dialog).findByText("dave")).closest("li") as HTMLElement;
+    fireEvent.click(within(line).getByRole("button", { name: "Remove admin" }));
+
+    await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+    expect(sent("PATCH")[0].url).toMatch(/\/api\/v1\/rooms\/7\/members\/5$/);
+    expect(await sent("PATCH")[0].json()).toEqual({ role: "member" });
+    await waitFor(() =>
+      expect(within(dialog).getByText("Current admins: alice, bob")).toBeTruthy(),
+    );
+  });
+
+  it("shows a refusal as a line in the tab", async () => {
+    renderPanel([...MEMBERS, DAVE], ALICE, {
+      patch: () => jsonResponse({ detail: "Only the owner can change roles" }, 403),
+    });
+    const dialog = await openDialog();
+    openTab(dialog, "Admins");
+
+    const line = (await within(dialog).findByText("dave")).closest("li") as HTMLElement;
+    fireEvent.click(within(line).getByRole("button", { name: "Remove admin" }));
+
+    expect(await within(dialog).findByText("Only the owner can change roles")).toBeTruthy();
+  });
+});
+
+describe("Banned users tab", () => {
+  const BOB_BAN = ban(2, "bob", "alice", new Date(2026, 3, 18, 13, 25));
+  const CAROL_BAN = ban(3, "carol", null, new Date(2026, 3, 19, 9, 5));
+
+  it("shows the columns, the banner and a 24-hour local date", async () => {
+    renderPanel(MEMBERS, ALICE, {
+      bans: () => jsonResponse({ items: [BOB_BAN, CAROL_BAN], total: 2 }, 200),
+    });
+    const dialog = await openDialog();
+
+    openTab(dialog, "Banned users");
+
+    expect(await within(dialog).findByRole("cell", { name: "bob" })).toBeTruthy();
+    expect(
+      within(dialog)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual(["Username", "Banned by", "Date/time", "Actions"]);
+    const [bobRow, carolRow] = within(dialog).getAllByRole("row").slice(1);
+    expect(
+      within(bobRow)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["bob", "alice", "2026-04-18 13:25", "Unban"]);
+    expect(
+      within(carolRow)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["carol", "deleted user", "2026-04-19 09:05", "Unban"]);
+  });
+
+  it("unbans at once and refetches the list without the row", async () => {
+    let bans = [BOB_BAN, CAROL_BAN];
+    renderPanel(MEMBERS, ALICE, {
+      bans: () => jsonResponse({ items: bans, total: bans.length }, 200),
+      unban: () => {
+        bans = bans.filter((row) => row.user_id !== 2);
+        return new Response(null, { status: 204 });
+      },
+    });
+    const dialog = await openDialog();
+    openTab(dialog, "Banned users");
+
+    const row = (await within(dialog).findByRole("cell", { name: "bob" })).closest(
+      "tr",
+    ) as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: "Unban" }));
+
+    await waitFor(() => expect(within(dialog).queryByRole("cell", { name: "bob" })).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(banRequests("DELETE")[0].url).toMatch(/\/api\/v1\/rooms\/7\/bans\/2$/);
+    expect(within(dialog).getByRole("cell", { name: "carol" })).toBeTruthy();
+  });
+
+  it("shows a refusal as a line in the tab", async () => {
+    renderPanel(MEMBERS, ALICE, {
+      bans: () => jsonResponse({ items: [BOB_BAN], total: 1 }, 200),
+      unban: () => jsonResponse({ detail: "You cannot unban here" }, 403),
+    });
+    const dialog = await openDialog();
+    openTab(dialog, "Banned users");
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Unban" }));
+
+    expect(await within(dialog).findByText("You cannot unban here")).toBeTruthy();
+    expect(within(dialog).getByRole("cell", { name: "bob" })).toBeTruthy();
+  });
+
+  it("says so when nobody is banned", async () => {
+    renderPanel(MEMBERS);
+    const dialog = await openDialog();
+
+    openTab(dialog, "Banned users");
+
+    expect(await within(dialog).findByText("No banned users")).toBeTruthy();
+  });
+
+  it("loads the next page of 50 on Load more", async () => {
+    const first = Array.from({ length: 50 }, (_, index) =>
+      ban(100 + index, `user${index}`, "alice", new Date(2026, 3, 18, 13, 25)),
+    );
+    renderPanel(MEMBERS, ALICE, {
+      bans: (request) => {
+        const skip = new URL(request.url).searchParams.get("skip");
+        return jsonResponse(
+          { items: skip === "0" ? first : [ban(900, "last", "alice", new Date())], total: 51 },
+          200,
+        );
+      },
+    });
+    const dialog = await openDialog();
+    openTab(dialog, "Banned users");
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Load more" }));
+
+    expect(await within(dialog).findByRole("cell", { name: "last" })).toBeTruthy();
+    const urls = banRequests("GET").map((request) => new URL(request.url).search);
+    expect(urls).toEqual(["?skip=0&limit=50", "?skip=50&limit=50"]);
+    expect(within(dialog).queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("fetches the list again each time the tab opens", async () => {
+    renderPanel(MEMBERS);
+    const dialog = await openDialog();
+    openTab(dialog, "Banned users");
+    await within(dialog).findByText("No banned users");
+    expect(banRequests("GET")).toHaveLength(1);
+
+    openTab(dialog, "Members");
+    openTab(dialog, "Banned users");
+
+    await waitFor(() => expect(banRequests("GET")).toHaveLength(2));
   });
 });
