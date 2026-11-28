@@ -6,8 +6,7 @@ import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
 import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
-import { messagesKey } from "../chats/messages";
-import { useChats } from "../chats/useChats";
+import { dropChat, useChats } from "../chats/useChats";
 import { byUsername, STATUS_RANK, useMembers } from "../chats/useMembers";
 import ManageRoomDialog from "../rooms/ManageRoomDialog";
 import { usePresenceStore } from "../state/presenceStore";
@@ -29,11 +28,7 @@ function LeaveRoom({ chatId, name }: { chatId: number; name: string }) {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.setQueryData<components["schemas"]["ChatListItem"][]>(["chat-list"], (items) =>
-        items?.filter((chat) => chat.chat_id !== chatId),
-      );
-      queryClient.removeQueries({ queryKey: messagesKey(chatId) });
-      queryClient.removeQueries({ queryKey: ["members", chatId] });
+      dropChat(queryClient, chatId);
       navigate("/public-rooms", { state: { notice: `You left #${name}` } });
     },
   });

@@ -6,6 +6,7 @@ import { useMembers } from "../chats/useMembers";
 import AdminsTab from "./AdminsTab";
 import BannedUsersTab from "./BannedUsersTab";
 import MembersTab from "./MembersTab";
+import SettingsTab from "./SettingsTab";
 
 const TRIGGER = "rounded-sm border border-line px-3 py-1 data-[state=active]:border-accent";
 
@@ -51,6 +52,11 @@ export default function ManageRoomDialog({ chatId }: { chatId: number }) {
                 <Tabs.Trigger value="banned" className={TRIGGER}>
                   Banned users
                 </Tabs.Trigger>
+                {role === "owner" && (
+                  <Tabs.Trigger value="settings" className={TRIGGER}>
+                    Settings
+                  </Tabs.Trigger>
+                )}
               </Tabs.List>
               <Tabs.Content value="members">
                 <MembersTab
@@ -66,6 +72,11 @@ export default function ManageRoomDialog({ chatId }: { chatId: number }) {
               <Tabs.Content value="banned">
                 <BannedUsersTab chatId={chatId} />
               </Tabs.Content>
+              {role === "owner" && (
+                <Tabs.Content value="settings">
+                  <SettingsTab chatId={chatId} room={room} />
+                </Tabs.Content>
+              )}
             </Tabs.Root>
           )}
         </Dialog.Content>

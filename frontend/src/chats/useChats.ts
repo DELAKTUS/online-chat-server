@@ -1,6 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { client } from "../api/client";
 import type { components } from "../api/schema";
+import { messagesKey } from "./messages";
+
+export function dropChat(queryClient: QueryClient, chatId: number) {
+  queryClient.setQueryData<components["schemas"]["ChatListItem"][]>(["chat-list"], (items) =>
+    items?.filter((chat) => chat.chat_id !== chatId),
+  );
+  queryClient.removeQueries({ queryKey: messagesKey(chatId) });
+  queryClient.removeQueries({ queryKey: ["members", chatId] });
+}
 
 export function sortedRooms(
   chats: components["schemas"]["ChatListItem"][],

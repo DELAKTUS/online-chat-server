@@ -1,7 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "../api/schema";
-import { mergeIntoCache, messagesKey, patchMessage, removeMessage } from "../chats/messages";
+import { mergeIntoCache, patchMessage, removeMessage } from "../chats/messages";
 import { applyReadState, countUnreadArrival, countUnreadRemoval } from "../chats/unread";
+import { dropChat } from "../chats/useChats";
 import { useChatStore } from "../state/chatStore";
 import { refreshPresence, usePresenceStore } from "../state/presenceStore";
 
@@ -75,12 +76,15 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
         };
         useChatStore.getState().setRevoked(chatId, notices[cause]);
       }
-      queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
-        old?.filter((chat) => chat.chat_id !== chatId),
-      );
-      queryClient.removeQueries({ queryKey: messagesKey(chatId) });
-      queryClient.removeQueries({ queryKey: ["members", chatId] });
+      dropChat(queryClient, chatId);
       break;
     }
+    case "room.updated":
+      queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
+        old?.map((chat) =>
+          chat.chat_id === event.room.chat_id ? { ...chat, room: event.room } : chat,
+        ),
+      );
+      break;
   }
 }

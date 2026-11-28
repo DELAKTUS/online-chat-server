@@ -572,12 +572,6 @@ describe("Settings tab", () => {
     within(dialog)
       .getAllByRole("tab")
       .map((tab) => tab.textContent);
-  const putRequests = () =>
-    vi
-      .mocked(fetch)
-      .mock.calls.map(([input]) => input as Request)
-      .filter((request) => request.method === "PUT");
-
   it("shows Settings last to the owner and not to a non-owner admin", async () => {
     renderPanel(MEMBERS);
     let dialog = await openDialog();
@@ -590,7 +584,15 @@ describe("Settings tab", () => {
   });
 
   it("starts from the room, lowercases the name and saves all three fields in one PUT", async () => {
-    renderPanel(MEMBERS, ALICE, { visibility: "private" });
+    const bodies: unknown[] = [];
+    renderPanel(MEMBERS, ALICE, {
+      visibility: "private",
+      put: async (request) => {
+        const body = await request.json();
+        bodies.push(body);
+        return jsonResponse({ ...room, ...body }, 200);
+      },
+    });
     const dialog = await openDialog();
     openTab(dialog, "Settings");
 
@@ -610,12 +612,9 @@ describe("Settings tab", () => {
 
     expect(await within(dialog).findByText("Changes saved.")).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(putRequests()).toHaveLength(1);
-    expect(await putRequests()[0].json()).toEqual({
-      name: "core-team",
-      description: "Where engineers talk",
-      visibility: "public",
-    });
+    expect(bodies).toEqual([
+      { name: "core-team", description: "Where engineers talk", visibility: "public" },
+    ]);
     expect(screen.getByRole("dialog", { name: "Manage Room: #core-team" })).toBeTruthy();
 
     fireEvent.change(within(dialog).getByLabelText("Description"), { target: { value: "New" } });

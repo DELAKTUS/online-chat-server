@@ -44,7 +44,7 @@ const chat = (chatId: number, name: string) => ({
     chat_id: chatId,
     name,
     description: "",
-    visibility: "public",
+    visibility: "public" as const,
     owner_id: 1,
     owner: { id: 1, username: "alice" },
   },
