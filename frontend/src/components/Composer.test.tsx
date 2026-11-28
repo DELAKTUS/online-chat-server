@@ -1,17 +1,72 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import Composer from "./Composer";
+import Composer, { type ComposerTarget } from "./Composer";
 
 const PLACEHOLDER = "Enter to send, Shift+Enter for a new line";
 
-function setup() {
+function setup(target: ComposerTarget | null = null) {
   const onSend = vi.fn();
-  render(<Composer onSend={onSend} target={null} onCancelTarget={() => {}} />);
+  const onCancelTarget = vi.fn();
+  render(<Composer onSend={onSend} target={target} onCancelTarget={onCancelTarget} />);
   const field = screen.getByPlaceholderText(PLACEHOLDER) as HTMLTextAreaElement;
   const type = (value: string) => fireEvent.change(field, { target: { value } });
   const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
-  return { onSend, field, type, send };
+  return { onSend, onCancelTarget, field, type, send };
 }
+
+const REPLY: ComposerTarget = { kind: "reply", seq: 4, name: "bob" };
+
+describe("Composer reply target", () => {
+  it("shows the chip and focuses the input", () => {
+    const { field } = setup(REPLY);
+
+    expect(screen.getByText("Replying to: bob")).toBeTruthy();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("cancels on Esc in the input and prevents the default", () => {
+    const { onCancelTarget, field } = setup(REPLY);
+
+    const notPrevented = fireEvent.keyDown(field, { key: "Escape" });
+
+    expect(onCancelTarget).toHaveBeenCalledTimes(1);
+    expect(notPrevented).toBe(false);
+  });
+
+  it("ignores Esc without a target", () => {
+    const { onCancelTarget, field } = setup();
+
+    const notPrevented = fireEvent.keyDown(field, { key: "Escape" });
+
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    expect(notPrevented).toBe(true);
+  });
+
+  it("ignores Esc during IME composition", () => {
+    const { onCancelTarget, field } = setup(REPLY);
+
+    fireEvent.keyDown(field, { key: "Escape", isComposing: true });
+
+    expect(onCancelTarget).not.toHaveBeenCalled();
+  });
+
+  it("cancels on the Cancel reply button", () => {
+    const { onCancelTarget } = setup(REPLY);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel reply" }));
+
+    expect(onCancelTarget).toHaveBeenCalledTimes(1);
+  });
+
+  it("still sends on Enter", () => {
+    const { onSend, field, type } = setup(REPLY);
+
+    type("agreed");
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("agreed");
+  });
+});
 
 describe("Composer", () => {
   it("disables Send for empty and whitespace-only input", () => {

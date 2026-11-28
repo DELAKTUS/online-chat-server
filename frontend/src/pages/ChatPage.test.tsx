@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { Route, Routes, useLocation } from "react-router";
+import { Link, Route, Routes, useLocation } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Message, mergeMessages, resyncMessages } from "../chats/messages";
@@ -38,6 +38,12 @@ const message = (seq: number, text: string, createdAt: string, author: string | 
 
 const at = (hhmm: string, day = "2026-11-27") => `${day}T${hhmm}:00`;
 
+const OTHER_CHAT = {
+  ...CHAT,
+  chat_id: 8,
+  room: { ...CHAT.room, chat_id: 8, name: "other-room" },
+};
+
 function Landing() {
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
   return <p data-testid="landing">{notice}</p>;
@@ -59,6 +65,7 @@ function renderChat(
     const { pathname, searchParams } = new URL(url);
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
+    if (pathname === "/api/v1/chats/8/messages") return jsonResponse(quiet, 200);
     if (pathname === "/api/v1/chats/7/messages") {
       if ((input as Request).method === "POST") return post(input as Request);
       const result = await pages(searchParams);
@@ -69,7 +76,16 @@ function renderChat(
   return renderAt(
     <VirtuosoMockContext.Provider value={{ viewportHeight: 600, itemHeight: 30 }}>
       <Routes>
-        <Route path="/chats/:chatId" element={<ChatPage />} />
+        <Route
+          path="/chats/:chatId"
+          element={
+            <>
+              <Link to="/chats/8">Go to other</Link>
+              <Link to="/chats/7">Go back</Link>
+              <ChatPage />
+            </>
+          }
+        />
         <Route path="/public-rooms" element={<Landing />} />
       </Routes>
     </VirtuosoMockContext.Provider>,
@@ -85,6 +101,15 @@ const messageRequests = () =>
     .mocked(fetch)
     .mock.calls.map(([input]) => new URL((input as Request).url))
     .filter((url) => url.pathname.endsWith("/messages"));
+
+const posts = () =>
+  Promise.all(
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([input], index) => ({ method: (input as Request).method, index }))
+      .filter(({ method }) => method === "POST")
+      .map(({ index }) => sentRequest(index)),
+  );
 
 const compose = (text: string) => {
   const field = screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line");
@@ -421,14 +446,6 @@ describe("ChatPage sending", () => {
     ...message(seq, text, at("09:30"), "alice"),
     client_msg_id: clientMsgId,
   });
-  const posts = () =>
-    Promise.all(
-      vi
-        .mocked(fetch)
-        .mock.calls.map(([input], index) => ({ method: (input as Request).method, index }))
-        .filter(({ method }) => method === "POST")
-        .map(({ index }) => sentRequest(index)),
-    );
   const lostPost: Post = () => {
     throw new TypeError("Failed to fetch");
   };
@@ -668,6 +685,79 @@ describe("ChatPage reply", () => {
     expect(await screen.findByText("Replying to: You")).toBeTruthy();
     expect(screen.queryByText("Replying to: bob")).toBeNull();
     expect(screen.getAllByRole("button", { name: "Cancel reply" })).toHaveLength(1);
+  });
+
+  it("posts reply_to_seq of the target and clears the chip", async () => {
+    renderChat(conversation, [CHAT], () => new Promise(() => {}));
+    await replyTo(/hello/);
+    await screen.findByText("Replying to: bob");
+
+    compose("agreed");
+
+    const [{ body }] = await posts();
+    expect(body).toEqual({ text: "agreed", client_msg_id: body.client_msg_id, reply_to_seq: 1 });
+    expect(screen.queryByText("Replying to: bob")).toBeNull();
+  });
+
+  it("posts reply_to_seq null without a target", async () => {
+    renderChat(conversation, [CHAT], () => new Promise(() => {}));
+    await rowOf(/hello/);
+
+    compose("plain");
+
+    const [{ body }] = await posts();
+    expect(body.reply_to_seq).toBeNull();
+  });
+
+  it("cancels the chip from the button and from Esc, and the next send is not a reply", async () => {
+    renderChat(conversation, [CHAT], () => new Promise(() => {}));
+    await replyTo(/hello/);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel reply" }));
+    expect(screen.queryByText("Replying to: bob")).toBeNull();
+
+    await replyTo(/hello/);
+    await screen.findByText("Replying to: bob");
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(screen.queryByText("Replying to: bob")).toBeNull();
+
+    compose("plain");
+    const [{ body }] = await posts();
+    expect(body.reply_to_seq).toBeNull();
+  });
+
+  it("keeps reply_to_seq when a failed reply is retried", async () => {
+    let attempt = 0;
+    renderChat(conversation, [CHAT], async (request) => {
+      attempt += 1;
+      if (attempt === 1) throw new TypeError("Failed to fetch");
+      const { client_msg_id } = await request.clone().json();
+      return jsonResponse({ ...message(4, "agreed", at("09:30"), "alice"), client_msg_id }, 201);
+    });
+    await replyTo(/hello/);
+    await screen.findByText("Replying to: bob");
+    compose("agreed");
+
+    await screen.findByText("Not sent");
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    await waitFor(() => expect(screen.queryByText("Not sent")).toBeNull());
+    const [firstTry, retry] = await posts();
+    expect(firstTry.body.reply_to_seq).toBe(1);
+    expect(retry.body).toEqual(firstTry.body);
+  });
+
+  it("clears the chip when another chat opens and does not restore it on return", async () => {
+    renderChat(conversation, [CHAT, OTHER_CHAT]);
+    await replyTo(/hello/);
+    await screen.findByText("Replying to: bob");
+
+    fireEvent.click(screen.getByText("Go to other"));
+    expect(await screen.findByRole("heading", { name: "# other-room" })).toBeTruthy();
+    expect(screen.queryByText("Replying to: bob")).toBeNull();
+
+    fireEvent.click(screen.getByText("Go back"));
+    await rowOf(/hello/);
+    expect(screen.queryByText("Replying to: bob")).toBeNull();
   });
 });
 
