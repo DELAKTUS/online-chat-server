@@ -95,6 +95,23 @@ async def test_typing_for_a_chat_the_sender_is_not_in_is_dropped(
     await bob_socket.disconnect()
 
 
+async def test_typing_is_dropped_when_the_sender_is_subscribed_but_cannot_post(
+    db, user, bob, bob_client, signed_in_client, ws_connect
+):
+    foreign = await room_with(db, user)
+    shared = await room_with(db, user, bob)
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    hub.subscribe_user(bob.id, f"chat:{foreign}")
+
+    await send_typing(bob_socket, foreign)
+    await send_typing(bob_socket, shared)
+
+    assert json.loads((await alice_socket.recv())["text"]) == started(shared, bob)
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
 @pytest.mark.parametrize(
     "frame",
     [
