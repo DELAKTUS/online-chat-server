@@ -1051,6 +1051,110 @@ describe("ChatPage reply", () => {
   });
 });
 
+describe("ChatPage drop", () => {
+  const ATTACHMENT = {
+    id: 51,
+    original_name: "specs.pdf",
+    size: 3,
+    mime: "application/pdf",
+    comment: null,
+  };
+  const PDF = new File(["pdf"], "specs.pdf", { type: "application/pdf" });
+  const filesDrag = (files: File[] = []) => ({ dataTransfer: { types: ["Files"], files } });
+  const overlay = () => screen.queryByText("Drop file to attach");
+  const heading = () => screen.findByRole("heading", { name: "# engineering-room" });
+  const ready = async () => {
+    await screen.findByPlaceholderText("Enter to send, Shift+Enter for a new line");
+    return heading();
+  };
+  const uploadCalls = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(
+        ([input]) =>
+          (input as Request).method === "POST" &&
+          new URL((input as Request).url).pathname === "/api/v1/attachments",
+      );
+
+  it("shows the overlay while a file drag is over the chat and hides it when the drag leaves", async () => {
+    renderChat(() => quiet);
+    const title = await ready();
+
+    fireEvent.dragEnter(title, filesDrag());
+    expect(overlay()).toBeTruthy();
+
+    fireEvent.dragLeave(title, filesDrag());
+    expect(overlay()).toBeNull();
+  });
+
+  it("keeps the overlay while the pointer crosses child elements", async () => {
+    renderChat(() => quiet);
+    const title = await ready();
+    const header = title.parentElement as HTMLElement;
+
+    fireEvent.dragEnter(header, filesDrag());
+    fireEvent.dragEnter(title, filesDrag());
+    fireEvent.dragLeave(header, filesDrag());
+    expect(overlay()).toBeTruthy();
+
+    fireEvent.dragLeave(title, filesDrag());
+    expect(overlay()).toBeNull();
+  });
+
+  it("shows nothing for a drag without files and does not accept it", async () => {
+    renderChat(() => quiet);
+    const title = await ready();
+    const text = { dataTransfer: { types: ["text/plain"], files: [] } };
+
+    fireEvent.dragEnter(title, text);
+
+    expect(overlay()).toBeNull();
+    expect(fireEvent.dragOver(title, text)).toBe(true);
+    expect(fireEvent.dragOver(title, filesDrag())).toBe(false);
+  });
+
+  it("uploads a single dropped file and hides the overlay", async () => {
+    renderChat(
+      () => quiet,
+      [CHAT],
+      undefined,
+      undefined,
+      undefined,
+      async () => jsonResponse(ATTACHMENT, 201),
+    );
+    const title = await ready();
+
+    fireEvent.dragEnter(title, filesDrag());
+    fireEvent.drop(title, filesDrag([PDF]));
+
+    await waitFor(() => expect(uploadCalls()).toHaveLength(1));
+    expect(overlay()).toBeNull();
+    expect(await screen.findByText("specs.pdf")).toBeTruthy();
+  });
+
+  it("refuses two dropped files with the one-file text and posts nothing", async () => {
+    renderChat(() => quiet);
+    const title = await ready();
+
+    fireEvent.drop(title, filesDrag([PDF, new File(["b"], "b.txt")]));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Attach one file per message");
+    expect(uploadCalls()).toHaveLength(0);
+  });
+
+  it("does nothing when the messages did not load and no composer is shown", async () => {
+    renderChat(() => new Promise(() => {}));
+    const title = await heading();
+    const root = (title.parentElement as HTMLElement).parentElement as HTMLElement;
+
+    fireEvent.dragEnter(root, filesDrag());
+    fireEvent.drop(root, filesDrag([PDF]));
+
+    expect(overlay()).toBeNull();
+    expect(uploadCalls()).toHaveLength(0);
+  });
+});
+
 describe("ChatPage edit", () => {
   const conversation = (query: URLSearchParams) =>
     query.has("after_seq")
@@ -1204,6 +1308,22 @@ describe("ChatPage edit", () => {
     await choose(/mine/, "Edit");
     expect(await screen.findByText("Editing message")).toBeTruthy();
     expect(screen.queryByText("Replying to: bob")).toBeNull();
+  });
+
+  it("turns dropping off while a message is edited", async () => {
+    renderChat(conversation);
+    await rowOf(/mine/);
+    await choose(/mine/, "Edit");
+    await screen.findByText("Editing message");
+    const drag = { dataTransfer: { types: ["Files"], files: [new File(["x"], "x.txt")] } };
+
+    fireEvent.dragEnter(input(), drag);
+    fireEvent.drop(input(), drag);
+
+    expect(screen.queryByText("Drop file to attach")).toBeNull();
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([request]) => (request as Request).method === "POST"),
+    ).toHaveLength(0);
   });
 });
 
