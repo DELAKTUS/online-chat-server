@@ -1,6 +1,8 @@
+import pytest
 import pytest_asyncio
 
 from app import policy
+from app.models.room import Room
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
@@ -112,3 +114,58 @@ async def test_only_a_non_owner_can_leave(db, user, bob):
 
     assert not policy.can_leave(room=room, user_id=user.id)
     assert policy.can_leave(room=room, user_id=bob.id)
+
+
+OWNER, ADMIN, MEMBER = 1, 2, 3
+OWNER_TEXT = "The owner cannot leave the room"
+ADMIN_TEXT = "Only the owner can ban an admin"
+
+
+@pytest.mark.parametrize(
+    ("actor_id", "target_id", "target_role", "refusal"),
+    [
+        (OWNER, OWNER, "admin", OWNER_TEXT),
+        (OWNER, ADMIN, "admin", None),
+        (OWNER, MEMBER, "member", None),
+        (ADMIN, OWNER, "admin", ADMIN_TEXT),
+        (ADMIN, ADMIN, "admin", ADMIN_TEXT),
+        (ADMIN, 4, "admin", ADMIN_TEXT),
+        (ADMIN, MEMBER, "member", None),
+    ],
+)
+def test_removal_refusal_follows_the_owner_and_admin_matrix(
+    actor_id, target_id, target_role, refusal
+):
+    room = Room(chat_id=1, owner_id=OWNER)
+
+    assert (
+        policy.removal_refusal(
+            room=room, actor_id=actor_id, target_id=target_id, target_role=target_role
+        )
+        == refusal
+    )
+
+
+async def test_is_room_admin_is_true_for_admins_only(db, user, bob):
+    chat_id = await make_room(db, user.id, "admins")
+    owner_row = await chat_member_repository.get(db, (chat_id, user.id))
+    await chat_member_repository.update(db, db_obj=owner_row, obj_in={"role": "admin"})
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": bob.id, "role": "member"}
+    )
+    await db.commit()
+
+    assert await policy.is_room_admin(db, chat_id=chat_id, user_id=user.id)
+    assert not await policy.is_room_admin(db, chat_id=chat_id, user_id=bob.id)
+    assert not await policy.is_room_admin(db, chat_id=chat_id + 1000, user_id=user.id)
+
+
+async def test_is_room_admin_is_false_in_a_dialog(db, user):
+    chat = await chat_repository.create(db, obj_in={"kind": "dm"})
+    chat_id = chat.id
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": user.id, "role": "admin"}
+    )
+    await db.commit()
+
+    assert not await policy.is_room_admin(db, chat_id=chat_id, user_id=user.id)
