@@ -1,8 +1,11 @@
+import struct
 import uuid
 
+import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
 
+from app.core.config import settings
 from app.models.attachment import Attachment
 from app.models.chat import Chat
 from app.models.message import Message
@@ -209,8 +212,8 @@ async def test_an_attachment_of_a_deleted_message_cannot_be_sent_again(
     assert (again.status_code, again.json()["detail"]) == (409, "Attachment already sent")
 
 
-async def send_upload(client, upload, chat_id: int) -> int:
-    uploaded = (await upload(client, chat_id)).json()
+async def send_upload(client, upload, chat_id: int, **file) -> int:
+    uploaded = (await upload(client, chat_id, **file)).json()
     response = await client.post(
         MESSAGES_URL.format(chat_id=chat_id), json=send_body(uploaded["id"])
     )
@@ -287,3 +290,154 @@ async def test_a_blob_missing_from_disk_answers_404(
     response = await signed_in_client.get(FILE_URL.format(attachment_id=attachment_id))
 
     assert (response.status_code, response.json()["detail"]) == (404, "Attachment not found")
+
+
+PAD = b"\0" * 64
+INLINE_UPLOADS = [
+    ("a.png", b"\x89PNG\r\n\x1a\n" + PAD, "image/png"),
+    ("a.jpg", b"\xff\xd8\xff\xe0" + PAD, "image/jpeg"),
+    ("a.gif", b"GIF89a" + PAD, "image/gif"),
+    ("a.webp", b"RIFF\0\0\0\0WEBP" + PAD, "image/webp"),
+]
+DOWNLOAD_ONLY_UPLOADS = [
+    ("a.bmp", b"BM" + b"\0" * 12 + struct.pack("<I", 40) + PAD, "image/bmp"),
+    ("a.tif", b"II*\0" + PAD, "image/tiff"),
+    ("a.ico", b"\0\0\1\0\1\0" + PAD, "image/x-icon"),
+    ("a.heic", struct.pack(">I", 24) + b"ftypheic\0\0\0\0mif1heic", "image/heic"),
+    ("a.avif", struct.pack(">I", 24) + b"ftypavif\0\0\0\0mif1avif", "image/avif"),
+    ("logo.svg", b"<svg/>", "image/svg+xml"),
+]
+
+
+async def upload_with_raw_name(client, chat_id: int, filename: str):
+    body = (
+        f'--B\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n{chat_id}\r\n'
+        f'--B\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+        "Content-Type: text/plain\r\n\r\nhi\r\n--B--\r\n"
+    ).encode()
+    return await client.post(
+        "/api/v1/attachments",
+        content=body,
+        headers={"content-type": "multipart/form-data; boundary=B"},
+    )
+
+
+async def attachment_count(db) -> int:
+    return await db.scalar(select(func.count()).select_from(Attachment))
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "mime", "disposition"),
+    [pytest.param(*row, "inline", id=row[0]) for row in INLINE_UPLOADS]
+    + [pytest.param(*row, "attachment", id=row[0]) for row in DOWNLOAD_ONLY_UPLOADS],
+)
+async def test_the_stored_type_follows_the_bytes_and_only_four_raster_types_are_inline(
+    signed_in_client, upload, chat_id, name, data, mime, disposition
+):
+    attachment_id = await send_upload(
+        signed_in_client,
+        upload,
+        chat_id,
+        name=name,
+        data=data,
+        content_type="application/octet-stream",
+    )
+
+    response = await signed_in_client.get(FILE_URL.format(attachment_id=attachment_id))
+
+    assert response.headers["content-type"] == mime
+    assert response.headers["content-disposition"].startswith(f"{disposition}; filename*=UTF-8''")
+
+
+async def test_an_image_of_exactly_three_mib_is_stored_as_png(signed_in_client, upload, chat_id):
+    data = b"\x89PNG\r\n\x1a\n" + b"\0" * (3145728 - 8)
+
+    uploaded = await upload(signed_in_client, chat_id, "edge.png", data, "image/png")
+
+    assert (uploaded.status_code, uploaded.json()["mime"], uploaded.json()["size"]) == (
+        201,
+        "image/png",
+        3145728,
+    )
+
+
+async def test_an_image_over_three_mib_answers_413_and_leaves_no_blob_and_no_row(
+    db, signed_in_client, upload, upload_dir, chat_id
+):
+    data = b"\x89PNG\r\n\x1a\n" + b"\0" * (3145729 - 8)
+
+    response = await upload(signed_in_client, chat_id, "big.png", data, "image/png")
+
+    assert (response.status_code, response.json()["detail"]) == (
+        413,
+        "big.png is an image larger than 3 MB",
+    )
+    assert not any(upload_dir.iterdir())
+    assert await attachment_count(db) == 0
+
+
+async def test_a_file_over_the_file_limit_answers_413_and_leaves_no_blob_and_no_row(
+    db, signed_in_client, upload, upload_dir, chat_id, monkeypatch
+):
+    monkeypatch.setattr(settings, "MAX_FILE_BYTES", 1024)
+
+    response = await upload(signed_in_client, chat_id, "huge.bin", b"a" * 1025)
+
+    assert (response.status_code, response.json()["detail"]) == (
+        413,
+        "huge.bin is larger than 20 MB",
+    )
+    assert not any(upload_dir.iterdir())
+    assert await attachment_count(db) == 0
+
+
+async def test_html_declared_as_png_is_stored_as_octet_stream_and_downloaded_as_attachment(
+    signed_in_client, upload, chat_id
+):
+    attachment_id = await send_upload(
+        signed_in_client,
+        upload,
+        chat_id,
+        name="page.html",
+        data=b"<html><script>alert(1)</script></html>",
+        content_type="image/png",
+    )
+
+    response = await signed_in_client.get(FILE_URL.format(attachment_id=attachment_id))
+
+    assert response.headers["content-type"] == "application/octet-stream"
+    assert response.headers["content-disposition"].startswith("attachment;")
+
+
+async def test_an_empty_file_is_accepted_with_size_zero(signed_in_client, upload, chat_id):
+    response = await upload(signed_in_client, chat_id, "empty.txt", b"")
+
+    assert (response.status_code, response.json()["size"]) == (201, 0)
+
+
+async def test_a_name_with_path_parts_and_control_characters_is_stored_cleaned(
+    signed_in_client, chat_id
+):
+    response = await upload_with_raw_name(signed_in_client, chat_id, "../evil\t.txt")
+
+    assert (response.status_code, response.json()["original_name"]) == (201, "evil.txt")
+
+
+async def test_a_non_ascii_name_with_spaces_quotes_and_semicolons_downloads_percent_encoded(
+    signed_in_client, bob_client, upload, shared_chats
+):
+    chat_id = shared_chats[0]
+    uploaded = (
+        await upload_with_raw_name(signed_in_client, chat_id, 'résumé 1;\\"x\\".pdf')
+    ).json()
+    await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=send_body(uploaded["id"])
+    )
+
+    response = await bob_client.get(FILE_URL.format(attachment_id=uploaded["id"]))
+
+    assert uploaded["original_name"] == 'résumé 1;"x".pdf'
+    assert (
+        response.headers["content-disposition"]
+        == "attachment; filename*=UTF-8''r%C3%A9sum%C3%A9%201%3B%22x%22.pdf"
+    )
