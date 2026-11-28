@@ -1,7 +1,10 @@
+import asyncio
 import json
 
 import pytest
+from sqlalchemy.exc import SQLAlchemyError
 
+from app import policy
 from app.core.config import settings
 from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
@@ -136,5 +139,32 @@ async def test_malformed_frames_are_ignored_and_the_socket_stays_open(
     await send_typing(alice_socket, chat_id)
 
     assert json.loads((await bob_socket.recv())["text"]) == started(chat_id, user)
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
+async def test_typing_database_failure_keeps_the_socket_open(
+    db, user, bob, bob_client, signed_in_client, ws_connect, monkeypatch, caplog
+):
+    chat_id = await room_with(db, user, bob)
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    can_post = policy.can_post
+    failed = asyncio.Event()
+
+    async def flaky_can_post(*args, **kwargs):
+        if not failed.is_set():
+            failed.set()
+            raise SQLAlchemyError("temporary failure")
+        return await can_post(*args, **kwargs)
+
+    monkeypatch.setattr(policy, "can_post", flaky_can_post)
+    await send_typing(alice_socket, chat_id)
+    await asyncio.wait_for(failed.wait(), 1)
+    hub.typing_relayed[(user.id, chat_id)] -= settings.TYPING_RELAY_INTERVAL_SECONDS + 1
+    await send_typing(alice_socket, chat_id)
+
+    assert json.loads((await bob_socket.recv())["text"]) == started(chat_id, user)
+    assert "Typing eligibility check failed" in caplog.text
     await alice_socket.disconnect()
     await bob_socket.disconnect()

@@ -2,10 +2,12 @@ import json
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.models.chat_member import ChatMember
 from app.realtime.hub import hub
 from app.schemas.message import MAX_SEQ
+from app.services.chat import chat_service
 from tests.test_realtime.test_typing import open_socket, room_with
 
 
@@ -122,3 +124,49 @@ async def test_malformed_read_frames_are_ignored_and_the_socket_stays_open(
 
     assert json.loads((await socket.recv())["text"]) == read_state(chat_id, 1, 0)
     await socket.disconnect()
+
+
+async def test_read_retries_a_transient_database_failure(
+    db, user, signed_in_client, ws_connect, add_message, monkeypatch
+):
+    chat_id = await room_with(db, user)
+    await add_message(chat_id, None)
+    socket = await open_socket(ws_connect, signed_in_client)
+    mark_read = chat_service.mark_read
+    calls = 0
+
+    async def flaky_mark_read(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise SQLAlchemyError("temporary failure")
+        await mark_read(*args, **kwargs)
+
+    monkeypatch.setattr(chat_service, "mark_read", flaky_mark_read)
+    await send_read(socket, chat_id, 1)
+
+    assert json.loads((await socket.recv())["text"]) == read_state(chat_id, 1, 0)
+    assert calls == 2
+    await socket.disconnect()
+
+
+async def test_read_closes_after_a_persistent_database_failure(
+    db, user, signed_in_client, ws_connect, add_message, monkeypatch, caplog
+):
+    chat_id = await room_with(db, user)
+    await add_message(chat_id, None)
+    socket = await open_socket(ws_connect, signed_in_client)
+    calls = 0
+
+    async def broken_mark_read(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        raise SQLAlchemyError("persistent failure")
+
+    monkeypatch.setattr(chat_service, "mark_read", broken_mark_read)
+    await send_read(socket, chat_id, 1)
+
+    assert (await socket.recv()) == {"type": "websocket.close", "code": 1011, "reason": ""}
+    assert calls == 2
+    assert "Read cursor update failed; closing socket" in caplog.text
+    await socket.task

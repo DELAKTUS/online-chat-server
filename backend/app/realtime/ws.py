@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket
 from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import policy
 from app.core.config import settings
@@ -68,13 +69,25 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 continue
             if isinstance(message, Read):
                 if f"chat:{message.read.chat_id}" in connection.topics:
-                    async with SessionLocal() as db:
-                        await chat_service.mark_read(
-                            db,
-                            user_id=connection.user_id,
-                            chat_id=message.read.chat_id,
-                            seq=message.read.seq,
-                        )
+                    read_failed = False
+                    for attempt in range(2):
+                        try:
+                            async with SessionLocal() as db:
+                                await chat_service.mark_read(
+                                    db,
+                                    user_id=connection.user_id,
+                                    chat_id=message.read.chat_id,
+                                    seq=message.read.seq,
+                                )
+                        except SQLAlchemyError:
+                            if attempt == 0:
+                                continue
+                            logger.exception("Read cursor update failed; closing socket")
+                            await websocket.close(code=1011)
+                            read_failed = True
+                        break
+                    if read_failed:
+                        break
                 continue
             chat_id = message.typing.chat_id
             if f"chat:{chat_id}" not in connection.topics:
@@ -84,9 +97,13 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
             if last is not None and now - last < settings.TYPING_RELAY_INTERVAL_SECONDS:
                 continue
             hub.typing_relayed[(connection.user_id, chat_id)] = now
-            async with SessionLocal() as db:
-                if not await policy.can_post(db, user_id=connection.user_id, chat_id=chat_id):
-                    continue
+            try:
+                async with SessionLocal() as db:
+                    if not await policy.can_post(db, user_id=connection.user_id, chat_id=chat_id):
+                        continue
+            except SQLAlchemyError:
+                logger.warning("Typing eligibility check failed", exc_info=True)
+                continue
             hub.publish(
                 f"chat:{chat_id}",
                 TypingStarted(
