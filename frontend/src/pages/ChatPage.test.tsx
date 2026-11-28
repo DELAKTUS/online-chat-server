@@ -74,6 +74,9 @@ function renderChat(
   remove: Remove = () => {
     throw new Error("unexpected DELETE");
   },
+  upload: Post = () => {
+    throw new Error("unexpected upload");
+  },
 ) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { url } = input as Request;
@@ -81,6 +84,8 @@ function renderChat(
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
     if (pathname === "/api/v1/chats/8/messages") return jsonResponse(quiet, 200);
+    if (pathname === "/api/v1/attachments" && (input as Request).method === "POST")
+      return upload(input as Request);
     if ((input as Request).method === "DELETE" && pathname.startsWith("/api/v1/chats/7/messages/"))
       return remove(input as Request);
     if ((input as Request).method === "PATCH" && pathname.startsWith("/api/v1/chats/7/messages/"))
@@ -147,6 +152,7 @@ beforeEach(() => {
     deleted: {},
     status: "open",
     openChatId: null,
+    typing: {},
   });
   HTMLElement.prototype.scrollBy = vi.fn();
   vi.mocked(sendFrame).mockClear();
@@ -786,6 +792,111 @@ describe("ChatPage sending", () => {
 
     expect(row.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(row.closest("[data-virtuoso-scroller]")?.contains(field)).toBe(false);
+  });
+});
+
+describe("ChatPage attachments", () => {
+  const ATTACHMENT = {
+    id: 51,
+    original_name: "specs.pdf",
+    size: 2048,
+    mime: "application/pdf",
+    comment: null,
+  };
+  const pick = () =>
+    fireEvent.change(screen.getByLabelText("Attach file"), {
+      target: { files: [new File(["pdf"], "specs.pdf", { type: "application/pdf" })] },
+    });
+  const sentRequests = () => vi.mocked(fetch).mock.calls.map(([input]) => input as Request);
+  const uploadRequest = () =>
+    sentRequests().find(
+      (request) =>
+        request.method === "POST" && new URL(request.url).pathname === "/api/v1/attachments",
+    );
+  const messagePost = () =>
+    sentRequest(
+      sentRequests().findIndex(
+        (request) =>
+          request.method === "POST" && new URL(request.url).pathname === "/api/v1/chats/7/messages",
+      ),
+    );
+  const sendButton = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
+
+  it("uploads from Attach, sends the attachment with a comment and no text, and shows the file box", async () => {
+    let answerUpload: (response: Response) => void = () => {};
+    renderChat(
+      () => quiet,
+      [CHAT],
+      async (request) => {
+        const { client_msg_id } = await request.clone().json();
+        return jsonResponse(
+          {
+            ...message(1, "", at("09:30"), "alice"),
+            client_msg_id,
+            attachment: { ...ATTACHMENT, comment: "latest" },
+          },
+          201,
+        );
+      },
+      undefined,
+      undefined,
+      () => new Promise((resolve) => (answerUpload = resolve)),
+    );
+    await screen.findByRole("heading", { name: "# engineering-room" });
+
+    pick();
+
+    expect(await screen.findByText("Uploading…")).toBeTruthy();
+    expect(screen.getByText("specs.pdf")).toBeTruthy();
+    expect(screen.getByText("3 B")).toBeTruthy();
+    expect(uploadRequest()?.headers.get("content-type")).toMatch(/^multipart\/form-data/);
+    expect(sendButton().disabled).toBe(true);
+    answerUpload(jsonResponse(ATTACHMENT, 201));
+    await waitFor(() => expect(screen.queryByText("Uploading…")).toBeNull());
+    fireEvent.change(screen.getByPlaceholderText("Comment (optional)"), {
+      target: { value: "latest" },
+    });
+    expect(sendButton().disabled).toBe(false);
+    fireEvent.click(sendButton());
+
+    await waitFor(() => expect(screen.queryByPlaceholderText("Comment (optional)")).toBeNull());
+    const { body } = await messagePost();
+    expect(body).toMatchObject({ text: "", attachment_id: 51, comment: "latest" });
+    expect((await screen.findByText("Download")).getAttribute("href")).toBe(
+      "/api/v1/attachments/51/file",
+    );
+    expect(screen.getByText("comment: latest")).toBeTruthy();
+  });
+
+  it("stacks the typing line, the reconnecting bar, the chip and the bar", async () => {
+    useChatStore.setState({
+      status: "reconnecting",
+      typing: { 7: [{ user_id: 2, username: "bob", expiresAt: Date.now() + 60000 }] },
+    });
+    renderChat(
+      () => quiet,
+      [CHAT],
+      undefined,
+      undefined,
+      undefined,
+      () => new Promise(() => {}),
+    );
+    await screen.findByRole("heading", { name: "# engineering-room" });
+
+    pick();
+
+    const stack = [
+      await screen.findByText("bob is typing…"),
+      screen.getByText("Reconnecting…"),
+      screen.getByText("Uploading…"),
+      screen.getByPlaceholderText("Comment (optional)"),
+      screen.getByRole("button", { name: "Attach" }),
+    ];
+    stack.slice(1).forEach((below, index) => {
+      expect(stack[index].compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
   });
 });
 

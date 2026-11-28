@@ -17,6 +17,7 @@ import {
 } from "../chats/messages";
 import { clearUnread } from "../chats/unread";
 import { useChats } from "../chats/useChats";
+import { useUpload } from "../chats/useUpload";
 import Composer, { type ComposerTarget } from "../components/Composer";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MessageList from "../components/MessageList";
@@ -48,6 +49,7 @@ export default function ChatPage() {
   const socketOpen = useChatStore((state) => state.status === "open");
   const [visible, setVisible] = useState(document.visibilityState === "visible");
 
+  const upload = useUpload(chatId);
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [targetChatId, setTargetChatId] = useState(chatId);
@@ -85,12 +87,18 @@ export default function ChatPage() {
     },
   });
 
-  async function post({ client_msg_id, text, reply_to_seq }: PendingMessage) {
+  async function post({
+    client_msg_id,
+    text,
+    reply_to_seq,
+    attachment_id,
+    comment,
+  }: PendingMessage) {
     const { setPendingStatus } = useChatStore.getState();
     try {
       const { data, response } = await client.POST("/api/v1/chats/{chat_id}/messages", {
         params: { path: { chat_id: chatId } },
-        body: { text, client_msg_id, reply_to_seq },
+        body: { text, client_msg_id, reply_to_seq, attachment_id, comment },
       });
       if (data) mergeIntoCache(queryClient, chatId, [data]);
       else if (response.status === 409) {
@@ -108,6 +116,7 @@ export default function ChatPage() {
       text,
       reply_to_seq: target?.seq ?? null,
       status: "sending",
+      ...upload.take(),
     };
     useChatStore.getState().addPending(chatId, message);
     setTarget(null);
@@ -221,6 +230,7 @@ export default function ChatPage() {
             key={`composer-${chatId}`}
             onSend={send}
             onSave={save}
+            upload={upload}
             target={target}
             onCancelTarget={() => setTarget(null)}
             onTyping={() => sendTyping(chatId)}

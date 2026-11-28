@@ -4,6 +4,8 @@ export type PendingMessage = {
   client_msg_id: string;
   text: string;
   reply_to_seq: number | null;
+  attachment_id?: number;
+  comment?: string;
   status: "sending" | "failed";
 };
 

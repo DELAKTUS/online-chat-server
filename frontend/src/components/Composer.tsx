@@ -1,9 +1,17 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../api/errors";
+import type { Upload } from "../chats/useUpload";
+import { formatSize } from "./AttachmentView";
 
 const MAX_BYTES = 3072;
 const TYPING_SEND_MS = 3000;
 const encoder = new TextEncoder();
+
+const isSendKey = (event: KeyboardEvent) =>
+  event.key === "Enter" &&
+  !event.shiftKey &&
+  !event.nativeEvent.isComposing &&
+  event.keyCode !== 229;
 
 export type ComposerTarget =
   | { kind: "reply"; seq: number; name: string }
@@ -15,23 +23,29 @@ export default function Composer({
   target,
   onCancelTarget,
   onTyping,
+  upload,
 }: {
   onSend: (text: string) => void;
   onSave: (text: string) => Promise<void>;
   target: ComposerTarget | null;
   onCancelTarget: () => void;
   onTyping?: () => void;
+  upload: Upload;
 }) {
   const [text, setText] = useState("");
   const [draft, setDraft] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [seenTarget, setSeenTarget] = useState<ComposerTarget | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
   const editing = target?.kind === "edit";
   const bytes = encoder.encode(text).length;
   const tooLong = bytes > MAX_BYTES;
-  const canSend = text.trim() !== "" && !tooLong;
+  const uploading = upload.pending !== null && upload.pending.attachment === null;
+  const attached = upload.pending?.attachment != null;
+  const canSend =
+    !tooLong && (editing ? text.trim() !== "" : !uploading && (text.trim() !== "" || attached));
 
   if (target !== seenTarget) {
     setSeenTarget(target);
@@ -57,18 +71,19 @@ export default function Composer({
     setText("");
   }
 
+  function onPick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void upload.attach(file);
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Escape" && target && !event.nativeEvent.isComposing) {
       event.preventDefault();
       onCancelTarget();
       return;
     }
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing &&
-      event.keyCode !== 229
-    ) {
+    if (isSendKey(event)) {
       event.preventDefault();
       send();
     }
@@ -76,42 +91,75 @@ export default function Composer({
 
   return (
     <div className="border-t border-line px-3 py-2">
-      {target && (
-        <div className="mb-1 flex items-center gap-2 text-sm">
-          <span>{editing ? "Editing message" : `Replying to: ${target.name}`}</span>
-          <button
-            type="button"
-            aria-label={editing ? "Cancel edit" : "Cancel reply"}
-            onClick={onCancelTarget}
-          >
-            ×
-          </button>
+      {!editing && upload.pending && (
+        <div className="mb-1">
+          <div className="flex items-center gap-2 text-sm">
+            <span>{upload.pending.file.name}</span>
+            <span>{formatSize(upload.pending.file.size)}</span>
+            {uploading && <span>Uploading…</span>}
+          </div>
+          <input
+            className="w-full border border-line px-2 py-1"
+            placeholder="Comment (optional)"
+            value={upload.pending.comment}
+            onChange={(event) => upload.setComment(event.target.value)}
+            onKeyDown={(event) => {
+              if (isSendKey(event)) {
+                event.preventDefault();
+                send();
+              }
+            }}
+          />
         </div>
       )}
       <div className="flex items-end gap-2">
-        <textarea
-          ref={field}
-          className="flex-1 border border-line px-2 py-1"
-          rows={2}
-          value={text}
-          placeholder="Enter to send, Shift+Enter for a new line"
-          onChange={(event) => {
-            setText(event.target.value);
-            setSaveError(null);
-            if (
-              !editing &&
-              event.target.value.trim() !== "" &&
-              Date.now() - lastTyping.current >= TYPING_SEND_MS
-            ) {
-              lastTyping.current = Date.now();
-              onTyping?.();
-            }
-          }}
-          onKeyDown={onKeyDown}
-        />
-        <button type="button" onClick={send} disabled={!canSend}>
-          {editing ? "Save" : "Send"}
-        </button>
+        <div className="flex items-center gap-2 text-sm">
+          <input ref={picker} type="file" hidden aria-label="Attach file" onChange={onPick} />
+          <button
+            type="button"
+            disabled={editing || upload.pending !== null}
+            onClick={() => picker.current?.click()}
+          >
+            Attach
+          </button>
+          {target && (
+            <>
+              <span>{editing ? "Editing message" : `Replying to: ${target.name}`}</span>
+              <button
+                type="button"
+                aria-label={editing ? "Cancel edit" : "Cancel reply"}
+                onClick={onCancelTarget}
+              >
+                ×
+              </button>
+            </>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col items-end gap-1">
+          <textarea
+            ref={field}
+            className="w-full border border-line px-2 py-1"
+            rows={2}
+            value={text}
+            placeholder="Enter to send, Shift+Enter for a new line"
+            onChange={(event) => {
+              setText(event.target.value);
+              setSaveError(null);
+              if (
+                !editing &&
+                event.target.value.trim() !== "" &&
+                Date.now() - lastTyping.current >= TYPING_SEND_MS
+              ) {
+                lastTyping.current = Date.now();
+                onTyping?.();
+              }
+            }}
+            onKeyDown={onKeyDown}
+          />
+          <button type="button" onClick={send} disabled={!canSend}>
+            {editing ? "Save" : "Send"}
+          </button>
+        </div>
       </div>
       {bytes > MAX_BYTES * 0.9 && (
         <p className={tooLong ? "text-sm text-red-600" : "text-sm"}>
@@ -120,6 +168,11 @@ export default function Composer({
       )}
       {tooLong && <p className="text-sm text-red-600">Message is too long (max 3 KB)</p>}
       {saveError && <p className="text-sm text-red-600">{saveError}</p>}
+      {upload.error && (
+        <p role="alert" className="text-sm text-red-600">
+          {upload.error}
+        </p>
+      )}
     </div>
   );
 }

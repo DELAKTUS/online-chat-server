@@ -1,12 +1,23 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Upload } from "../chats/useUpload";
 import Composer, { type ComposerTarget } from "./Composer";
 
 const PLACEHOLDER = "Enter to send, Shift+Enter for a new line";
 
+const idleUpload = (overrides: Partial<Upload> = {}): Upload => ({
+  pending: null,
+  error: null,
+  attach: vi.fn().mockResolvedValue(undefined),
+  setComment: vi.fn(),
+  take: vi.fn(),
+  ...overrides,
+});
+
 function setup(
   target: ComposerTarget | null = null,
   onSave = vi.fn().mockResolvedValue(undefined),
+  upload: Upload = idleUpload(),
 ) {
   const onSend = vi.fn();
   const onCancelTarget = vi.fn();
@@ -18,6 +29,7 @@ function setup(
       target={target}
       onCancelTarget={onCancelTarget}
       onTyping={onTyping}
+      upload={upload}
     />,
   );
   const retarget = (next: ComposerTarget | null) =>
@@ -28,6 +40,7 @@ function setup(
         target={next}
         onCancelTarget={onCancelTarget}
         onTyping={onTyping}
+        upload={upload}
       />,
     );
   const field = screen.getByPlaceholderText(PLACEHOLDER) as HTMLTextAreaElement;

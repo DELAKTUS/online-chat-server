@@ -1,0 +1,66 @@
+import { useEffect, useRef, useState } from "react";
+import { client } from "../api/client";
+import { errorMessage } from "../api/errors";
+import type { components } from "../api/schema";
+
+type Attachment = components["schemas"]["Attachment"];
+
+export type PendingUpload = { file: File; attachment: Attachment | null; comment: string };
+
+export type Upload = {
+  pending: PendingUpload | null;
+  error: string | null;
+  attach: (file: File) => Promise<void>;
+  setComment: (comment: string) => void;
+  take: () => { attachment_id: number; comment: string } | null;
+};
+
+export function useUpload(chatId: number): Upload {
+  const [pending, setPending] = useState<PendingUpload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => () => controller.current?.abort(), []);
+
+  async function attach(file: File) {
+    const abort = new AbortController();
+    controller.current = abort;
+    setError(null);
+    setPending({ file, attachment: null, comment: "" });
+    const form = new FormData();
+    form.append("chat_id", String(chatId));
+    form.append("file", file);
+    try {
+      const { data, error: failure } = await client.POST("/api/v1/attachments", {
+        body: { chat_id: chatId, file: file.name },
+        bodySerializer: () => form,
+        signal: abort.signal,
+      });
+      if (abort.signal.aborted) return;
+      if (data) {
+        setPending((current) => current && { ...current, attachment: data });
+        return;
+      }
+      setPending(null);
+      setError(errorMessage(failure));
+    } catch (thrown) {
+      if (abort.signal.aborted) return;
+      setPending(null);
+      setError(errorMessage(thrown));
+    }
+  }
+
+  function setComment(comment: string) {
+    setPending((current) => current && { ...current, comment });
+  }
+
+  function take() {
+    setError(null);
+    if (!pending?.attachment) return null;
+    const taken = { attachment_id: pending.attachment.id, comment: pending.comment };
+    setPending(null);
+    return taken;
+  }
+
+  return { pending, error, attach, setComment, take };
+}
