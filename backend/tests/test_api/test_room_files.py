@@ -2,10 +2,14 @@ import logging
 import pathlib
 import uuid
 
+import pytest
 from sqlalchemy import select
 
 from app.models.attachment import Attachment
 from tests.test_api.test_room_membership import ROOMS_URL, make_room
+from tests.test_api.test_room_moderation import join_as, member_url
+
+FILE_URL = "/api/v1/attachments/{attachment_id}/file"
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 
@@ -78,3 +82,64 @@ async def test_a_blob_that_fails_to_unlink_is_logged_and_the_others_are_still_re
     assert stuck in caplog.text
     assert await keys_of(db, chat_id) == set()
     assert [path.name for path in upload_dir.iterdir()] == [stuck]
+
+
+@pytest.mark.parametrize("cause", ["banned", "removed"])
+async def test_a_user_who_loses_the_room_gets_403_on_its_files_at_once_and_nothing_is_cached(
+    db, bob, signed_in_client, bob_client, upload, cause
+):
+    chat_id = await make_room(signed_in_client, "general")
+    await join_as(db, bob_client, chat_id, bob.id)
+    attachment_id, _ = await send_with_file(
+        signed_in_client, upload, chat_id, "photo.png", PNG, "image/png"
+    )
+    url = FILE_URL.format(attachment_id=attachment_id)
+
+    before = await bob_client.get(url)
+    assert before.status_code == 200
+    assert {"private", "no-cache"} <= {
+        part.strip() for part in before.headers["cache-control"].split(",")
+    }
+    assert (await signed_in_client.delete(member_url(chat_id, bob.id, cause))).status_code == 204
+
+    assert (await bob_client.get(url)).status_code == 403
+    assert (await signed_in_client.get(url)).status_code == 200
+
+
+async def test_the_file_of_a_deleted_room_answers_404(
+    db, bob, signed_in_client, bob_client, upload
+):
+    chat_id = await make_room(signed_in_client, "general")
+    await join_as(db, bob_client, chat_id, bob.id)
+    attachment_id, _ = await send_with_file(
+        signed_in_client, upload, chat_id, "report.pdf", b"%PDF", "application/pdf"
+    )
+    url = FILE_URL.format(attachment_id=attachment_id)
+    assert (await bob_client.get(url)).status_code == 200
+
+    assert (await signed_in_client.delete(f"{ROOMS_URL}{chat_id}")).status_code == 204
+
+    for client in (signed_in_client, bob_client):
+        assert (await client.get(url)).status_code == 404
+
+
+async def test_an_admin_deleting_a_members_message_keeps_the_file_row_and_blob_and_hides_the_file(
+    db, bob, dave, signed_in_client, bob_client, dave_client, upload, upload_dir
+):
+    chat_id = await make_room(signed_in_client, "general")
+    await join_as(db, bob_client, chat_id, bob.id)
+    await join_as(db, dave_client, chat_id, dave.id, "admin")
+    attachment_id, seq = await send_with_file(
+        bob_client, upload, chat_id, "report.pdf", b"%PDF", "application/pdf"
+    )
+    url = FILE_URL.format(attachment_id=attachment_id)
+    assert (await dave_client.get(url)).status_code == 200
+
+    deleted = await dave_client.delete(f"/api/v1/chats/{chat_id}/messages/{seq}")
+
+    assert deleted.status_code == 204
+    row = await db.scalar(select(Attachment).where(Attachment.id == attachment_id))
+    assert (row.message_seq, row.sent_at is not None) == (None, True)
+    assert (upload_dir / str(row.storage_key)).read_bytes() == b"%PDF"
+    for client in (signed_in_client, bob_client, dave_client):
+        assert (await client.get(url)).status_code == 404
