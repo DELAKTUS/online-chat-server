@@ -8,19 +8,19 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { messagesKey } from "../chats/messages";
 import { useChats } from "../chats/useChats";
+import { usePresenceStore } from "../state/presenceStore";
 import ConfirmDialog from "./ConfirmDialog";
+import PresenceMarker from "./PresenceMarker";
 
 type Member = components["schemas"]["Member"];
 
 const byUsername = (a: Member, b: Member) =>
   a.username.localeCompare(b.username, undefined, { sensitivity: "base" });
 
-const MemberRow = ({ member }: { member: Member }) => (
-  <div className="flex gap-1">
-    <span className="w-3" aria-hidden="true" />
-    {member.username}
-  </div>
-);
+function MemberRow({ member }: { member: Member }) {
+  const status = usePresenceStore((state) => state.byUser[member.user_id] ?? "offline");
+  return <PresenceMarker name={member.username} status={status} />;
+}
 
 function LeaveRoom({ chatId, name }: { chatId: number; name: string }) {
   const queryClient = useQueryClient();

@@ -27,7 +27,11 @@ export default function CreateRoomDialog() {
     onSuccess: (room) => {
       queryClient.setQueryData<components["schemas"]["ChatListItem"][]>(
         ["chat-list"],
-        (items) => items && [...items, { chat_id: room.chat_id, kind: "room", room }],
+        (items) =>
+          items && [
+            ...items,
+            { chat_id: room.chat_id, kind: "room", room, last_read_seq: 0, unread_count: 0 },
+          ],
       );
       setOpen(false);
       setName("");

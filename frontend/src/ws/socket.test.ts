@@ -270,13 +270,27 @@ describe("startSocket", () => {
   });
 });
 
+describe("activity report", () => {
+  const firstFrame = () => JSON.parse(connected().sent[0]);
+
+  it("is the first frame on open, with idle_ms near zero for a visible page", () => {
+    expect(firstFrame()).toEqual({ type: "activity", activity: { idle_ms: 0 } });
+  });
+
+  it("reports the idle cap for a page loaded hidden", () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+
+    expect(firstFrame()).toEqual({ type: "activity", activity: { idle_ms: 61000 } });
+  });
+});
+
 describe("sendTyping", () => {
   it("sends one typing frame for the chat once the socket is open", () => {
     const ws = connected();
 
     sendTyping(5);
 
-    expect(ws.sent.map((frame) => JSON.parse(frame))).toEqual([
+    expect(ws.sent.map((frame) => JSON.parse(frame)).slice(1)).toEqual([
       { type: "typing", typing: { chat_id: 5 } },
     ]);
   });
@@ -290,6 +304,6 @@ describe("sendTyping", () => {
     stopSocket();
     sendTyping(5);
 
-    expect(ws.sent).toEqual([]);
+    expect(ws.sent.map((frame) => JSON.parse(frame).type)).toEqual(["activity"]);
   });
 });

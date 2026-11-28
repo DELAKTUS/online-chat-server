@@ -159,6 +159,23 @@ export interface paths {
         patch: operations["edit_message_api_v1_chats__chat_id__messages__seq__patch"];
         trace?: never;
     };
+    "/api/v1/presence/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Presence */
+        get: operations["get_presence_api_v1_presence__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/": {
         parameters: {
             query?: never;
@@ -330,6 +347,10 @@ export interface components {
             chat_id: number;
             kind: components["schemas"]["ChatKind"];
             room: components["schemas"]["Room"];
+            /** Last Read Seq */
+            last_read_seq: number;
+            /** Unread Count */
+            unread_count: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -484,6 +505,11 @@ export interface components {
             /** Inbox Url */
             inbox_url: string | null;
         };
+        /**
+         * PresenceStatus
+         * @enum {string}
+         */
+        PresenceStatus: "online" | "afk" | "offline";
         /** Room */
         Room: {
             /** Chat Id */
@@ -560,6 +586,12 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /** UserPresence */
+        UserPresence: {
+            /** User Id */
+            user_id: number;
+            status: components["schemas"]["PresenceStatus"];
         };
         /** UserRef */
         UserRef: {
@@ -656,6 +688,33 @@ export interface components {
             type: "message.updated";
             message: components["schemas"]["Message"];
         };
+        /** PresenceChanged */
+        PresenceChanged: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "presence.changed";
+            presence: components["schemas"]["UserPresence"];
+        };
+        /** ReadState */
+        ReadState: {
+            /** Chat Id */
+            chat_id: number;
+            /** Last Read Seq */
+            last_read_seq: number;
+            /** Unread Count */
+            unread_count: number;
+        };
+        /** ReadStateUpdated */
+        ReadStateUpdated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "read_state.updated";
+            read_state: components["schemas"]["ReadState"];
+        };
         /** TypingSignal */
         TypingSignal: {
             /** Chat Id */
@@ -674,7 +733,37 @@ export interface components {
             type: "typing.started";
             typing: components["schemas"]["TypingSignal"];
         };
-        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"];
+        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"];
+        /** Activity */
+        Activity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "activity";
+            activity: components["schemas"]["ActivityReport"];
+        };
+        /** ActivityReport */
+        ActivityReport: {
+            /** Idle Ms */
+            idle_ms: number;
+        };
+        /** Read */
+        Read: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "read";
+            read: components["schemas"]["ReadTarget"];
+        };
+        /** ReadTarget */
+        ReadTarget: {
+            /** Chat Id */
+            chat_id: number;
+            /** Seq */
+            seq: number;
+        };
         /** Typing */
         Typing: {
             /**
@@ -689,7 +778,7 @@ export interface components {
             /** Chat Id */
             chat_id: number;
         };
-        ClientMessage: components["schemas"]["Typing"];
+        ClientMessage: components["schemas"]["Typing"] | components["schemas"]["Activity"] | components["schemas"]["Read"];
     };
     responses: never;
     parameters: never;
@@ -1030,6 +1119,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_presence_api_v1_presence__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPresence"][];
                 };
             };
         };

@@ -1,8 +1,11 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { usePresenceStore } from "../state/presenceStore";
+import { FakeWebSocket } from "../test-setup";
 import { jsonResponse, renderAt } from "../test-utils";
+import { startSocket, stopSocket } from "../ws/socket";
 import AppLayout from "./AppLayout";
 import RightPanel from "./RightPanel";
 
@@ -106,7 +109,12 @@ const adminNames = () =>
     .getAllByRole("listitem")
     .map((item) => item.textContent);
 
-const memberRows = () => within(screen.getByTestId("members-list")).getAllByText(/\S/);
+const memberRows = () =>
+  Array.from(screen.getByTestId("members-list").querySelectorAll("[data-index]"));
+
+beforeEach(() => {
+  usePresenceStore.setState({ byUser: {} });
+});
 
 describe("RightPanel", () => {
   it("shows room info, owner, admins and the sorted members", async () => {
@@ -117,8 +125,13 @@ describe("RightPanel", () => {
     expect(screen.getByText("Public room")).toBeTruthy();
     expect(screen.getByText("Owner: alice")).toBeTruthy();
     expect(screen.getByText("Admins")).toBeTruthy();
-    expect(adminNames()).toEqual(["alice", "bob"]);
-    expect(memberRows().map((row) => row.textContent)).toEqual(["alice", "bob", "carl", "Zed"]);
+    expect(adminNames()).toEqual(["○ alice (offline)", "○ bob (offline)"]);
+    expect(memberRows().map((row) => row.textContent)).toEqual([
+      "○ alice (offline)",
+      "○ bob (offline)",
+      "○ carl (offline)",
+      "○ Zed (offline)",
+    ]);
   });
 
   it("labels a private room", async () => {
@@ -131,7 +144,7 @@ describe("RightPanel", () => {
     renderPanel([member(1, "alice", "owner")]);
 
     expect(await screen.findByText("Members (1)")).toBeTruthy();
-    expect(adminNames()).toEqual(["alice"]);
+    expect(adminNames()).toEqual(["○ alice (offline)"]);
   });
 
   it("virtualises a thousand members", async () => {
@@ -148,7 +161,36 @@ describe("RightPanel", () => {
     expect(await screen.findByText("Members (1000)")).toBeTruthy();
     const rows = memberRows();
     expect(rows.length).toBeLessThan(100);
-    expect(rows[0].textContent).toBe("user0000");
+    expect(rows[0].textContent).toBe("○ user0000 (offline)");
+  });
+
+  it("reports activity on open and repaints member rows from presence.changed", async () => {
+    const queryClient = renderPanel(MEMBERS);
+    await screen.findByText("Members (4)");
+    startSocket(queryClient, 1);
+    onTestFinished(stopSocket);
+    const ws = FakeWebSocket.instances[0];
+    ws.open();
+
+    const first = JSON.parse(ws.sent[0]);
+    expect(first.type).toBe("activity");
+    expect(first.activity.idle_ms).toBeLessThanOrEqual(61000);
+    expect(typeof first.activity.idle_ms).toBe("number");
+
+    act(() => {
+      ws.receive({ type: "presence.changed", presence: { user_id: 3, status: "afk" } });
+      ws.receive({ type: "presence.changed", presence: { user_id: 4, status: "online" } });
+    });
+
+    expect(memberRows().map((row) => row.textContent)).toEqual([
+      "○ alice (offline)",
+      "○ bob (offline)",
+      "◐ carl (AFK)",
+      "● Zed online",
+    ]);
+    const zed = memberRows()[3];
+    expect(zed.querySelector("[aria-hidden]")?.textContent).toBe("●");
+    expect(zed.querySelector(".sr-only")?.textContent).toBe(" online");
   });
 
   it("is mounted by the layout on chat routes only", async () => {

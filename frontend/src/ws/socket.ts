@@ -3,6 +3,7 @@ import { client } from "../api/client";
 import type { components } from "../api/schema";
 import { type MessagesCache, messagesKey, rereadMessages, resyncMessages } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
+import { reportActivity, startActivity, stopActivity } from "./activity";
 import { handleServerEvent } from "./events";
 
 let session: { queryClient: QueryClient; userId: number } | null = null;
@@ -58,6 +59,7 @@ function connect() {
   ws.onopen = () => {
     attempts = 0;
     useChatStore.getState().setStatus("open");
+    reportActivity();
     resyncOpenChats(queryClient);
   };
   ws.onmessage = (message) => handleServerEvent(queryClient, JSON.parse(message.data), userId);
@@ -88,20 +90,22 @@ export function startSocket(queryClient: QueryClient, userId: number) {
   useChatStore.getState().setStatus("connecting");
   window.addEventListener("online", onOnline);
   document.addEventListener("visibilitychange", onVisible);
+  startActivity(sendFrame);
   connect();
 }
 
-export function sendTyping(chatId: number) {
+export function sendFrame(frame: components["schemas"]["ClientMessage"]) {
   if (socket?.readyState !== WebSocket.OPEN) return;
-  const frame: components["schemas"]["ClientMessage"] = {
-    type: "typing",
-    typing: { chat_id: chatId },
-  };
   socket.send(JSON.stringify(frame));
+}
+
+export function sendTyping(chatId: number) {
+  sendFrame({ type: "typing", typing: { chat_id: chatId } });
 }
 
 export function stopSocket() {
   session = null;
+  stopActivity();
   clearTimeout(timer);
   timer = undefined;
   window.removeEventListener("online", onOnline);
