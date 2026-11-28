@@ -1,13 +1,18 @@
+import asyncio
+import logging
+
 import psycopg
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import policy
+from app.core.config import settings
 from app.models.room import Room
 from app.models.user import User
 from app.realtime.hub import AfterCommit, hub, run_after_commit
 from app.realtime.presence import presence
+from app.repositories.attachment import attachment_repository
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
@@ -23,6 +28,8 @@ from app.schemas.presence import UserPresence
 from app.schemas.room import CatalogRoom, RoomCreate, RoomUpdate, RoomVisibility
 from app.schemas.room import Room as RoomSchema
 from app.schemas.room_invitation import InvitationRef
+
+logger = logging.getLogger(__name__)
 
 
 class RoomService:
@@ -191,6 +198,7 @@ class RoomService:
 
     async def delete_write_step(self, db: AsyncSession, *, chat_id: int) -> AfterCommit:
         member_ids = await chat_member_repository.user_ids(db, chat_id=chat_id)
+        blob_keys = await attachment_repository.storage_keys_by_chat(db, chat_id=chat_id)
         invitee_ids = await room_invitation_repository.delete_for_room(db, chat_id=chat_id)
         await chat_repository.delete_chat(db, chat_id=chat_id)
 
@@ -202,6 +210,13 @@ class RoomService:
                     f"user:{invitee_id}",
                     InvitationDeleted(invitation=InvitationRef(chat_id=chat_id)),
                 )
+            for key in blob_keys:
+                try:
+                    await asyncio.to_thread(
+                        (settings.UPLOAD_DIR / str(key)).unlink, missing_ok=True
+                    )
+                except OSError:
+                    logger.warning("Could not remove blob %s after room delete", key, exc_info=True)
 
         return after_commit
 

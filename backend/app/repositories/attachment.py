@@ -33,6 +33,10 @@ class AttachmentRepository(BaseRepository[Attachment, BaseModel, BaseModel]):
             )
         )
 
+    async def storage_keys_by_chat(self, db: AsyncSession, *, chat_id: int) -> list[uuid.UUID]:
+        stmt = select(Attachment.storage_key).where(Attachment.chat_id == chat_id)
+        return list(await db.scalars(stmt))
+
     async def existing_keys(self, db: AsyncSession, *, keys: list[uuid.UUID]) -> set[uuid.UUID]:
         stmt = select(Attachment.storage_key).where(Attachment.storage_key.in_(keys))
         return set(await db.scalars(stmt))
