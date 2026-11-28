@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 4
+open_count: 5
 waived_count: 0
 fixed_count: 0
-total_count: 4
-last_updated: 2026-11-27T13:50:15.897Z
+total_count: 5
+last_updated: 2026-11-28T03:01:25.507Z
 ---
 
 # Broken Windows Ledger
@@ -19,6 +19,7 @@ last_updated: 2026-11-27T13:50:15.897Z
 | 2 | 01 | unrun-verify | frontend/src/pages/ForgotPasswordPage.tsx |  | Plan 01-10 human-check: click through Mailpit and the mailed reset link in a browser | open |  | 2026-11-27T13:50:15.752Z |  |
 | 3 | 01 | unrun-verify | frontend/src/pages/LoginPage.tsx |  | Plan 01-10 human-check: compare Sign in, Register and Forgot password with Appendix B wireframes | open |  | 2026-11-27T13:50:15.828Z |  |
 | 4 | 01 | unrun-verify | scripts/smoke.py |  | Plan 01-10 human-check: fresh-clone first-impression click-through in a real browser | open |  | 2026-11-27T13:50:15.897Z |  |
+| 5 | 03 | unrun-verify | frontend/src/components/MessageList.tsx |  | 03-09 Task 3 human-check (scrolled-up reader view stays put after a delete in another tab) not run | open |  | 2026-11-28T03:01:25.507Z |  |
 
 ````json
 [
@@ -71,6 +72,19 @@ last_updated: 2026-11-27T13:50:15.897Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-27T13:50:15.897Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 5,
+    "kind": "unrun-verify",
+    "phase": "03",
+    "file": "frontend/src/components/MessageList.tsx",
+    "line": null,
+    "description": "03-09 Task 3 human-check (scrolled-up reader view stays put after a delete in another tab) not run",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-28T03:01:25.507Z",
     "resolved_at": null,
     "milestone": null
   }
