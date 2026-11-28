@@ -37,6 +37,12 @@ export default function MessageRow({
   const body = (
     <>
       {message.text}
+      {confirmed?.edited_at && (
+        <>
+          {" "}
+          <span className="text-gray-500">(edited)</span>
+        </>
+      )}
       {"status" in message &&
         (message.status === "sending" ? (
           <span className="ml-2 text-sm text-gray-500">sending</span>
