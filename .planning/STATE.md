@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Presence and Unread Indicators
-status: executing
-stopped_at: Completed 04-08-PLAN.md
-last_updated: "2026-11-28T14:12:53.086Z"
+status: verifying
+stopped_at: Completed 04-09-PLAN.md
+last_updated: "2026-11-28T14:15:18.839Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 04 execution started
-state_head: bea993b103d950f7ab0d8b556c6aa16544e100a0
+state_head: ef37a896274d2666f9d5b84853f5d7871bbc6022
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 53
-  completed_plans: 52
+  completed_plans: 53
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 04 (Presence and Unread Indicators) — EXECUTING
 Plan: 9 of 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-28 — Phase 04 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -108,6 +108,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P06 | 3 min | 2 tasks | 4 files |
 | Phase 04 P07 | 2 min | 2 tasks | 5 files |
 | Phase 04 P08 | 3 min | 1 tasks | 2 files |
+| Phase 04 P09 | 2 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -183,6 +184,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Right panel subscribes to the whole presence map and re-sorts on every change; equal status and name fall back to user id
 - [Phase 04]: Unread counts stay in the chat-list cache next to the cursor; read_state.updated below the cached cursor is ignored; a capped count of 100 is neither raised nor lowered by events
 - [Phase 04]: 04-08: read frames derive from the newest seq in the messages cache and are gated on page visibility and an open socket; scroll position is never consulted
+- [Phase 04]: Collapsed sidebar groups render unread rooms outside Accordion.Content because Radix unmounts closed content
+- [Phase 04]: Tab title set by a document.title effect in AppLayout, not a rendered title element
 
 ### Pending Todos
 
@@ -212,6 +215,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T14:12:52.861Z
-Stopped at: Completed 04-08-PLAN.md
+Last session: 2026-11-28T14:15:18.355Z
+Stopped at: Completed 04-09-PLAN.md
 Resume file: None
