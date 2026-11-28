@@ -1,5 +1,5 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Message, MessagesCache } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
 import { FakeWebSocket } from "../test-setup";
@@ -24,6 +24,7 @@ const realLocation = window.location;
 const assign = vi.fn();
 let queryClient: QueryClient;
 let meStatus: number;
+let rereadResponse: () => Response;
 
 const requested = () =>
   vi.mocked(fetch).mock.calls.map(([input]) => new URL((input as Request).url));
@@ -35,13 +36,16 @@ beforeEach(() => {
   vi.stubGlobal("location", { origin: "http://localhost:3000", assign });
   assign.mockReset();
   meStatus = 200;
-  useChatStore.setState({ status: "connecting", pending: {}, revoked: {} });
+  useChatStore.setState({ status: "connecting", pending: {}, revoked: {}, arrivals: {} });
+  rereadResponse = () => jsonResponse({ items: [message(1), message(2)], has_more: false }, 200);
   queryClient = new QueryClient();
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { pathname, searchParams } = new URL((input as Request).url);
     if (pathname === "/api/v1/users/me") return jsonResponse({ detail: "x" }, meStatus);
     if (pathname === "/api/v1/chats/1/messages" && searchParams.has("after_seq"))
       return jsonResponse({ items: [message(3)], has_more: false }, 200);
+    if (pathname === "/api/v1/chats/1/messages" && searchParams.has("before_seq"))
+      return rereadResponse();
     throw new Error(`unexpected request ${pathname}`);
   });
 });
@@ -52,6 +56,16 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.stubGlobal("location", realLocation);
 });
+
+const observeChat = (items: Message[]) => {
+  queryClient.setQueryData<MessagesCache>(["messages", 1], { items, hasOlder: false });
+  const observer = new QueryObserver(queryClient, {
+    queryKey: ["messages", 1],
+    queryFn: async (): Promise<MessagesCache> => ({ items: [message(5)], hasOlder: false }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  onTestFinished(observer.subscribe(() => undefined));
+};
 
 const connected = () => {
   startSocket(queryClient, 1);
@@ -94,6 +108,7 @@ describe("startSocket", () => {
     expect(queryClient.getQueryState(["chat-list"])?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(["members", 2])?.isInvalidated).toBe(true);
     expect(queryClient.getQueryData(["messages", 2])).toBeUndefined();
+    expect(requested().filter((url) => url.pathname === "/api/v1/chats/2/messages")).toEqual([]);
     expect(requested().map((url) => url.search)).toContain("?after_seq=2&limit=50");
     expect(
       queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => m.seq),
@@ -124,6 +139,52 @@ describe("startSocket", () => {
     unsubscribe();
 
     expect(queryFn).toHaveBeenCalledTimes(1);
+    expect(
+      queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => m.seq),
+    ).toEqual([5]);
+  });
+
+  it("re-reads the range an observed chat held after resyncing it", async () => {
+    observeChat([message(1), message(2)]);
+    rereadResponse = () =>
+      jsonResponse(
+        { items: [message(1), { ...message(2), text: "edited" }], has_more: false },
+        200,
+      );
+
+    connected();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(requested().map((url) => url.search)).toEqual([
+      "?after_seq=2&limit=50",
+      "?before_seq=3&limit=100",
+    ]);
+    expect(
+      queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => [m.seq, m.text]),
+    ).toEqual([
+      [1, "m1"],
+      [2, "edited"],
+      [3, "m3"],
+    ]);
+    expect(useChatStore.getState().arrivals).toEqual({});
+  });
+
+  it("sends no re-read request for a chat that holds no rows", async () => {
+    observeChat([]);
+
+    connected();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(requested().map((url) => url.search)).toEqual(["?after_seq=0&limit=50"]);
+  });
+
+  it("resets a chat's messages when its re-read fails", async () => {
+    observeChat([message(1), message(2)]);
+    rereadResponse = () => jsonResponse({ detail: "down" }, 500);
+
+    connected();
+    await vi.advanceTimersByTimeAsync(0);
+
     expect(
       queryClient.getQueryData<MessagesCache>(["messages", 1])?.items.map((m) => m.seq),
     ).toEqual([5]);

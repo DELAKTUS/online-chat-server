@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { client } from "../api/client";
 import type { components } from "../api/schema";
-import { messagesKey, resyncMessages } from "../chats/messages";
+import { type MessagesCache, messagesKey, rereadMessages, resyncMessages } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
 import { handleServerEvent } from "./events";
 
@@ -35,9 +35,14 @@ function resyncOpenChats(queryClient: QueryClient) {
   for (const query of queryClient.getQueryCache().findAll({ queryKey: ["messages"] })) {
     const chatId = query.queryKey[1] as number;
     if (query.isActive()) {
-      resyncMessages(queryClient, chatId).catch(() =>
-        queryClient.resetQueries({ queryKey: messagesKey(chatId), exact: true }),
-      );
+      const held = queryClient.getQueryData<MessagesCache>(messagesKey(chatId))?.items ?? [];
+      resyncMessages(queryClient, chatId)
+        .then(() =>
+          held.length > 0
+            ? rereadMessages(queryClient, chatId, held[0].seq, held[held.length - 1].seq)
+            : undefined,
+        )
+        .catch(() => queryClient.resetQueries({ queryKey: messagesKey(chatId), exact: true }));
     } else {
       queryClient.removeQueries({ queryKey: messagesKey(chatId), exact: true });
     }
