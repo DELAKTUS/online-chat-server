@@ -142,13 +142,13 @@ Plans:
   3. Scrolling up loads older history as the user scrolls, and a room with 10,000 or more messages stays usable
   4. A new message scrolls the chat only when the user is already at the bottom; while the user reads older messages the chat never moves
   5. User sees when another participant of the open chat is typing
-**Plans:** 2/11 plans executed
+**Plans:** 3/11 plans executed
 
 Plans:
 **Wave 1**
 - [x] 03-01-PLAN.md — Wave 1: Tracer part 1: reply_to_seq (migration 0006), live quote in every message answer from one loader, reply refusals, one SELECT per page
 - [x] 03-02-PLAN.md — Wave 1: Typing relay: client typing frame, throttle, can_post check, typing.started to other members only; ClientMessage in OpenAPI
-- [ ] 03-03-PLAN.md — Wave 1: Scroll-up paging with a fixed-height history row; follow only at the bottom; own send scrolls; New messages pill
+- [x] 03-03-PLAN.md — Wave 1: Scroll-up paging with a fixed-height history row; follow only at the bottom; own send scrolls; New messages pill
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03-04-PLAN.md — Wave 2: Edit and delete own messages over REST: policy, row lock, message.updated / message.deleted after commit, race tests
@@ -269,7 +269,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
 | 2. Realtime Room Chat | 18/18 | In Progress | - |
-| 3. Message Actions and History | 2/11 | In Progress | - |
+| 3. Message Actions and History | 3/11 | In Progress | - |
 | 4. Presence and Unread Indicators | 0/TBD | Not started | - |
 | 5. Attachments | 0/TBD | Not started | - |
 | 6. Private Rooms and Moderation | 0/TBD | Not started | - |
