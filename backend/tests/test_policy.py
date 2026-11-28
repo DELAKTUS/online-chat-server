@@ -95,6 +95,18 @@ async def test_join_refusal_names_a_ban_only_for_the_banned_user(db, user, bob):
     assert await policy.join_refusal(db, room=room, user_id=user.id) is None
 
 
+async def test_presence_is_visible_when_the_topic_sets_overlap():
+    assert policy.can_see_presence(
+        viewer_topics={"user:1", "chat:7"}, subject_topics={"user:2", "chat:7"}
+    )
+
+
+async def test_presence_is_hidden_when_the_topic_sets_are_disjoint():
+    assert not policy.can_see_presence(
+        viewer_topics={"user:1", "chat:7"}, subject_topics={"user:2", "chat:8"}
+    )
+
+
 async def test_only_a_non_owner_can_leave(db, user, bob):
     room = await room_repository.get(db, await make_room(db, user.id, "leaving"))
 
