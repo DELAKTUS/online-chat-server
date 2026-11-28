@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -85,6 +85,13 @@ const messageRequests = () =>
     .mocked(fetch)
     .mock.calls.map(([input]) => new URL((input as Request).url))
     .filter((url) => url.pathname.endsWith("/messages"));
+
+const compose = (text: string) => {
+  const field = screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line");
+  fireEvent.change(field, { target: { value: text } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  return field;
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -414,12 +421,6 @@ describe("ChatPage sending", () => {
     ...message(seq, text, at("09:30"), "alice"),
     client_msg_id: clientMsgId,
   });
-  const compose = (text: string) => {
-    const field = screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line");
-    fireEvent.change(field, { target: { value: text } });
-    fireEvent.keyDown(field, { key: "Enter" });
-    return field;
-  };
   const posts = () =>
     Promise.all(
       vi
@@ -589,6 +590,84 @@ describe("ChatPage sending", () => {
 
     expect(row.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(row.closest("[data-virtuoso-scroller]")?.contains(field)).toBe(false);
+  });
+});
+
+describe("ChatPage reply", () => {
+  const conversation = (query: URLSearchParams) =>
+    query.has("after_seq")
+      ? quiet
+      : {
+          items: [
+            message(1, "hello", at("09:05")),
+            message(2, "mine", at("09:06"), "alice"),
+            message(3, "gone", at("09:07"), null),
+          ],
+          has_more: false,
+        };
+  const openMenu = async (text: RegExp) => {
+    const row = (await rowOf(text)).parentElement as HTMLElement;
+    const trigger = within(row).getByRole("button", { name: "Message actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+  };
+  const replyTo = async (text: RegExp) => {
+    await openMenu(text);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Reply" }));
+  };
+  const input = () => screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line");
+
+  it("gives every confirmed row a Message actions button and no pending row", async () => {
+    renderChat(conversation, [CHAT], () => new Promise(() => {}));
+    await rowOf(/hello/);
+
+    compose("queued");
+
+    const pendingRow = (await rowOf(/queued/)).parentElement as HTMLElement;
+    expect(within(pendingRow).queryByRole("button", { name: "Message actions" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Message actions" })).toHaveLength(3);
+  });
+
+  it("lists only Reply for another user's message", async () => {
+    renderChat(conversation);
+
+    await openMenu(/hello/);
+
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Reply",
+    ]);
+  });
+
+  it("shows the chip with the author's name and focuses the input", async () => {
+    renderChat(conversation);
+
+    await replyTo(/hello/);
+
+    expect(await screen.findByText("Replying to: bob")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel reply" })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(input()));
+  });
+
+  it("names the viewer You and a null author deleted user in the chip", async () => {
+    renderChat(conversation);
+
+    await replyTo(/mine/);
+    expect(await screen.findByText("Replying to: You")).toBeTruthy();
+
+    await replyTo(/gone/);
+    expect(await screen.findByText("Replying to: deleted user")).toBeTruthy();
+  });
+
+  it("replaces the chip when Reply is chosen on another message", async () => {
+    renderChat(conversation);
+
+    await replyTo(/hello/);
+    await screen.findByText("Replying to: bob");
+    await replyTo(/mine/);
+
+    expect(await screen.findByText("Replying to: You")).toBeTruthy();
+    expect(screen.queryByText("Replying to: bob")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Cancel reply" })).toHaveLength(1);
   });
 });
 
