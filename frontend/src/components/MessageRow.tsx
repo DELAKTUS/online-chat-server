@@ -71,7 +71,7 @@ export default function MessageRow({
   );
 
   return (
-    <div className="group relative">
+    <div className="group relative" data-seq={confirmed?.seq}>
       <div className="whitespace-pre-wrap px-3 py-0.5">
         {reply ? (
           <>

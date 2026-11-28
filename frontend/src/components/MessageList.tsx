@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
   fetchMessagePage,
@@ -62,6 +62,7 @@ export default function MessageList({
   const arrivals = useChatStore((state) => state.arrivals[chatId]) ?? 0;
   const oldestSeq = items[0]?.seq;
   const list = useRef<VirtuosoHandle>(null);
+  const scroller = useRef<HTMLElement | null>(null);
 
   const [atBottom, setAtBottom] = useState(true);
   const [seen, setSeen] = useState(arrivals);
@@ -80,6 +81,43 @@ export default function MessageList({
       anchorSeq === undefined ? 0 : items.findIndex((message) => message.seq >= anchorSeq);
     setAnchor({ seq: oldestSeq, firstIndex: anchor.firstIndex - Math.max(prepended, 0) });
   }
+
+  // Virtuoso compensates prepends but not removals above the viewport, so the drift is measured and undone.
+  const heldItems = useRef(items);
+  const restore = useRef<{ seq: number; offset: number } | null>(null);
+  if (heldItems.current !== items) {
+    const seqs = new Set(items.map((message) => message.seq));
+    const removed = heldItems.current.some((message) => !seqs.has(message.seq));
+    const el = scroller.current;
+    if (removed && el && !atBottom) {
+      const top = el.getBoundingClientRect().top;
+      const row = Array.from(el.querySelectorAll<HTMLElement>("[data-seq]")).find(
+        (candidate) =>
+          candidate.getBoundingClientRect().top >= top + el.clientHeight / 3 &&
+          seqs.has(Number(candidate.dataset.seq)),
+      );
+      if (row)
+        restore.current = {
+          seq: Number(row.dataset.seq),
+          offset: row.getBoundingClientRect().top - top,
+        };
+    }
+    heldItems.current = items;
+  }
+
+  useEffect(() => {
+    const target = restore.current;
+    if (!target) return;
+    restore.current = null;
+    requestAnimationFrame(() => {
+      const el = scroller.current;
+      const row = el?.querySelector(`[data-seq="${target.seq}"]`);
+      if (el && row) {
+        el.scrollTop +=
+          row.getBoundingClientRect().top - el.getBoundingClientRect().top - target.offset;
+      }
+    });
+  });
 
   const loadOlder = useMutation({
     mutationFn: async (beforeSeq: number) => {
@@ -112,6 +150,9 @@ export default function MessageList({
     <div className="relative flex min-h-0 flex-1 flex-col">
       <Virtuoso
         ref={list}
+        scrollerRef={(element) => {
+          scroller.current = element instanceof HTMLElement ? element : null;
+        }}
         style={{ flex: 1 }}
         data={rows}
         context={{ beginning, hasOlder, failed: loadOlder.isError, retry: fetchOlder }}
