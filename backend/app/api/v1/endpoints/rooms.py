@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import current_user
+from app.api.dependencies import RowId, current_user
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.pagination import PaginatedResponse
@@ -23,7 +23,7 @@ async def create_room(
 
 @router.post("/{chat_id}/join", response_model=RoomSchema, status_code=201)
 async def join_room(
-    chat_id: int,
+    chat_id: RowId,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
 ):
@@ -32,7 +32,7 @@ async def join_room(
 
 @router.post("/{chat_id}/leave", status_code=204, response_model=None)
 async def leave_room(
-    chat_id: int,
+    chat_id: RowId,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
 ):

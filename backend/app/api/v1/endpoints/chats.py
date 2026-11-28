@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import current_user
+from app.api.dependencies import RowId, current_user
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.chat import ChatKind, ChatListItem
@@ -28,7 +28,7 @@ async def list_chats(
 
 @router.get("/{chat_id}/members", response_model=list[Member])
 async def list_members(
-    chat_id: int,
+    chat_id: RowId,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
 ):

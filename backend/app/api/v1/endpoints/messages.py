@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import current_user
+from app.api.dependencies import RowId, Seq, current_user
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.message import MAX_SEQ, MessageCreate, MessagePage, MessageUpdate
 from app.schemas.message import Message as MessageSchema
-from app.schemas.message import MessageCreate, MessagePage, MessageUpdate
 from app.services.message import message_service
 
 router = APIRouter()
@@ -13,7 +13,7 @@ router = APIRouter()
 
 @router.post("/{chat_id}/messages", response_model=MessageSchema, status_code=201)
 async def send_message(
-    chat_id: int,
+    chat_id: RowId,
     obj_in: MessageCreate,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
@@ -23,9 +23,9 @@ async def send_message(
 
 @router.patch("/{chat_id}/messages/{seq}", response_model=MessageSchema)
 async def edit_message(
-    chat_id: int,
+    chat_id: RowId,
     obj_in: MessageUpdate,
-    seq: int = Path(ge=1),
+    seq: Seq,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
 ):
@@ -36,8 +36,8 @@ async def edit_message(
 
 @router.delete("/{chat_id}/messages/{seq}", status_code=204, response_model=None)
 async def delete_message(
-    chat_id: int,
-    seq: int = Path(ge=1),
+    chat_id: RowId,
+    seq: Seq,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
 ):
@@ -46,9 +46,9 @@ async def delete_message(
 
 @router.get("/{chat_id}/messages", response_model=MessagePage)
 async def list_messages(
-    chat_id: int,
-    before_seq: int | None = Query(None, ge=1),
-    after_seq: int | None = Query(None, ge=0),
+    chat_id: RowId,
+    before_seq: int | None = Query(None, ge=1, le=MAX_SEQ),
+    after_seq: int | None = Query(None, ge=0, le=MAX_SEQ),
     limit: int = Query(50, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),

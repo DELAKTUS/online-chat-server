@@ -8,6 +8,7 @@ from pydantic_core import PydanticCustomError
 from app.schemas.user import UserRef
 
 MAX_MESSAGE_BYTES = 3072
+MAX_SEQ = 9223372036854775807
 SNIPPET_LENGTH = 100
 
 
@@ -33,7 +34,7 @@ class MessageText(BaseModel):
 
 class MessageCreate(MessageText):
     client_msg_id: uuid.UUID
-    reply_to_seq: int | None = Field(None, ge=1)
+    reply_to_seq: int | None = Field(None, ge=1, le=MAX_SEQ)
 
 
 class MessageUpdate(MessageText):

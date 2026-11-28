@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import current_session, current_user
+from app.api.dependencies import RowId, current_session, current_user
 from app.db.base import get_db
 from app.models.user import User
 from app.models.user_session import UserSession
@@ -34,7 +34,7 @@ async def list_my_sessions(
 
 @router.delete("/{session_id}", status_code=204, response_model=None)
 async def delete_my_session(
-    session_id: int,
+    session_id: RowId,
     user: User = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):

@@ -1,11 +1,17 @@
-from fastapi import Depends, HTTPException, Request
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Path, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.user import User
 from app.models.user_session import UserSession
+from app.schemas.message import MAX_SEQ
 from app.services.session import session_service
+
+RowId = Annotated[int, Path(ge=1, le=2147483647)]
+Seq = Annotated[int, Path(ge=1, le=MAX_SEQ)]
 
 
 def client_ip(request: Request) -> str | None:
