@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import Composer, { type ComposerTarget } from "./Composer";
 
 const PLACEHOLDER = "Enter to send, Shift+Enter for a new line";
@@ -10,17 +10,30 @@ function setup(
 ) {
   const onSend = vi.fn();
   const onCancelTarget = vi.fn();
+  const onTyping = vi.fn();
   const view = render(
-    <Composer onSend={onSend} onSave={onSave} target={target} onCancelTarget={onCancelTarget} />,
+    <Composer
+      onSend={onSend}
+      onSave={onSave}
+      target={target}
+      onCancelTarget={onCancelTarget}
+      onTyping={onTyping}
+    />,
   );
   const retarget = (next: ComposerTarget | null) =>
     view.rerender(
-      <Composer onSend={onSend} onSave={onSave} target={next} onCancelTarget={onCancelTarget} />,
+      <Composer
+        onSend={onSend}
+        onSave={onSave}
+        target={next}
+        onCancelTarget={onCancelTarget}
+        onTyping={onTyping}
+      />,
     );
   const field = screen.getByPlaceholderText(PLACEHOLDER) as HTMLTextAreaElement;
   const type = (value: string) => fireEvent.change(field, { target: { value } });
   const send = screen.getByRole("button", { name: /^(Send|Save)$/ }) as HTMLButtonElement;
-  return { onSend, onSave, onCancelTarget, field, type, send, retarget };
+  return { onSend, onSave, onCancelTarget, onTyping, field, type, send, retarget };
 }
 
 const REPLY: ComposerTarget = { kind: "reply", seq: 4, name: "bob" };
@@ -262,5 +275,45 @@ describe("Composer", () => {
     expect(send.disabled).toBe(true);
     fireEvent.keyDown(field, { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
+  });
+});
+
+describe("Composer typing signal", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("signals on the first change and at most once per 3 s after that", () => {
+    vi.useFakeTimers();
+    const { onTyping, type } = setup();
+
+    type("h");
+    expect(onTyping).toHaveBeenCalledTimes(1);
+
+    type("he");
+    vi.advanceTimersByTime(2900);
+    type("hel");
+    expect(onTyping).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(100);
+    type("hell");
+    expect(onTyping).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not signal for empty or whitespace-only text", () => {
+    const { onTyping, type } = setup();
+
+    type("");
+    type("   ");
+
+    expect(onTyping).not.toHaveBeenCalled();
+  });
+
+  it("does not signal while editing a message", () => {
+    const { onTyping, type } = setup({ kind: "edit", seq: 4, text: "old" });
+
+    type("older");
+
+    expect(onTyping).not.toHaveBeenCalled();
   });
 });

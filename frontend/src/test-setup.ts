@@ -2,8 +2,11 @@ import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
 export class FakeWebSocket {
+  static OPEN = 1;
   static instances: FakeWebSocket[] = [];
   url: string;
+  readyState = 0;
+  sent: string[] = [];
   closeCode: number | undefined;
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
@@ -14,13 +17,16 @@ export class FakeWebSocket {
     FakeWebSocket.instances.push(this);
   }
 
-  send() {}
+  send(data: string) {
+    this.sent.push(data);
+  }
 
   close(code?: number) {
     this.closeCode = code;
   }
 
   open() {
+    this.readyState = FakeWebSocket.OPEN;
     this.onopen?.();
   }
 

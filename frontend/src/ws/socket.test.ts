@@ -4,7 +4,7 @@ import type { Message, MessagesCache } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
 import { FakeWebSocket } from "../test-setup";
 import { jsonResponse } from "../test-utils";
-import { startSocket, stopSocket } from "./socket";
+import { sendTyping, startSocket, stopSocket } from "./socket";
 
 const message = (seq: number): Message => ({
   chat_id: 1,
@@ -206,5 +206,29 @@ describe("startSocket", () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(meChecks()).toHaveLength(0);
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendTyping", () => {
+  it("sends one typing frame for the chat once the socket is open", () => {
+    const ws = connected();
+
+    sendTyping(5);
+
+    expect(ws.sent.map((frame) => JSON.parse(frame))).toEqual([
+      { type: "typing", typing: { chat_id: 5 } },
+    ]);
+  });
+
+  it("sends nothing before the socket opens or after it is stopped", () => {
+    startSocket(queryClient, 1);
+    const ws = FakeWebSocket.instances[0];
+
+    sendTyping(5);
+    ws.open();
+    stopSocket();
+    sendTyping(5);
+
+    expect(ws.sent).toEqual([]);
   });
 });
