@@ -180,7 +180,27 @@ Plans:
   2. With two tabs open, a user shows online while either tab is in use, AFK only after more than 1 minute without interaction in every tab, and offline only after all tabs are closed
   3. Another user sees each presence change within 2 seconds
   4. A room with unread messages shows an unread indicator next to its name that clears when the user opens the room, and the browser tab title shows the number of unread messages
-**Plans**: TBD
+**Plans:** 9 plans
+
+Plans:
+**Wave 1**
+- [ ] 04-01-PLAN.md — Wave 1: Tracer part 1: presence tracker, activity frames, presence.changed once per socket, 1 s offline grace, sweep and lifespan task
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 04-02-PLAN.md — Wave 2: Read frames move the cursor forward; read_state.updated to every tab; chat list unread counts from one LATERAL query
+- [ ] 04-03-PLAN.md — Wave 2: GET /api/v1/presence/ snapshot through policy.can_see_presence; joiner status pushed to the room
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 04-04-PLAN.md — Wave 3: Smoke through nginx: presence online and offline under 2 s, snapshot, unread and read; EXPLAIN for the unread queries
+- [ ] 04-05-PLAN.md — Wave 3: Tracer part 2: regenerated types, activity on open, presence store with snapshot replay, markers on member rows
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 04-06-PLAN.md — Wave 4: Interaction listeners with the 5 s throttle; right panel with Owner, Admins and Members marked and sorted by status
+- [ ] 04-07-PLAN.md — Wave 4: Unread cache rules for new, deleted and read messages; formatCount; open-chat marker
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 04-08-PLAN.md — Wave 5: Read on open, on arrival while visible, on becoming visible and after reconnect
+- [ ] 04-09-PLAN.md — Wave 5: Sidebar "(N)" also in collapsed groups; tab title "(N) Chat"
 **UI hint**: yes
 
 ### Phase 5: Attachments
