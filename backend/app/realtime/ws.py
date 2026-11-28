@@ -54,6 +54,8 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
             except ValidationError:
                 logger.debug("Ignored client frame")
                 continue
+            if f"chat:{chat_id}" not in connection.topics:
+                continue
             now = time.monotonic()
             last = hub.typing_relayed.get((connection.user_id, chat_id))
             if last is not None and now - last < settings.TYPING_RELAY_INTERVAL_SECONDS:

@@ -90,6 +90,7 @@ async def test_typing_for_a_chat_the_sender_is_not_in_is_dropped(
     await send_typing(bob_socket, shared)
 
     assert json.loads((await alice_socket.recv())["text"]) == started(shared, bob)
+    assert (bob.id, foreign) not in hub.typing_relayed
     await alice_socket.disconnect()
     await bob_socket.disconnect()
 
