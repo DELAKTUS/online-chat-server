@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Private Rooms and Moderation
 status: executing
-stopped_at: Completed 04-09-PLAN.md
-last_updated: "2026-11-28T15:52:19.914Z"
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-11-28T16:06:56.861Z"
 last_activity: 2026-11-28
-last_activity_desc: Phase 04 execution started
-state_head: 960d32524d43909d168b28a1187dd8f3cc6d719e
+last_activity_desc: Phase 06 execution started
+state_head: 4275870fcb4b7526420b59e9b46eea0fe9d0bdac
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 53
+  completed_plans: 54
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 04 — Presence and Unread Indicators
+**Current focus:** Phase 06 — Private Rooms and Moderation
 
 ## Current Position
 
-Phase: 06 (Private Rooms and Moderation) — READY TO EXECUTE
-Plan: 9 of 9
+Phase: 06 (Private Rooms and Moderation) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-11-28 — Phase 04 execution started
+Last activity: 2026-11-28 — Phase 06 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -109,6 +109,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 04 P07 | 2 min | 2 tasks | 5 files |
 | Phase 04 P08 | 3 min | 1 tasks | 2 files |
 | Phase 04 P09 | 2 min | 2 tasks | 5 files |
+| Phase 06 P01 | 4 min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -186,6 +187,8 @@ Recent decisions affecting current work:
 - [Phase 04]: 04-08: read frames derive from the newest seq in the messages cache and are gated on page visibility and an open socket; scroll position is never consulted
 - [Phase 04]: Collapsed sidebar groups render unread rooms outside Accordion.Content because Radix unmounts closed content
 - [Phase 04]: Tab title set by a document.title effect in AppLayout, not a rendered title element
+- [Phase 06]: Ban and Remove from room share one DELETE route and RoomModerationService.remove_member, differing only in the cause carried by membership.revoked
+- [Phase 06]: leave_room takes the rooms row lock (get_for_update) like join and removal; revoke_membership unsubscribes open sockets before waiting for the user lock
 
 ### Pending Todos
 
@@ -215,6 +218,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T14:15:18.355Z
-Stopped at: Completed 04-09-PLAN.md
+Last session: 2026-11-28T16:06:56.676Z
+Stopped at: Completed 06-01-PLAN.md
 Resume file: None
