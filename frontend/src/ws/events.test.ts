@@ -63,7 +63,7 @@ describe("handleServerEvent", () => {
       hasOlder: false,
     });
     useChatStore.setState({
-      pending: { 7: [{ client_msg_id: "c-1", text: "m2", status: "sending" }] },
+      pending: { 7: [{ client_msg_id: "c-1", text: "m2", reply_to_seq: null, status: "sending" }] },
     });
     const event = { type: "message.created", message: message(2, "c-1") } as const;
 

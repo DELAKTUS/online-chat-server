@@ -31,6 +31,11 @@ export default function Composer({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Escape" && target && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      onCancelTarget();
+      return;
+    }
     if (
       event.key === "Enter" &&
       !event.shiftKey &&

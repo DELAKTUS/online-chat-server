@@ -198,7 +198,9 @@ describe("App routes", () => {
     renderAt(<App />, "/");
     await screen.findByRole("button", { name: "Sign out" });
     useChatStore.setState({
-      pending: { 7: [{ client_msg_id: "x", text: "secret", status: "failed" }] },
+      pending: {
+        7: [{ client_msg_id: "x", text: "secret", reply_to_seq: null, status: "failed" }],
+      },
       revoked: { 7: "You left" },
     });
 

@@ -60,12 +60,12 @@ export default function ChatPage() {
     },
   });
 
-  async function post({ client_msg_id, text }: PendingMessage) {
+  async function post({ client_msg_id, text, reply_to_seq }: PendingMessage) {
     const { setPendingStatus } = useChatStore.getState();
     try {
       const { data, response } = await client.POST("/api/v1/chats/{chat_id}/messages", {
         params: { path: { chat_id: chatId } },
-        body: { text, client_msg_id },
+        body: { text, client_msg_id, reply_to_seq },
       });
       if (data) mergeIntoCache(queryClient, chatId, [data]);
       else if (response.status === 409) {
@@ -78,8 +78,14 @@ export default function ChatPage() {
   }
 
   function send(text: string) {
-    const message: PendingMessage = { client_msg_id: newClientMsgId(), text, status: "sending" };
+    const message: PendingMessage = {
+      client_msg_id: newClientMsgId(),
+      text,
+      reply_to_seq: target?.seq ?? null,
+      status: "sending",
+    };
     useChatStore.getState().addPending(chatId, message);
+    setTarget(null);
     void post(message);
   }
 

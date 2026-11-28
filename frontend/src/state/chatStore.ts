@@ -3,6 +3,7 @@ import { create } from "zustand";
 export type PendingMessage = {
   client_msg_id: string;
   text: string;
+  reply_to_seq: number | null;
   status: "sending" | "failed";
 };
 
