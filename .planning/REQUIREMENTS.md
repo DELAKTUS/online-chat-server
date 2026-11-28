@@ -66,7 +66,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **MOD-01**: Each room has exactly one owner, who is always an admin and cannot lose admin rights
 - [x] **MOD-02**: An admin can give admin rights to a room member
 - [x] **MOD-03**: An admin can remove admin rights from another admin, but not from the owner
-- [ ] **MOD-04**: An admin can delete any message in the room
+- [x] **MOD-04**: An admin can delete any message in the room
 - [ ] **MOD-05**: An admin can remove a member from the room; a removed member is banned and cannot rejoin until taken off the ban list
 - [x] **MOD-06**: An admin can ban a member from the room
 - [ ] **MOD-07**: An admin can view the room's banned users with who banned each one and when
@@ -114,7 +114,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **UI-04**: The right panel shows the room's visibility, owner, admins and members with their presence
 - [x] **UI-05**: The chat scrolls to a new message only when the user is already at the bottom, and never moves while the user reads older messages
 - [ ] **UI-06**: The message input supports multiline text, an emoji picker, attaching files and a "replying to" chip that can be cancelled
-- [ ] **UI-07**: Admin actions are reached from menus and performed in modal dialogs, with a "Manage room" dialog holding the tabs Members, Admins, Banned users, Invitations and Settings
+- [x] **UI-07**: Admin actions are reached from menus and performed in modal dialogs, with a "Manage room" dialog holding the tabs Members, Admins, Banned users, Invitations and Settings
 - [x] **UI-08**: The application looks like a classic web chat, not a social network or collaboration suite
 
 ### Capacity and Reliability
@@ -242,7 +242,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MOD-01 | Phase 6 | Complete |
 | MOD-02 | Phase 6 | Complete |
 | MOD-03 | Phase 6 | Complete |
-| MOD-04 | Phase 6 | Pending |
+| MOD-04 | Phase 6 | Complete |
 | MOD-05 | Phase 6 | Pending |
 | MOD-06 | Phase 6 | Complete |
 | MOD-07 | Phase 6 | Pending |
@@ -278,7 +278,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-04 | Phase 4 | Complete |
 | UI-05 | Phase 3 | Complete |
 | UI-06 | Phase 5 | Pending |
-| UI-07 | Phase 6 | Pending |
+| UI-07 | Phase 6 | Complete |
 | UI-08 | Phase 2 | Complete |
 | PERF-01 | Phase 8 | Pending |
 | PERF-02 | Phase 8 | Pending |

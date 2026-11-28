@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 06
 current_phase_name: Private Rooms and Moderation
 status: executing
-stopped_at: Completed 06-10-PLAN.md
-last_updated: "2026-11-28T16:58:48.062Z"
+stopped_at: Completed 06-11-PLAN.md
+last_updated: "2026-11-28T17:03:04.536Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 06 execution started
-state_head: 42dfe46a35ababcf932e3ac3a835c7bef9a6c5b3
+state_head: 358989d84a821311f707d188c8234928383d6cb4
 progress:
   total_phases: 10
   completed_phases: 0
   total_plans: 79
-  completed_plans: 63
+  completed_plans: 64
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 06 (Private Rooms and Moderation) — EXECUTING
-Plan: 11 of 13
+Plan: 12 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 06 execution started
 
@@ -119,6 +119,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P08 | 4 min | 2 tasks | 12 files |
 | Phase 06 P09 | 4 min | 2 tasks | 10 files |
 | Phase 06 P10 | 3 min | 2 tasks | 12 files |
+| Phase 06 P11 | 3 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -210,6 +211,7 @@ Recent decisions affecting current work:
 - [Phase 06]: dropChat in chats/useChats.ts is the single chat-cache drop for leave, delete and membership.revoked
 - [Phase 06]: Settings tab renders only for the owner; the server stays the authority with 403
 - [Phase 06]: Plan 06-10: invitations cache is one query patched by events and refetched on reconnect; menu count is the plain number, not the 99+ format
+- [Phase 06]: 06-11: Invite user dialog title repeats the button text; Invitation sent line uses the submitted lowercased name; Delete admin check reads the members list, rooms only
 
 ### Pending Todos
 
@@ -239,6 +241,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T16:58:47.867Z
-Stopped at: Completed 06-10-PLAN.md
+Last session: 2026-11-28T17:03:04.196Z
+Stopped at: Completed 06-11-PLAN.md
 Resume file: None
