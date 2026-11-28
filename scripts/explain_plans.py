@@ -83,9 +83,10 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
     )
     await db.execute(
         text(
-            "INSERT INTO messages (chat_id, seq, author_id, text, client_msg_id) "
+            "INSERT INTO messages (chat_id, seq, author_id, text, client_msg_id, reply_to_seq) "
             "SELECT :chat_id, n, (CAST(:authors AS int[]))[1 + n % :members], 'message ' || n, "
-            "gen_random_uuid() FROM generate_series(1, :total) AS n"
+            "gen_random_uuid(), CASE WHEN n > 25 AND n % 10 = 0 THEN n - 25 END "
+            "FROM generate_series(1, :total) AS n"
         ),
         {
             "chat_id": big,
@@ -93,6 +94,9 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
             "members": BIG_MEMBERS,
             "total": BIG_MESSAGES,
         },
+    )
+    await db.execute(
+        text("DELETE FROM messages WHERE chat_id = :chat_id AND seq % 500 = 0"), {"chat_id": big}
     )
     await db.execute(
         text("UPDATE chats SET last_seq = :total WHERE id = :chat_id"),
@@ -133,6 +137,12 @@ async def main() -> None:
                 ),
                 "resync, after_seq 10400": lambda: message_repository.get_page(
                     db, chat_id=big, before_seq=None, after_seq=10400, limit=PAGE
+                ),
+                "single message with its quote": lambda: message_repository.get_loaded(
+                    db, chat_id=big, seq=10490
+                ),
+                "row lock of a message": lambda: message_repository.get_for_update(
+                    db, chat_id=big, seq=10490
                 ),
                 "catalog page, search": lambda: room_repository.list_public(
                     db, q="room-19", skip=0, limit=PAGE
