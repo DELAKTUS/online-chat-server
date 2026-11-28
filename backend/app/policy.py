@@ -59,3 +59,7 @@ def can_see_presence(*, viewer_topics: set[str], subject_topics: set[str]) -> bo
 
 def can_leave(*, room: Room, user_id: int) -> bool:
     return room.owner_id != user_id
+
+
+def can_use_upload(*, user_id: int, uploader_id: int | None) -> bool:
+    return uploader_id == user_id

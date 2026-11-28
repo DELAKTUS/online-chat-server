@@ -9,6 +9,7 @@ from app.repositories.base import BaseRepository
 LOADERS = (
     joinedload(Message.author),
     joinedload(Message.reply_to).joinedload(Message.author),
+    joinedload(Message.attachment),
 )
 
 

@@ -5,6 +5,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from app.schemas.attachment import Attachment as AttachmentSchema
 from app.schemas.user import UserRef
 
 MAX_MESSAGE_BYTES = 3072
@@ -35,6 +36,8 @@ class MessageText(BaseModel):
 class MessageCreate(MessageText):
     client_msg_id: uuid.UUID
     reply_to_seq: int | None = Field(None, ge=1, le=MAX_SEQ)
+    attachment_id: int | None = Field(None, ge=1, le=2147483647)
+    comment: str | None = None
 
 
 class MessageUpdate(MessageText):
@@ -71,6 +74,7 @@ class Message(_WithSnippet):
     client_msg_id: uuid.UUID | None
     reply_to_seq: int | None
     reply_to: MessageQuote | None
+    attachment: AttachmentSchema | None
 
 
 class MessagePage(BaseModel):

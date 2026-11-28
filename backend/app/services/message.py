@@ -8,6 +8,7 @@ from app import policy
 from app.models.message import Message
 from app.models.user import User
 from app.realtime.hub import hub, run_after_commit
+from app.repositories.attachment import attachment_repository
 from app.repositories.chat import chat_repository
 from app.repositories.message import message_repository
 from app.schemas.events import MessageCreated, MessageDeleted, MessageRef, MessageUpdated
@@ -30,10 +31,38 @@ class MessageService:
                 raise HTTPException(
                     status_code=422, detail="The message you are replying to does not exist"
                 )
+            attachment = None
+            if obj_in.attachment_id is not None:
+                attachment = await attachment_repository.get_for_update(
+                    db, attachment_id=obj_in.attachment_id
+                )
+                if (
+                    attachment is None
+                    or attachment.chat_id != chat_id
+                    or not policy.can_use_upload(
+                        user_id=user.id, uploader_id=attachment.uploader_id
+                    )
+                ):
+                    await db.rollback()
+                    raise HTTPException(status_code=404, detail="Attachment not found")
+                if attachment.sent_at is not None:
+                    await db.rollback()
+                    raise HTTPException(status_code=409, detail="Attachment already sent")
             await message_repository.create(
                 db,
-                obj_in={**obj_in.model_dump(), "chat_id": chat_id, "seq": seq, "author": user},
+                obj_in={
+                    **obj_in.model_dump(exclude={"attachment_id", "comment"}),
+                    "chat_id": chat_id,
+                    "seq": seq,
+                    "author": user,
+                },
             )
+            if attachment is not None:
+                await attachment_repository.update(
+                    db,
+                    db_obj=attachment,
+                    obj_in={"message_seq": seq, "sent_at": func.now(), "comment": obj_in.comment},
+                )
             await db.commit()
         except IntegrityError as exc:
             await db.rollback()

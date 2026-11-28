@@ -16,6 +16,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship, remote
 
 from app.db.base import Base
+from app.models.attachment import Attachment
 from app.models.user import User
 
 
@@ -48,6 +49,14 @@ class Message(Base):
         primaryjoin=lambda: and_(
             foreign(Message.chat_id) == remote(Message.chat_id),
             foreign(Message.reply_to_seq) == remote(Message.seq),
+        ),
+        viewonly=True,
+        lazy="raise",
+    )
+    attachment: Mapped["Attachment | None"] = relationship(
+        primaryjoin=lambda: and_(
+            foreign(Attachment.chat_id) == Message.chat_id,
+            foreign(Attachment.message_seq) == Message.seq,
         ),
         viewonly=True,
         lazy="raise",
