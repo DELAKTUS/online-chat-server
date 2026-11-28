@@ -3,6 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Upload } from "../chats/useUpload";
 import Composer, { type ComposerTarget } from "./Composer";
 
+vi.mock("emoji-picker-react", () => ({
+  default: ({ onEmojiClick }: { onEmojiClick: (data: { emoji: string }) => void }) => (
+    <button type="button" onClick={() => onEmojiClick({ emoji: "😀" })}>
+      Pick emoji
+    </button>
+  ),
+}));
+
 const PLACEHOLDER = "Enter to send, Shift+Enter for a new line";
 
 const idleUpload = (overrides: Partial<Upload> = {}): Upload => ({
@@ -290,6 +298,59 @@ describe("Composer", () => {
     expect(send.disabled).toBe(true);
     fireEvent.keyDown(field, { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
+  });
+});
+
+describe("Composer emoji picker", () => {
+  const open = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Emoji" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pick emoji" }));
+  };
+
+  it("puts Emoji before Attach and replaces the selected text", async () => {
+    const { field, type } = setup();
+    type("ab cd");
+    field.focus();
+    field.setSelectionRange(2, 3);
+
+    const buttons = screen.getAllByRole("button").map((button) => button.textContent);
+    expect(buttons).toContain("😊");
+    expect(buttons.indexOf("😊")).toBeLessThan(buttons.indexOf("Attach"));
+    await open();
+
+    expect(field.value).toBe("ab😀cd");
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionStart).toBe(4);
+    expect(screen.queryByRole("button", { name: "Pick emoji" })).toBeNull();
+  });
+
+  it("appends emoji at the caret and closes on Escape without changing the text", async () => {
+    const { field, type } = setup();
+    type("ab");
+    field.focus();
+    field.setSelectionRange(2, 2);
+
+    await open();
+    expect(field.value).toBe("ab😀");
+
+    fireEvent.click(screen.getByRole("button", { name: "Emoji" }));
+    await screen.findByRole("button", { name: "Pick emoji" });
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(field.value).toBe("ab😀");
+    expect(screen.queryByRole("button", { name: "Pick emoji" })).toBeNull();
+  });
+
+  it("counts picked emoji by UTF-8 bytes", async () => {
+    const { type } = setup();
+    type("😀".repeat(767));
+
+    await open();
+    expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false);
+    await open();
+
+    expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("Message is too long (max 3 KB)")).toBeTruthy();
   });
 });
 
