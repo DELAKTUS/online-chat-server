@@ -14,6 +14,8 @@ from app.repositories.room_ban import room_ban_repository
 
 USERS, ROOMS, BIG_MEMBERS, BIG_MESSAGES, PAGE, JOINED = 5000, 2000, 1000, 10500, 50, 10
 UNSENT, KEYS, SECONDARY_MESSAGES = 200, 1000, 3
+TOUCHED = ("users", "chats", "chat_members", "rooms", "room_bans", "messages", "attachments")
+ANALYZE = "ANALYZE " + ", ".join(TOUCHED)
 LARGE_TABLES = {"messages", "attachments", "chat_members"}
 JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
 
@@ -133,7 +135,7 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
         ),
         {"chat_id": big, "uploader_id": user_ids[0], "unsent": UNSENT},
     )
-    await db.execute(text("ANALYZE"))
+    await db.execute(text(ANALYZE))
     return probe, chat_ids, user_ids, big
 
 
@@ -162,7 +164,31 @@ async def seed_secondary_rooms(db, chat_ids: list[int], user_ids: list[int]) -> 
         text("UPDATE chats SET last_seq = :n WHERE id = ANY(CAST(:chat_ids AS int[]))"),
         {"n": SECONDARY_MESSAGES, "chat_ids": chat_ids[1:]},
     )
-    await db.execute(text("ANALYZE"))
+    await db.execute(text(ANALYZE))
+
+
+async def reset_dead_tuples() -> None:
+    # Rolled-back seeds leave dead tuples that skew estimates; only plain VACUUM resets n_dead_tup.
+    await engine.dispose()
+    async with engine.connect() as conn:
+        conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        for table in TOUCHED:
+            await conn.execute(text(f"VACUUM FULL {table}"))
+            await conn.execute(text(f"VACUUM {table}"))
+        await conn.execute(text("SELECT pg_stat_force_next_flush()"))
+        dead = (
+            await conn.execute(
+                text(
+                    "SELECT relname, n_dead_tup FROM pg_stat_user_tables "
+                    "WHERE schemaname = 'public' AND relname = ANY(CAST(:tables AS text[])) "
+                    "AND n_dead_tup > 0"
+                ),
+                {"tables": list(TOUCHED)},
+            )
+        ).all()
+    if dead:
+        raise SystemExit(f"dead tuples remain after VACUUM FULL: {dead}")
+    print(f"dead tuples: 0 in {', '.join(TOUCHED)}")
 
 
 def render(node: dict[str, Any], depth: int = 0) -> list[str]:
@@ -215,6 +241,7 @@ async def run(workload: str, mixed: bool) -> bool:
             captured.append((current[0], statement, parameters))
 
     failed = False
+    await reset_dead_tuples()
     async with SessionLocal() as db:
         try:
             cost = await db.scalar(text("SHOW random_page_cost"))
