@@ -1,5 +1,6 @@
 import type { Message } from "../chats/messages";
 import type { PendingMessage } from "../state/chatStore";
+import MessageActionsMenu from "./MessageActionsMenu";
 
 const TIME = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
@@ -12,20 +13,28 @@ const FULL = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+export function displayName(
+  authorId: number | null,
+  author: { username: string } | null,
+  meId: number,
+) {
+  return !author ? "deleted user" : authorId === meId ? "You" : author.username;
+}
+
 export default function MessageRow({
   message,
   meId,
   onRetry,
+  onReply,
 }: {
   message: Message | PendingMessage;
   meId: number;
   onRetry?: () => void;
+  onReply?: (message: Message) => void;
 }) {
   const confirmed = "seq" in message ? message : null;
   const created = confirmed && new Date(confirmed.created_at);
-  const nameOf = (authorId: number | null, author: { username: string } | null) =>
-    !author ? "deleted user" : authorId === meId ? "You" : author.username;
-  const name = confirmed ? nameOf(confirmed.author_id, confirmed.author) : "You";
+  const name = confirmed ? displayName(confirmed.author_id, confirmed.author, meId) : "You";
   const time = confirmed && created && (
     <>
       <time dateTime={confirmed.created_at} title={FULL.format(created)} className="text-sm">
@@ -57,28 +66,31 @@ export default function MessageRow({
     </>
   );
 
-  if (reply) {
-    return (
-      <div className="whitespace-pre-wrap px-3 py-0.5">
-        <div>
-          {time}
-          {name}
-          {reply.reply_to
-            ? ` replied to ${nameOf(reply.reply_to.author_id, reply.reply_to.author)}:`
-            : " replied:"}
-        </div>
-        <div className="text-gray-500">
-          &gt; {reply.reply_to ? reply.reply_to.snippet : "message deleted"}
-        </div>
-        <div>{body}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="whitespace-pre-wrap px-3 py-0.5">
-      {time}
-      {name}: {body}
+    <div className="group relative">
+      <div className="whitespace-pre-wrap px-3 py-0.5">
+        {reply ? (
+          <>
+            <div>
+              {time}
+              {name}
+              {reply.reply_to
+                ? ` replied to ${displayName(reply.reply_to.author_id, reply.reply_to.author, meId)}:`
+                : " replied:"}
+            </div>
+            <div className="text-gray-500">
+              &gt; {reply.reply_to ? reply.reply_to.snippet : "message deleted"}
+            </div>
+            <div>{body}</div>
+          </>
+        ) : (
+          <>
+            {time}
+            {name}: {body}
+          </>
+        )}
+      </div>
+      {confirmed && onReply && <MessageActionsMenu onReply={() => onReply(confirmed)} />}
     </div>
   );
 }

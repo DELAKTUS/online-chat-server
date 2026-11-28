@@ -43,12 +43,14 @@ export default function MessageList({
   meId,
   beginning,
   onRetry,
+  onReply,
 }: {
   chatId: number;
   cache: MessagesCache;
   meId: number;
   beginning: string;
   onRetry: (message: PendingMessage) => void;
+  onReply: (message: Message) => void;
 }) {
   const queryClient = useQueryClient();
   const { items, hasOlder } = cache;
@@ -133,6 +135,7 @@ export default function MessageList({
               message={message}
               meId={meId}
               onRetry={"seq" in message ? undefined : () => onRetry(message)}
+              onReply={onReply}
             />
           </>
         )}

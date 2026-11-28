@@ -6,7 +6,7 @@ const PLACEHOLDER = "Enter to send, Shift+Enter for a new line";
 
 function setup() {
   const onSend = vi.fn();
-  render(<Composer onSend={onSend} />);
+  render(<Composer onSend={onSend} target={null} onCancelTarget={() => {}} />);
   const field = screen.getByPlaceholderText(PLACEHOLDER) as HTMLTextAreaElement;
   const type = (value: string) => fireEvent.change(field, { target: { value } });
   const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;

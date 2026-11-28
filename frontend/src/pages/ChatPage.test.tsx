@@ -607,7 +607,7 @@ describe("ChatPage reply", () => {
         };
   const openMenu = async (text: RegExp) => {
     const row = (await rowOf(text)).parentElement as HTMLElement;
-    const trigger = within(row).getByRole("button", { name: "Message actions" });
+    const trigger = await within(row).findByRole("button", { name: "Message actions" });
     trigger.focus();
     fireEvent.keyDown(trigger, { key: "Enter" });
   };
@@ -625,7 +625,7 @@ describe("ChatPage reply", () => {
 
     const pendingRow = (await rowOf(/queued/)).parentElement as HTMLElement;
     expect(within(pendingRow).queryByRole("button", { name: "Message actions" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Message actions" })).toHaveLength(3);
+    expect(await screen.findAllByRole("button", { name: "Message actions" })).toHaveLength(3);
   });
 
   it("lists only Reply for another user's message", async () => {

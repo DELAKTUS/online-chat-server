@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
@@ -14,8 +14,9 @@ import {
   resyncMessages,
 } from "../chats/messages";
 import { useChats } from "../chats/useChats";
-import Composer from "../components/Composer";
+import Composer, { type ComposerTarget } from "../components/Composer";
 import MessageList from "../components/MessageList";
+import { displayName } from "../components/MessageRow";
 import { type PendingMessage, useChatStore } from "../state/chatStore";
 
 function newClientMsgId() {
@@ -36,6 +37,13 @@ export default function ChatPage() {
   const userId = me?.id;
   const revokedNotice = useChatStore((state) => state.revoked[chatId]);
   const reconnecting = useChatStore((state) => state.status === "reconnecting");
+
+  const [target, setTarget] = useState<ComposerTarget | null>(null);
+  const [targetChatId, setTargetChatId] = useState(chatId);
+  if (targetChatId !== chatId) {
+    setTargetChatId(chatId);
+    setTarget(null);
+  }
 
   const messages = useQuery({
     queryKey: messagesKey(chatId),
@@ -115,13 +123,25 @@ export default function ChatPage() {
             meId={me.id}
             beginning={room ? `Beginning of #${room.name}` : "Beginning of conversation"}
             onRetry={retry}
+            onReply={(original) =>
+              setTarget({
+                kind: "reply",
+                seq: original.seq,
+                name: displayName(original.author_id, original.author, me.id),
+              })
+            }
           />
           {reconnecting && (
             <p role="status" className="border-t border-line bg-panel px-3 py-1 text-sm">
               Reconnecting…
             </p>
           )}
-          <Composer key={`composer-${chatId}`} onSend={send} />
+          <Composer
+            key={`composer-${chatId}`}
+            onSend={send}
+            target={target}
+            onCancelTarget={() => setTarget(null)}
+          />
         </>
       )}
     </div>

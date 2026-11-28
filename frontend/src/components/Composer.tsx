@@ -1,13 +1,28 @@
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 const MAX_BYTES = 3072;
 const encoder = new TextEncoder();
 
-export default function Composer({ onSend }: { onSend: (text: string) => void }) {
+export type ComposerTarget = { kind: "reply"; seq: number; name: string };
+
+export default function Composer({
+  onSend,
+  target,
+  onCancelTarget,
+}: {
+  onSend: (text: string) => void;
+  target: ComposerTarget | null;
+  onCancelTarget: () => void;
+}) {
   const [text, setText] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
   const bytes = encoder.encode(text).length;
   const tooLong = bytes > MAX_BYTES;
   const canSend = text.trim() !== "" && !tooLong;
+
+  useEffect(() => {
+    if (target) field.current?.focus();
+  }, [target]);
 
   function send() {
     if (!canSend) return;
@@ -29,8 +44,17 @@ export default function Composer({ onSend }: { onSend: (text: string) => void })
 
   return (
     <div className="border-t border-line px-3 py-2">
+      {target && (
+        <div className="mb-1 flex items-center gap-2 text-sm">
+          <span>Replying to: {target.name}</span>
+          <button type="button" aria-label="Cancel reply" onClick={onCancelTarget}>
+            ×
+          </button>
+        </div>
+      )}
       <div className="flex items-end gap-2">
         <textarea
+          ref={field}
           className="flex-1 border border-line px-2 py-1"
           rows={2}
           value={text}
