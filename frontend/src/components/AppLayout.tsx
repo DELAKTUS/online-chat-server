@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { Link, Outlet, useMatch, useNavigate } from "react-router";
 import { client } from "../api/client";
 import { dropOtherUsersData, useMe } from "../auth/useMe";
+import { formatCount } from "../chats/unread";
+import { useChats } from "../chats/useChats";
 import { startSocket, stopSocket } from "../ws/socket";
 import RightPanel from "./RightPanel";
 import Sidebar from "./Sidebar";
@@ -13,10 +15,18 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const chatMatch = useMatch("/chats/:chatId");
+  const { data: chats } = useChats();
   const meId = me?.id;
+  const unread = chats?.reduce((sum, chat) => sum + chat.unread_count, 0) ?? 0;
   useEffect(() => {
     if (meId !== undefined) startSocket(queryClient, meId);
   }, [queryClient, meId]);
+  useEffect(() => {
+    document.title = unread > 0 ? `(${formatCount(unread)}) Chat` : "Chat";
+    return () => {
+      document.title = "Chat";
+    };
+  }, [unread]);
   const signOut = useMutation({
     mutationFn: async () => {
       stopSocket();
