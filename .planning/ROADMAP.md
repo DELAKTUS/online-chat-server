@@ -227,11 +227,11 @@ Plans:
 - [ ] 05-11-PLAN.md — Wave 3: Bind the upload at send, attachment in every message payload; binding rules and DB invariants
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 05-12-PLAN.md — Wave 4: Policy-checked download with disposition, nosniff and no-cache; download access matrix and id bounds
+- [ ] 05-12-PLAN.md — Wave 4: Policy-checked download with disposition, nosniff and no-cache; download access matrix and id bounds; delete keeps the file; lost access
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 05-03-PLAN.md — Wave 5: Magic-byte classification, 3 MB / 20 MB limits while copying, name cleaning, 413 texts, inline versus attachment
-- [ ] 05-04-PLAN.md — Wave 5: Comment rules, blank text with an attachment, comment edit, file-name quote; delete keeps the file; lost access
+- [ ] 05-04-PLAN.md — Wave 5: Comment rules, blank text with an attachment, comment edit, file-name quote
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 05-05-PLAN.md — Wave 6: Discard of an unsent upload; startup sweep of stale uploads and orphan blobs
