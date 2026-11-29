@@ -344,6 +344,105 @@ async def main() -> None:
         print(f"     delete latency {latency:.3f} s")
         expect("B's history request answers 404", b.call("GET", mod_messages), 404)
 
+    async with open_socket(b) as socket_b, open_socket(a1) as socket_a:
+        requested = asyncio.create_task(next_event(socket_b, "friend_request.created"))
+        await asyncio.sleep(0.2)
+        sent = time.monotonic()
+        request = expect(
+            "A1 sends B a friend request",
+            a1.call("POST", "/api/v1/friend-requests/", {"username": name_b, "text": "hi"}),
+            201,
+        )
+        arrived = (await asyncio.wait_for(requested, 3))["friend_request"]
+        latency = time.monotonic() - sent
+        require(
+            "B's socket got friend_request.created with the text",
+            arrived["id"] == request["id"] and arrived["text"] == "hi",
+            arrived,
+        )
+        print(f"     friend request latency {latency:.3f} s")
+        inbox = expect("B lists friend requests", b.call("GET", "/api/v1/friend-requests/"), 200)
+        require("B sees the request", [item["id"] for item in inbox] == [request["id"]], inbox)
+
+        befriended = asyncio.create_task(next_event(socket_a, "friendship.created"))
+        await asyncio.sleep(0.2)
+        sent = time.monotonic()
+        expect(
+            "B accepts",
+            b.call("POST", f"/api/v1/friend-requests/{request['id']}/accept"),
+            204,
+        )
+        friendship = (await asyncio.wait_for(befriended, 3))["friendship"]
+        latency = time.monotonic() - sent
+        require(
+            "A's socket got friendship.created with B as partner",
+            friendship["partner"]["username"] == name_b,
+            friendship,
+        )
+        print(f"     friendship latency {latency:.3f} s")
+        chats = expect("B lists chats", b.call("GET", "/api/v1/chats/"), 200)
+        dialog = next(item for item in chats if item["kind"] == "dm")
+        dialog_id = dialog["chat_id"]
+        require(
+            "the dialog is the friendship's chat and B can post",
+            dialog_id == friendship["chat_id"] and dialog["can_post"],
+            dialog,
+        )
+        dialog_messages = f"/api/v1/chats/{dialog_id}/messages"
+
+        delivered = asyncio.create_task(next_event(socket_b, "message.created"))
+        await asyncio.sleep(0.2)
+        sent = time.monotonic()
+        expect(
+            "A1 posts to the dialog",
+            a1.call(
+                "POST", dialog_messages, {"text": "dialog hi", "client_msg_id": str(uuid.uuid4())}
+            ),
+            201,
+        )
+        message = (await asyncio.wait_for(delivered, 3))["message"]
+        latency = time.monotonic() - sent
+        require(
+            "B's socket got the dialog message",
+            message["chat_id"] == dialog_id and message["text"] == "dialog hi",
+            message,
+        )
+        print(f"     dialog delivery latency {latency:.3f} s")
+
+        ended = asyncio.create_task(next_event(socket_b, "friendship.deleted"))
+        await asyncio.sleep(0.2)
+        sent = time.monotonic()
+        expect(
+            "A1 bans B as a user", a1.call("POST", "/api/v1/user-bans/", {"username": name_b}), 201
+        )
+        gone = (await asyncio.wait_for(ended, 3))["friendship"]
+        latency = time.monotonic() - sent
+        require(
+            "B's socket got friendship.deleted with A as partner",
+            gone == {"chat_id": dialog_id, "partner_id": owner_id},
+            gone,
+        )
+        require("ban reached the friend within 3 s", latency < 3, latency)
+        print(f"     friend ban latency {latency:.3f} s")
+        seen = []
+        try:
+            async with asyncio.timeout(1):
+                while True:
+                    seen.append(json.loads(await socket_b.recv())["type"])
+        except TimeoutError:
+            pass
+        require("B's socket got no user_ban.created", "user_ban.created" not in seen, seen)
+        rejected = expect(
+            "B's post to the dialog is refused",
+            b.call("POST", dialog_messages, {"text": "late", "client_msg_id": str(uuid.uuid4())}),
+            403,
+        )
+        require(
+            "the refusal says read-only",
+            rejected["detail"] == "This conversation is read-only",
+            rejected,
+        )
+
     print("WS SMOKE OK")
 
 
