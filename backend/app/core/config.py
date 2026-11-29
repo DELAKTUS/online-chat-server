@@ -2,6 +2,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.schemas.user import Email, Password
+
 BUNDLED_MAIL_HOST = "mailpit"
 
 
@@ -34,6 +36,8 @@ class Settings(BaseSettings):
     ANONYMOUS_WRITE_WINDOW_SECONDS: int = 900
     PASSWORD_HASH_CONCURRENCY: int = 4
     PASSWORD_HASH_QUEUE_LIMIT: int = 64
+    ADMIN_EMAIL: Email = "admin@chat.test"
+    ADMIN_PASSWORD: Password = "admin12345"
     XMPP_AUTH_SECRET: str = "chat-xmpp-extauth-secret"
     XMPP_API_URL: str = "http://ejabberd:5281/api"
     XMPP_API_TIMEOUT_SECONDS: float = 5.0

@@ -32,6 +32,8 @@ services:
       SMTP_USE_TLS: ${SMTP_USE_TLS:-}
       SMTP_START_TLS: ${SMTP_START_TLS:-}
       XMPP_AUTH_SECRET: ${XMPP_AUTH_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
       - uploads:/data/uploads
     depends_on:

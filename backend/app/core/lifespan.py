@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from app.db.base import SessionLocal
 from app.realtime.presence import presence
 from app.services.attachment import attachment_service
+from app.services.auth import auth_service
 from app.services.xmpp_sync import xmpp_sync
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,7 @@ def log_worker_exit(task: asyncio.Task[None]) -> None:
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     async with SessionLocal() as db:
         await attachment_service.sweep(db)
+        await auth_service.ensure_site_admin(db)
     sweep = asyncio.create_task(presence.run_sweeps(), name="presence-sweep")
     sweep.add_done_callback(log_worker_exit)
     reconcile = asyncio.create_task(xmpp_sync.run(), name="xmpp-reconcile")

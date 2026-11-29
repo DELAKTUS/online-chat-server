@@ -8,6 +8,7 @@ from app.core.lifespan import lifespan
 from app.main import app
 from app.realtime.presence import presence
 from app.services.attachment import attachment_service
+from app.services.auth import auth_service
 from app.services.xmpp_client import XmppUnavailable
 from app.services.xmpp_sync import xmpp_sync
 
@@ -20,6 +21,17 @@ def attachment_sweeps(monkeypatch):
         calls.append(db)
 
     monkeypatch.setattr(attachment_service, "sweep", stub)
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def site_admin_seeds(monkeypatch):
+    calls = []
+
+    async def stub(db):
+        calls.append(db)
+
+    monkeypatch.setattr(auth_service, "ensure_site_admin", stub)
     return calls
 
 
@@ -80,6 +92,11 @@ async def test_a_failed_sweep_is_logged_and_later_sweeps_run(monkeypatch, caplog
 async def test_the_attachment_sweep_is_awaited_once_before_the_lifespan_yields(attachment_sweeps):
     async with lifespan(app):
         assert len(attachment_sweeps) == 1
+
+
+async def test_the_site_admin_seed_is_awaited_once_before_the_lifespan_yields(site_admin_seeds):
+    async with lifespan(app):
+        assert len(site_admin_seeds) == 1
 
 
 async def test_lifespan_runs_the_reconcile_at_once_and_stops_it_on_shutdown(reconciles):

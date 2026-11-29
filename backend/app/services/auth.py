@@ -110,6 +110,23 @@ class AuthService:
                     raise HTTPException(status_code=409, detail="Username already taken") from exc
             raise
 
+    async def ensure_site_admin(self, db: AsyncSession) -> None:
+        if await user_repository.get_by_username(db, username="admin"):
+            return
+        try:
+            admin = await self.create_user(
+                db,
+                email=settings.ADMIN_EMAIL,
+                username="admin",
+                password=settings.ADMIN_PASSWORD,
+            )
+        except HTTPException as exc:
+            logger.warning("Site admin not created: %s", exc.detail)
+            return
+        await user_repository.update(db, db_obj=admin, obj_in={"is_admin": True})
+        await db.commit()
+        logger.info("Site admin created: admin")
+
     async def register(self, db: AsyncSession, *, obj_in: UserCreate, ip: str | None) -> User:
         enforce_limit(self.anonymous_limiter, f"register|{ip}", "Too many sign-up attempts")
         user = await self.create_user(
