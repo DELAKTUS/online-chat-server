@@ -21,6 +21,9 @@ export default function LoginPage() {
       {params.get("session") === "ended" && (
         <p className="mb-3">Your session has ended. Sign in again.</p>
       )}
+      {params.get("account") === "deleted" && (
+        <p className="mb-3">Your account has been deleted.</p>
+      )}
       {params.get("registered") === "1" && (
         <p className="mb-3">Account created. Sign in to continue.</p>
       )}

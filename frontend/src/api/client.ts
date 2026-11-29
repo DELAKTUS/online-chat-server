@@ -3,6 +3,8 @@ import type { paths } from "./schema";
 
 export const client = createClient<paths>({ baseUrl: window.location.origin });
 
+export const accountDeletion = { pending: false };
+
 client.use({
   onResponse({ request, response }) {
     const isIdentityCall =

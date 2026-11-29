@@ -11,6 +11,7 @@ export default function ConfirmDialog({
   pending,
   error,
   trigger,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -21,6 +22,7 @@ export default function ConfirmDialog({
   pending: boolean;
   error: string | null;
   trigger?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -35,6 +37,7 @@ export default function ConfirmDialog({
           {description && (
             <AlertDialog.Description className="mb-3">{description}</AlertDialog.Description>
           )}
+          {children}
           {error && <p className="mb-3 text-red-600">{error}</p>}
           <div className="flex justify-end gap-2">
             <AlertDialog.Cancel className="rounded-sm border border-line px-3 py-1">

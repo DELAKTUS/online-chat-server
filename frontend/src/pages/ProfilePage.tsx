@@ -1,13 +1,40 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { client } from "../api/client";
+import { accountDeletion, client } from "../api/client";
 import { errorMessage } from "../api/errors";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 export default function ProfilePage() {
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+
+  const ownedRooms = useQuery({
+    queryKey: ["owned-rooms"],
+    enabled: deleting,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/api/v1/users/me/owned-rooms");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: async () => {
+      accountDeletion.pending = true;
+      const { error } = await client.DELETE("/api/v1/users/me", {
+        body: { current_password: deletePassword },
+      });
+      if (error) throw error;
+    },
+    onError: () => {
+      accountDeletion.pending = false;
+    },
+    onSuccess: () => window.location.assign("/login?account=deleted"),
+  });
 
   const change = useMutation({
     mutationFn: async () => {
@@ -84,6 +111,58 @@ export default function ProfilePage() {
       {change.isSuccess && !formError && (
         <p className="mt-3">Password changed. Your other sessions stay signed in.</p>
       )}
+      <h2 className="mt-8 mb-2 font-semibold">Delete account</h2>
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={(next) => {
+          setDeleting(next);
+          setDeletePassword("");
+          remove.reset();
+        }}
+        title="Delete your account?"
+        action="Delete account"
+        onConfirm={() => remove.mutate()}
+        pending={remove.isPending}
+        error={remove.isError ? errorMessage(remove.error) : null}
+        trigger={
+          <button type="button" className="rounded border border-red-600 px-3 py-2 text-red-600">
+            Delete account
+          </button>
+        }
+      >
+        {ownedRooms.data &&
+          (ownedRooms.data.length === 0 ? (
+            <p className="mb-3">You own no rooms.</p>
+          ) : (
+            <>
+              <p className="mb-1">
+                These rooms will be deleted with all their messages, files and images:
+              </p>
+              <ul className="mb-3">
+                {ownedRooms.data.map((room) => (
+                  <li key={room.chat_id}>
+                    {`#${room.name} — ${room.member_count} ${room.member_count === 1 ? "member" : "members"}`}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ))}
+        <p className="mb-3">
+          {
+            'You will leave every other room. Your messages there and in personal dialogs stay and show as "deleted user".'
+          }
+        </p>
+        <label htmlFor="delete-current" className="mb-3 flex flex-col gap-1">
+          Current password
+          <input
+            id="delete-current"
+            type="password"
+            value={deletePassword}
+            onChange={(e) => setDeletePassword(e.target.value)}
+            className="rounded border border-gray-300 px-2 py-1"
+          />
+        </label>
+      </ConfirmDialog>
     </main>
   );
 }

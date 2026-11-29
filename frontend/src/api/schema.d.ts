@@ -566,6 +566,24 @@ export interface paths {
         get: operations["read_me_api_v1_users_me_get"];
         put?: never;
         post?: never;
+        /** Delete Account */
+        delete: operations["delete_account_api_v1_users_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/owned-rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owned Rooms */
+        get: operations["owned_rooms_api_v1_users_me_owned_rooms_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -610,6 +628,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountDelete */
+        AccountDelete: {
+            /** Current Password */
+            current_password: string;
+        };
         /** Attachment */
         Attachment: {
             /** Id */
@@ -818,6 +841,15 @@ export interface components {
             text: string;
             /** Comment */
             comment?: string | null;
+        };
+        /** OwnedRoom */
+        OwnedRoom: {
+            /** Chat Id */
+            chat_id: number;
+            /** Name */
+            name: string;
+            /** Member Count */
+            member_count: number;
         };
         /** PaginatedResponse[CatalogRoom] */
         PaginatedResponse_CatalogRoom_: {
@@ -1037,6 +1069,11 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** DeletedUserRef */
+        DeletedUserRef: {
+            /** Id */
+            id: number;
         };
         /** FriendRequestCreated */
         FriendRequestCreated: {
@@ -1290,7 +1327,16 @@ export interface components {
             /** Banned Id */
             banned_id: number;
         };
-        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberUpdated"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"] | components["schemas"]["InvitationCreated"] | components["schemas"]["InvitationDeleted"] | components["schemas"]["FriendRequestCreated"] | components["schemas"]["FriendRequestDeleted"] | components["schemas"]["FriendshipCreated"] | components["schemas"]["FriendshipDeleted"] | components["schemas"]["UserBanCreated"] | components["schemas"]["UserBanDeleted"] | components["schemas"]["RoomUpdated"];
+        /** UserDeleted */
+        UserDeleted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "user.deleted";
+            user: components["schemas"]["DeletedUserRef"];
+        };
+        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberUpdated"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"] | components["schemas"]["InvitationCreated"] | components["schemas"]["InvitationDeleted"] | components["schemas"]["FriendRequestCreated"] | components["schemas"]["FriendRequestDeleted"] | components["schemas"]["FriendshipCreated"] | components["schemas"]["FriendshipDeleted"] | components["schemas"]["UserBanCreated"] | components["schemas"]["UserBanDeleted"] | components["schemas"]["RoomUpdated"] | components["schemas"]["UserDeleted"];
         /** Activity */
         Activity: {
             /**
@@ -2527,6 +2573,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
+    delete_account_api_v1_users_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    owned_rooms_api_v1_users_me_owned_rooms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnedRoom"][];
                 };
             };
         };
