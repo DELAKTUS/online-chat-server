@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Friends, User Bans and Personal Dialogs
 status: executing
-stopped_at: Completed 07-04-PLAN.md
-last_updated: "2026-11-29T00:10:23.688Z"
+stopped_at: Completed 07-05-PLAN.md
+last_updated: "2026-11-29T00:16:14.037Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 07 execution started
-state_head: b6f24761a6d94107ce46f3454db206100f16b96c
+state_head: 00411d28bb8bd09e2759e6bbdf98f77ad8b26880
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 95
-  completed_plans: 84
+  completed_plans: 85
   percent: 10
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 07 (Friends, User Bans and Personal Dialogs) — EXECUTING
-Plan: 5 of 15
+Plan: 6 of 15
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 07 execution started
 
@@ -140,6 +140,7 @@ Progress: [█░░░░░░░░░] 10%
 | Phase 07 P02 | 5 min | 2 tasks | 13 files |
 | Phase 07 P03 | 4 min | 2 tasks | 10 files |
 | Phase 07 P04 | 5 min | 2 tasks | 14 files |
+| Phase 07 P05 | 6 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -255,6 +256,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-02: pair lock and send refusals live in FriendRequestService.send, not send_write_step; both ban directions share one 403 text
 - [Phase 07]: Accept answers 204; ban check runs before the claim; dialog created only through accept_write_step
 - [Phase 07]: 07-04: dialog fields ride on the chat-list row; can_post is computed in SQL from messaging_allowed_clause; partner found with a lateral LIMIT 1
+- [Phase 07]: Edit and delete in a read-only dialog answer the read-only text before the authorship check
 
 ### Pending Todos
 
@@ -285,6 +287,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T00:10:23.397Z
-Stopped at: Completed 07-04-PLAN.md
+Last session: 2026-11-29T00:16:13.754Z
+Stopped at: Completed 07-05-PLAN.md
 Resume file: None
