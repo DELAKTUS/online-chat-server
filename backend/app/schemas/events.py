@@ -9,7 +9,7 @@ from app.schemas.message import MAX_SEQ, Message
 from app.schemas.presence import UserPresence
 from app.schemas.room import Room
 from app.schemas.room_invitation import Invitation, InvitationRef
-from app.schemas.user_ban import UserBan
+from app.schemas.user_ban import UserBan, UserBanRef
 
 
 class MessageCreated(BaseModel):
@@ -125,6 +125,11 @@ class UserBanCreated(BaseModel):
     user_ban: UserBan
 
 
+class UserBanDeleted(BaseModel):
+    type: Literal["user_ban.deleted"] = "user_ban.deleted"
+    user_ban: UserBanRef
+
+
 class RoomUpdated(BaseModel):
     type: Literal["room.updated"] = "room.updated"
     room: Room
@@ -148,6 +153,7 @@ ServerEvent = Annotated[
     | FriendshipCreated
     | FriendshipDeleted
     | UserBanCreated
+    | UserBanDeleted
     | RoomUpdated,
     Field(discriminator="type"),
 ]

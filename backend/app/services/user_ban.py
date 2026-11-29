@@ -11,9 +11,9 @@ from app.repositories.friend_request import friend_request_repository
 from app.repositories.friendship import friendship_repository
 from app.repositories.room_invitation import room_invitation_repository
 from app.repositories.user_ban import user_ban_repository
-from app.schemas.events import UserBanCreated
+from app.schemas.events import UserBanCreated, UserBanDeleted
 from app.schemas.user_ban import UserBan as UserBanSchema
-from app.schemas.user_ban import UserBanCreate
+from app.schemas.user_ban import UserBanCreate, UserBanRef
 from app.services.friend_request import publish_request_deleted
 from app.services.friendship import announce_friendship_ended
 from app.services.room_invitation import publish_deleted
@@ -73,6 +73,21 @@ class UserBanService:
             raise
         await run_after_commit(after_commit)
         return ban
+
+    async def list_for_user(self, db: AsyncSession, *, user: User) -> list[UserBan]:
+        return await user_ban_repository.list_for_banner(db, banner_id=user.id)
+
+    async def unban(self, db: AsyncSession, *, banner: User, banned_id: int) -> None:
+        banner_id = banner.id
+        if await user_ban_repository.remove(db, id=(banner_id, banned_id)) is None:
+            raise HTTPException(status_code=404, detail="This user is not banned")
+        await db.commit()
+        event = UserBanDeleted(user_ban=UserBanRef(banned_id=banned_id))
+
+        async def after_commit() -> None:
+            hub.publish(f"user:{banner_id}", event)
+
+        await run_after_commit(after_commit)
 
 
 user_ban_service = UserBanService()

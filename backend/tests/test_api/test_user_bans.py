@@ -6,6 +6,7 @@ from tests.test_api.test_chats import dialog_row, unread_of
 from tests.test_api.test_dialogs import READ_ONLY
 from tests.test_api.test_friend_requests import (
     REQUESTS_URL,
+    accept_url,
     befriend,
     request_count,
     send_request,
@@ -213,3 +214,74 @@ async def test_a_refused_second_ban_leaves_the_invitation_in_place(
 
     assert response.status_code == 409
     assert await invitation_count(db) == 1
+
+
+async def test_the_banner_lists_their_bans_and_the_banned_user_sees_none(
+    db, bob, carol, signed_in_client, bob_client
+):
+    created = []
+    for name in ("bob", "carol"):
+        response = await signed_in_client.post(BANS_URL, json={"username": name})
+        created.append(response.json())
+
+    listed = await signed_in_client.get(BANS_URL)
+    hidden = await bob_client.get(BANS_URL)
+
+    assert listed.status_code == 200
+    assert len(listed.json()) == 2
+    assert all(ban in listed.json() for ban in created)
+    assert (hidden.status_code, hidden.json()) == (200, [])
+
+
+async def test_lifting_a_ban_tells_only_the_banner_and_removes_only_the_ban(
+    db, user, bob, signed_in_client, bob_client, ws_connect
+):
+    await befriend(db, signed_in_client, bob_client, user, bob)
+    assert (await signed_in_client.post(BANS_URL, json={"username": "bob"})).status_code == 201
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    response = await signed_in_client.delete(f"{BANS_URL}{bob.id}")
+
+    assert response.status_code == 204
+    assert await row_count(db, UserBan) == 0
+    assert await next_event(alice_socket) == {
+        "type": "user_ban.deleted",
+        "user_ban": {"banned_id": bob.id},
+    }
+    await assert_nothing_pending(alice_socket, user.id)
+    await assert_nothing_pending(bob_socket, bob.id)
+    for socket in (alice_socket, bob_socket):
+        await socket.disconnect()
+
+
+async def test_lifting_a_ban_keeps_the_dialog_read_only_until_a_new_request_is_accepted(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+    assert (await signed_in_client.post(BANS_URL, json={"username": "bob"})).status_code == 201
+
+    assert (await signed_in_client.delete(f"{BANS_URL}{bob.id}")).status_code == 204
+
+    assert await row_count(db, Friendship) == 0
+    assert await unread_of(signed_in_client, chat_id) == dialog_row(chat_id, bob, can_post=False)
+    assert await unread_of(bob_client, chat_id) == dialog_row(chat_id, user, can_post=False)
+    request_id = await send_request(bob_client, "alice")
+    assert (await signed_in_client.post(accept_url(request_id))).status_code == 204
+    assert await unread_of(signed_in_client, chat_id) == dialog_row(chat_id, bob)
+    assert await unread_of(bob_client, chat_id) == dialog_row(chat_id, user)
+
+
+async def test_lifting_a_ban_that_is_not_there_answers_404_and_the_banned_user_cannot_lift_it(
+    db, user, bob, signed_in_client, bob_client
+):
+    assert (await signed_in_client.post(BANS_URL, json={"username": "bob"})).status_code == 201
+    assert (await signed_in_client.delete(f"{BANS_URL}{bob.id}")).status_code == 204
+
+    again = await signed_in_client.delete(f"{BANS_URL}{bob.id}")
+    assert (again.status_code, again.json()) == (404, {"detail": "This user is not banned"})
+
+    assert (await signed_in_client.post(BANS_URL, json={"username": "bob"})).status_code == 201
+    lifted = await bob_client.delete(f"{BANS_URL}{user.id}")
+    assert (lifted.status_code, lifted.json()) == (404, {"detail": "This user is not banned"})
+    assert await row_count(db, UserBan) == 1

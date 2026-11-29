@@ -9,6 +9,10 @@ class UserBanCreate(BaseModel):
     username: Username
 
 
+class UserBanRef(BaseModel):
+    banned_id: int
+
+
 class UserBan(BaseModel):
     banned_id: int
     banned: UserRef
