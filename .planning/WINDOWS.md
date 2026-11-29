@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 6
+open_count: 7
 waived_count: 0
 fixed_count: 0
-total_count: 6
-last_updated: 2026-11-28T03:04:51.508Z
+total_count: 7
+last_updated: 2026-11-29T01:03:49.753Z
 ---
 
 # Broken Windows Ledger
@@ -21,6 +21,7 @@ last_updated: 2026-11-28T03:04:51.508Z
 | 4 | 01 | unrun-verify | scripts/smoke.py |  | Plan 01-10 human-check: fresh-clone first-impression click-through in a real browser | open |  | 2026-11-27T13:50:15.897Z |  |
 | 5 | 03 | unrun-verify | frontend/src/components/MessageList.tsx |  | 03-09 Task 3 human-check (scrolled-up reader view stays put after a delete in another tab) not run | open |  | 2026-11-28T03:01:25.507Z |  |
 | 6 | 03 | unrun-verify | frontend/src/components/Composer.tsx |  | 03-10 task 2 human-check (multi-window typing line on the compose stack) not run | open |  | 2026-11-28T03:04:51.508Z |  |
+| 7 | 07 | unrun-verify | scripts/ws_smoke.py |  | 07-15 two-browser click-through human-check not run; deferred to the phase verifier | open |  | 2026-11-29T01:03:49.753Z |  |
 
 ````json
 [
@@ -99,6 +100,19 @@ last_updated: 2026-11-28T03:04:51.508Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-28T03:04:51.508Z",
+    "resolved_at": null,
+    "milestone": null
+  },
+  {
+    "id": 7,
+    "kind": "unrun-verify",
+    "phase": "07",
+    "file": "scripts/ws_smoke.py",
+    "line": null,
+    "description": "07-15 two-browser click-through human-check not run; deferred to the phase verifier",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-29T01:03:49.753Z",
     "resolved_at": null,
     "milestone": null
   }

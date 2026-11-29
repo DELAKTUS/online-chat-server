@@ -39,15 +39,15 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 
 ### Contacts and Friends
 
-- [ ] **FRND-01**: User has a personal friend list, shown as the contacts list with each friend's presence
-- [ ] **FRND-02**: User can send a friend request to a username, with an optional text
+- [x] **FRND-01**: User has a personal friend list, shown as the contacts list with each friend's presence
+- [x] **FRND-02**: User can send a friend request to a username, with an optional text
 - [x] **FRND-03**: User can send a friend request from the member list of a room
-- [ ] **FRND-04**: The recipient can accept or decline a friend request; the two users become friends only on acceptance
+- [x] **FRND-04**: The recipient can accept or decline a friend request; the two users become friends only on acceptance
 - [x] **FRND-05**: User can remove a friend from their friend list
-- [ ] **FRND-06**: User can ban another user; the ban ends their friendship, and the banned user can no longer send them personal messages, friend requests or room invitations
-- [ ] **FRND-07**: After a user-to-user ban, the existing personal message history stays visible to both users and is read-only
+- [x] **FRND-06**: User can ban another user; the ban ends their friendship, and the banned user can no longer send them personal messages, friend requests or room invitations
+- [x] **FRND-07**: After a user-to-user ban, the existing personal message history stays visible to both users and is read-only
 - [x] **FRND-08**: User can lift a ban they placed
-- [ ] **FRND-09**: Two users can exchange personal messages only while they are friends and neither has banned the other
+- [x] **FRND-09**: Two users can exchange personal messages only while they are friends and neither has banned the other
 
 ### Chat Rooms
 
@@ -76,7 +76,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 ### Messaging
 
 - [x] **MSG-01**: A room member can send a message of plain or multiline UTF-8 text with emoji, up to 3 KB
-- [ ] **MSG-02**: A personal dialog works like a room with exactly two participants and the same message and attachment features, without admins
+- [x] **MSG-02**: A personal dialog works like a room with exactly two participants and the same message and attachment features, without admins
 - [x] **MSG-03**: User can reply to a message; the reply shows the original message quoted, or a "message deleted" note when the original is gone
 - [x] **MSG-04**: User can edit their own message; an edited message shows a gray "edited" mark
 - [x] **MSG-05**: User can delete their own message
@@ -102,7 +102,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 ### Notifications
 
 - [x] **NOTF-01**: A room with unread messages shows an unread indicator next to its name
-- [ ] **NOTF-02**: A contact with unread personal messages shows an unread indicator next to their name
+- [x] **NOTF-02**: A contact with unread personal messages shows an unread indicator next to their name
 - [x] **NOTF-03**: The unread indicator of a chat clears when the user opens that chat
 - [x] **NOTF-04**: The browser tab title shows the number of unread messages
 
@@ -221,15 +221,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PRES-03 | Phase 4 | Complete |
 | PRES-04 | Phase 4 | Complete |
 | PRES-05 | Phase 4 | Complete |
-| FRND-01 | Phase 7 | Pending |
-| FRND-02 | Phase 7 | Pending |
+| FRND-01 | Phase 7 | Complete |
+| FRND-02 | Phase 7 | Complete |
 | FRND-03 | Phase 7 | Complete |
-| FRND-04 | Phase 7 | Pending |
+| FRND-04 | Phase 7 | Complete |
 | FRND-05 | Phase 7 | Complete |
-| FRND-06 | Phase 7 | Pending |
-| FRND-07 | Phase 7 | Pending |
+| FRND-06 | Phase 7 | Complete |
+| FRND-07 | Phase 7 | Complete |
 | FRND-08 | Phase 7 | Complete |
-| FRND-09 | Phase 7 | Pending |
+| FRND-09 | Phase 7 | Complete |
 | ROOM-01 | Phase 2 | Complete |
 | ROOM-02 | Phase 2 | Complete |
 | ROOM-03 | Phase 2 | Complete |
@@ -249,7 +249,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MOD-08 | Phase 6 | Complete |
 | MOD-09 | Phase 6 | Complete |
 | MSG-01 | Phase 2 | Complete |
-| MSG-02 | Phase 7 | Pending |
+| MSG-02 | Phase 7 | Complete |
 | MSG-03 | Phase 3 | Complete |
 | MSG-04 | Phase 3 | Complete |
 | MSG-05 | Phase 3 | Complete |
@@ -269,7 +269,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ATT-08 | Phase 5 | Complete |
 | ATT-09 | Phase 5 | Complete |
 | NOTF-01 | Phase 4 | Complete |
-| NOTF-02 | Phase 7 | Pending |
+| NOTF-02 | Phase 7 | Complete |
 | NOTF-03 | Phase 4 | Complete |
 | NOTF-04 | Phase 4 | Complete |
 | UI-01 | Phase 1 | Complete |
