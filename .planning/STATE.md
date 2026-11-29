@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Account Deletion and Release Readiness
 status: executing
-stopped_at: Completed 08-03-PLAN.md
-last_updated: "2026-11-29T09:08:44.963Z"
+stopped_at: Completed 08-04-PLAN.md
+last_updated: "2026-11-29T09:15:58.673Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 08 execution started
-state_head: 402cf303469b2b5eb3dcf9096fae7275e8b37007
+state_head: 9b2d6317187475ddbb4bd1932752343861f96153
 progress:
   total_phases: 10
   completed_phases: 5
   total_plans: 118
-  completed_plans: 98
+  completed_plans: 100
   percent: 50
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 08 (Account Deletion and Release Readiness) — EXECUTING
-Plan: 4 of 12
+Plan: 5 of 12
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 08 execution started
 
@@ -158,6 +158,7 @@ Progress: [█████░░░░░] 50%
 | Phase 08 P01 | 5 min | 2 tasks | 6 files |
 | Phase 08 P02 | 5 min | 2 tasks | 6 files |
 | Phase 08 P03 | 5 min | 3 tasks | 11 files |
+| Phase 08 P04 | 7 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -294,6 +295,9 @@ Recent decisions affecting current work:
 - [Phase 08]: send maps NoResultFound from next_seq to 404 Chat not found; next_seq keeps its int contract
 - [Phase 08]: D-11 outcome: retire; deleted usernames retired forever via usernames registry (pk_usernames), email freed at once
 - [Phase 08]: Registry insert in UserRepository.create; AuthService.create_user is the shared creation path below the rate limiter
+- [Phase 08]: user.deleted publishes before the owned-room work because that work unsubscribes members from room topics (D-38)
+- [Phase 08]: member.left goes through hub.revoke_membership(left) for every non-owned chat, dialogs included
+- [Phase 08]: invitation.deleted publishes via hub.publish in services/user to avoid a services/room_invitation import cycle
 
 ### Pending Todos
 
@@ -329,6 +333,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T09:08:44.683Z
-Stopped at: Completed 08-03-PLAN.md
+Last session: 2026-11-29T09:15:58.354Z
+Stopped at: Completed 08-04-PLAN.md
 Resume file: None
