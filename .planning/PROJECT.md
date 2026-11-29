@@ -66,6 +66,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - ✓ Typical web chat layout: top menu, message area in the centre, message input at the bottom, rooms and contacts list on the side — Phase 2
 - ✓ After entering a room the room list compacts accordion-style; room members are shown on the right with their online statuses — Phases 2 and 4
 - ✓ The look is a classic web chat, not a modern social network or collaboration suite — Phase 2
+- ✓ Users connect to the server with a Jabber client using their web username and password, exchange one-to-one messages and presence with friends under the same friends-only and ban rules, and join public rooms as multi-user chats whose history is separate from the web room — Phase 9
 
 ### Active
 
@@ -90,7 +91,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Jabber (XMPP) — advanced, built after the core**
 
-- [ ] Users can connect to the server with a Jabber client
 - [ ] Servers federate: messages travel between two servers, set up in docker compose
 - [ ] Load test of the federation: 50+ clients on server A and 50+ on server B, messaging from A to B and back
 - [ ] Admin screens specific to Jabber: a connection dashboard and federation traffic statistics
@@ -148,7 +148,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | "Done" is judged by reviewers running `docker compose up` and clicking through the requirements | The jam's submission rule | — Pending |
 | Jabber runs on ejabberd as a separate container, with the slixmpp Python library for the load test and bridge | Research found no usable XMPP server written in Python; the user accepted this reading of "use a Jabber library" | — Pending |
 | Jabber scope: client login, one-to-one messaging, public rooms as multi-user chats, federation, load test, admin screens, and a time-boxed web-to-Jabber bridge | User's choice; research rates the bridge as the largest scope risk, so it may be dropped with the level stated in the README | — Pending |
-| Personal messages from Jabber clients obey the friends-only and ban rules | User's choice; otherwise Jabber bypasses sections 2.3.5 and 2.3.6 | — Pending |
+| Personal messages from Jabber clients obey the friends-only and ban rules | User's choice; otherwise Jabber bypasses sections 2.3.5 and 2.3.6 | ✓ Good — Phase 9 |
 | The site admin for the Jabber screens is an account seeded from environment variables | The source defines only room admins | — Pending |
 | Layout follows the wireframe: rooms and contacts on the left, room members on the right | The source text and wireframe disagree; the user chose the wireframe | — Pending |
 | A deleted user's messages in other rooms and personal dialogs stay, shown as "deleted user" | The source is silent; user's choice | — Pending |
@@ -176,6 +176,9 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | A deleted user's username stays in a registry table forever and cannot be registered again | Federated Jabber rosters, archives and mentions trust a username as an identity | ✓ Good — Phase 8 |
 | Demo data comes only from `python -m app.seed`; nothing is seeded on start | A public deployment must not ship known logins | ✓ Good — Phase 8 |
 | The capacity check runs in its own compose project on port 18080 and is removed with `down -v` | It must never touch a reviewer's data | ✓ Good — Phase 8 |
+| ejabberd authenticates Jabber logins against the web accounts through external auth (PLAIN only, no credential cache); there are no Jabber-side accounts | The web app stays the only account and password store | ✓ Good — Phase 9 |
+| Jabber rosters are written from web friendships by the backend after each commit, and an ejabberd module refuses local non-friend traffic by reading only the roster | Friends-only and ban rules hold for Jabber without ejabberd calling the backend per stanza | ✓ Good — Phase 9 |
+| Web and Jabber room histories stay separate: a public room has a matching MUC, but no web message appears in it | Bridging messages is the time-boxed Phase 10 stretch; the README states the limit | ✓ Good — Phase 9 |
 
 ## Evolution
 
@@ -195,4 +198,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-29 after Phase 2*
+*Last updated: 2026-11-29 after Phase 9*

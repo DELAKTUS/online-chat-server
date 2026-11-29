@@ -20,7 +20,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 6: Private Rooms and Moderation** - Invitations, room settings, admin roles, bans, room deletion and the Manage room dialog (completed 2026-11-29)
 - [x] **Phase 7: Friends, User Bans and Personal Dialogs** - Friend requests, contacts with presence, one-to-one dialogs, user-to-user bans (completed 2026-11-29)
 - [x] **Phase 8: Account Deletion and Release Readiness** - Account deletion, public repo and README, demo data, capacity and consistency checks (completed 2026-11-29)
-- [ ] **Phase 9: Jabber Client Access** - ejabberd container; Jabber login with web credentials, one-to-one chat, public rooms as MUC
+- [x] **Phase 9: Jabber Client Access** - ejabberd container; Jabber login with web credentials, one-to-one chat, public rooms as MUC (completed 2026-11-29)
 - [ ] **Phase 10: Federation, Load Test, Admin Screens and Bridge** - Two federated servers, 50+ client load test, site-admin dashboards, time-boxed web-to-Jabber bridge
 
 ## Phase Details
@@ -417,7 +417,7 @@ Plans:
   3. A Jabber client joins a public room as a multi-user chat
   4. A personal message sent from a Jabber client to a user who is not a friend, or who has banned the sender, is not delivered
   5. The Jabber server is an ejabberd container in the compose stack, and the Python XMPP code uses slixmpp
-**Plans:** 10/10 plans executed
+**Plans:** 10/10 plans complete
 
 Plans:
 **Wave 1**
@@ -476,7 +476,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
 | 8. Account Deletion and Release Readiness | 12/12 | Complete    | 2026-11-29 |
-| 9. Jabber Client Access | 10/10 | In Progress | - |
+| 9. Jabber Client Access | 10/10 | Complete    | 2026-11-29 |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
 
 ## Backlog
