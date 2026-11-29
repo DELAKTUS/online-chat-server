@@ -18,6 +18,7 @@ from app.schemas.events import DeletedUserRef, InvitationDeleted, UserDeleted
 from app.schemas.member import MembershipCause
 from app.schemas.room_invitation import InvitationRef
 from app.schemas.user import AccountDelete, PasswordChange
+from app.services.auth import auth_service, enforce_limit
 from app.services.room import room_service
 
 
@@ -28,18 +29,29 @@ class UserService:
             raise HTTPException(status_code=404, detail=f'No user named "{username}"')
         return user
 
+    async def check_current_password(self, user: User, password: str) -> None:
+        key = f"password|{user.id}"
+        limiter = auth_service.password_check_limiter
+        enforce_limit(limiter, key, "Too many password attempts")
+        try:
+            password_ok = await verify_password(password, user.password_hash)
+        except HTTPException:
+            limiter.refund(key)
+            raise
+        if not password_ok:
+            raise HTTPException(status_code=403, detail="Current password is incorrect")
+        limiter.clear(key)
+
     async def change_password(
         self, db: AsyncSession, *, user: User, obj_in: PasswordChange
     ) -> None:
-        if not await verify_password(obj_in.current_password, user.password_hash):
-            raise HTTPException(status_code=403, detail="Current password is incorrect")
+        await self.check_current_password(user, obj_in.current_password)
         new_hash = await hash_password(obj_in.new_password)
         await user_repository.update(db, db_obj=user, obj_in={"password_hash": new_hash})
         await db.commit()
 
     async def delete_account(self, db: AsyncSession, *, user: User, obj_in: AccountDelete) -> None:
-        if not await verify_password(obj_in.current_password, user.password_hash):
-            raise HTTPException(status_code=403, detail="Current password is incorrect")
+        await self.check_current_password(user, obj_in.current_password)
         user_id = user.id
         for _ in range(3):
             try:

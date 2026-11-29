@@ -54,6 +54,9 @@ class AuthService:
         self.login_limiter = RateLimiter(
             settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS
         )
+        self.password_check_limiter = RateLimiter(
+            settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS
+        )
         self.reset_limiter = RateLimiter(
             settings.RESET_REQUEST_LIMIT, settings.RESET_REQUEST_WINDOW_SECONDS
         )

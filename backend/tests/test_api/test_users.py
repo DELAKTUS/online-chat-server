@@ -4,12 +4,14 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import event, func, select, update
 
+from app.core.rate_limit import RateLimiter
 from app.models.user import User
 from app.models.user_session import UserSession
 from app.models.username import RegisteredUsername
 from app.realtime.hub import hub
 from app.repositories.room import room_repository
 from app.repositories.user import user_repository
+from app.services.auth import auth_service
 from tests.test_api.test_room_delete import row_counts
 from tests.test_api.test_room_files import PNG, send_with_file
 from tests.test_api.test_room_membership import ROOMS_URL, make_room, next_event, open_socket
@@ -128,6 +130,34 @@ async def test_change_password_without_cookie_is_refused(client):
 
 async def delete_account(client, password=OLD_PASSWORD):
     return await client.request("DELETE", ME_URL, json={"current_password": password})
+
+
+async def change_password(client, password=OLD_PASSWORD):
+    return await client.post(
+        PASSWORD_URL, json={"current_password": password, "new_password": NEW_PASSWORD}
+    )
+
+
+@pytest.mark.parametrize("attempt", [delete_account, change_password], ids=["delete", "change"])
+async def test_current_password_checks_are_limited_per_user(signed_in_client, monkeypatch, attempt):
+    monkeypatch.setattr(auth_service, "password_check_limiter", RateLimiter(2, 900))
+
+    statuses = [(await attempt(signed_in_client, "wrong-password")).status_code for _ in range(2)]
+    blocked = await attempt(signed_in_client)
+
+    assert statuses == [403, 403]
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"]
+
+
+async def test_a_correct_password_clears_the_attempt_count(signed_in_client, user, monkeypatch):
+    limiter = RateLimiter(2, 900)
+    monkeypatch.setattr(auth_service, "password_check_limiter", limiter)
+
+    assert (await change_password(signed_in_client, "wrong-password")).status_code == 403
+    assert (await change_password(signed_in_client)).status_code == 204
+
+    assert f"password|{user.id}" not in limiter.stamps
 
 
 async def account_counts(db, user_id: int) -> dict[str, int]:
