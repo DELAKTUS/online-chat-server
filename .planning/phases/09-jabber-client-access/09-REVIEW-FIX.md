@@ -24,7 +24,7 @@ Verification ran in the main checkout (no worktree: other sessions share the tre
 
 ## Fixed Issues
 
-### WR-01: Reconcile passes read the database before ejabberd
+### WR-01: Reconcile reads the DB before ejabberd, so a concurrent change is undone or destroyed
 
 **Files modified:** `backend/app/services/xmpp_sync.py`, `backend/tests/test_services/test_xmpp_sync.py`
 **Commit:** 7b5ff8a
@@ -33,15 +33,15 @@ New tests: pair banned during the ejabberd read is not re-added; stale item dele
 
 ## Skipped Issues
 
-### WR-02: One failing item aborts the whole reconcile pass
+### WR-02: One failing ejabberd call aborts the whole reconcile and starves the room pass
 
 **Reason:** Skipped per orchestrator triage. Whole-pass retry after XMPP_RECONCILE_RETRY_SECONDS is planned behaviour (plan 09-09); per-item isolation would cost one 5 s timeout per item during an outage. The safety half is covered by WR-01 (deletes before adds).
 
-### WR-03: Extauth carries no client address
+### WR-03: Per-username Jabber lockout lets anyone block a victim's Jabber login
 
 **Reason:** Skipped per orchestrator triage. Accepted risk AR-09-01 / T-09-04 (user decision D-04); the README states the limit.
 
-### WR-04: Extauth failure not reported to the client
+### WR-04: Extauth `isuser` reports "no such user" when the backend is unreachable
 
 **Reason:** Skipped per orchestrator triage. The extauth protocol has no error reply, `auth` must stay fail-closed, and the failure is already logged to stderr (xmpp/ejabberd/extauth.py:23).
 
