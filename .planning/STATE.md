@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Account Deletion and Release Readiness
 status: executing
-stopped_at: Completed 08-01-PLAN.md
-last_updated: "2026-11-29T08:56:32.005Z"
+stopped_at: Completed 08-02-PLAN.md
+last_updated: "2026-11-29T09:03:21.524Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 08 execution started
-state_head: 116c33b0adb992c9e66a3c5e83fa3fca33d023b6
+state_head: d645feb0c1700856a86ee9dbea2ce7aa83393426
 progress:
   total_phases: 10
   completed_phases: 5
   total_plans: 118
-  completed_plans: 96
+  completed_plans: 97
   percent: 50
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 08 (Account Deletion and Release Readiness) — EXECUTING
-Plan: 2 of 12
+Plan: 3 of 12
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 08 execution started
 
@@ -156,6 +156,7 @@ Progress: [█████░░░░░] 50%
 | Phase 07 P14 | 3 min | 2 tasks | 5 files |
 | Phase 07 P15 | 7 min | 2 tasks | 2 files |
 | Phase 08 P01 | 5 min | 2 tasks | 6 files |
+| Phase 08 P02 | 5 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -287,6 +288,9 @@ Recent decisions affecting current work:
 - [Phase 07]: Plan check ignores Merge Join inputs that read fewer rows than estimated; a merge join stops early
 - [Phase 08]: Account deletion lock order: owned rooms+chats rows FOR UPDATE by chat_id, then users row, then lock-free owned re-read; mismatch or deadlock restarts, 3 attempts then 409
 - [Phase 08]: DELETE /api/v1/users/me takes JSON {current_password}; wrong password is 403, never 401
+- [Phase 08]: Room race pair 4 ban half is tests-only: send and ban share no row lock, end state rests on the per-request download policy (D-27)
+- [Phase 08]: Upload foreign-key violations map to 404 by SQLSTATE class (ForeignKeyViolation), not by constraint name
+- [Phase 08]: send maps NoResultFound from next_seq to 404 Chat not found; next_seq keeps its int contract
 
 ### Pending Todos
 
@@ -322,6 +326,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T08:56:31.740Z
-Stopped at: Completed 08-01-PLAN.md
+Last session: 2026-11-29T09:03:21.236Z
+Stopped at: Completed 08-02-PLAN.md
 Resume file: None

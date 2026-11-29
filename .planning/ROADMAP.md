@@ -378,12 +378,12 @@ Plans:
   3. A documented command or environment flag creates demo users, a public room with 10,000 or more messages and a pending friend request; a plain `docker compose up` creates none of it
   4. A capacity check with 300 connected users, a room of 1000 participants and users in about 20 rooms with 50 contacts each keeps message delivery within 3 seconds
   5. Concurrent membership, ban, admin and file actions leave every room consistent: no banned user stays a member, every room keeps its one owner, and no file is reachable by a non-member
-**Plans:** 1/12 plans executed
+**Plans:** 2/12 plans executed
 
 Plans:
 **Wave 1**
 - [x] 08-01-PLAN.md — Wave 1: Tracer part 1: DELETE /api/v1/users/me with password re-check, lock order, owned rooms through the room-delete write step, 4401 closes; owned-rooms summary
-- [ ] 08-02-PLAN.md — Wave 1: Race harness (pg_stat_activity lock wait, committing fixture); join, accept, demotion, send, upload and join vs ban or room delete; 404 instead of 500
+- [x] 08-02-PLAN.md — Wave 1: Race harness (pg_stat_activity lock wait, committing fixture); join, accept, demotion, send, upload and join vs ban or room delete; 404 instead of 500
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 08-03-PLAN.md — Wave 2: D-11 checkpoint; usernames registry (0012) with backfill; shared AuthService.create_user
@@ -475,6 +475,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. Attachments | 14/14 | Complete    | 2026-11-29 |
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
-| 8. Account Deletion and Release Readiness | 1/12 | In Progress | - |
+| 8. Account Deletion and Release Readiness | 2/12 | In Progress | - |
 | 9. Jabber Client Access | 0/TBD | Not started | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
