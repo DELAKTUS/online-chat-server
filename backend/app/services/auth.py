@@ -32,6 +32,7 @@ from app.schemas.auth import (
 from app.schemas.user import UserCreate
 from app.schemas.xmpp import XmppAuthOp, XmppAuthRequest
 from app.services.mail_client import MailUnavailable, mail_client
+from app.services.xmpp_client import xmpp_client
 
 logger = logging.getLogger(__name__)
 
@@ -233,12 +234,14 @@ class AuthService:
         await user_session_repository.delete_by_user(db, user_id=user.id)
         await password_reset_repository.delete_by_user(db, user_id=user.id)
         ended_user_id = user.id
+        ended_username = user.username
         await db.commit()
 
         async def after_commit() -> None:
             hub.close_user(ended_user_id, 4401)
 
         await run_after_commit(after_commit)
+        await run_after_commit(lambda: xmpp_client.kick(ended_username))
 
 
 auth_service = AuthService()
