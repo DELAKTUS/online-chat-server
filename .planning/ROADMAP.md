@@ -377,7 +377,33 @@ Plans:
   3. A documented command or environment flag creates demo users, a public room with 10,000 or more messages and a pending friend request; a plain `docker compose up` creates none of it
   4. A capacity check with 300 connected users, a room of 1000 participants and users in about 20 rooms with 50 contacts each keeps message delivery within 3 seconds
   5. Concurrent membership, ban, admin and file actions leave every room consistent: no banned user stays a member, every room keeps its one owner, and no file is reachable by a non-member
-**Plans**: TBD
+**Plans:** 12 plans
+
+Plans:
+**Wave 1**
+- [ ] 08-01-PLAN.md — Wave 1: Tracer part 1: DELETE /api/v1/users/me with password re-check, lock order, owned rooms through the room-delete write step, 4401 closes; owned-rooms summary
+- [ ] 08-02-PLAN.md — Wave 1: Race harness (pg_stat_activity lock wait, committing fixture); join, accept, demotion, send, upload and join vs ban or room delete; 404 instead of 500
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 08-03-PLAN.md — Wave 2: D-11 checkpoint; usernames registry (0012) with backfill; shared AuthService.create_user
+- [ ] 08-04-PLAN.md — Wave 2: member.left, user.deleted and invitation.deleted after commit; leftover-record and FK clause proof
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 08-05-PLAN.md — Wave 3: Account races: deletion vs join, invitation and the owner's send; registration vs deletion
+- [ ] 08-06-PLAN.md — Wave 3: python -m app.seed demo data; rerun and conflicts; K029 plan check on seeded data
+- [ ] 08-07-PLAN.md — Wave 3: issue_session; capacity check (300 sockets, 1000-member room, 20 rooms and 50 friends) with a recorded pass
+- [ ] 08-08-PLAN.md — Wave 3: Tracer part 2: Profile "Delete account" dialog, account-deleted login notice, deletion flag
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 08-09-PLAN.md — Wave 4: user.deleted handler relabels and drops the user in every cache
+- [ ] 08-10-PLAN.md — Wave 4: README, CI workflow, pre-push scrub
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 08-11-PLAN.md — Wave 5: Publication answers; merge to main, private repository, push, green CI (user-approved)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 08-12-PLAN.md — Wave 6: Clean-clone click-through; public switch after the second yes
+
 **UI hint**: yes
 
 ### Phase 9: Jabber Client Access
