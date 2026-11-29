@@ -3,6 +3,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 import slixmpp
+from slixmpp import JID
 from slixmpp.stanza import Message
 
 from app.core.config import settings
@@ -37,6 +38,17 @@ class XmppBridge:
     def start(self, *, on_message: Callable[[Message], Awaitable[None]]) -> None:
         self.component = GatewayComponent(on_message)
         self.component.connect_to_server()
+
+    async def send_dialog_message(self, *, author: str, partner: str, text: str) -> None:
+        if self.component is None or not self.component.is_connected():
+            logger.warning("Jabber gateway not connected, message from %s not bridged", author)
+            return
+        self.component.send_message(
+            mto=JID(f"{partner}@{settings.XMPP_DOMAIN}"),
+            mfrom=f"{author}@{settings.XMPP_GATEWAY_DOMAIN}",
+            mbody=text,
+            mtype="chat",
+        )
 
     async def stop(self) -> None:
         if self.component is not None:

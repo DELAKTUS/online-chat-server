@@ -6,6 +6,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 import xml.etree.ElementTree as ET
 
 from slixmpp.exceptions import IqError
@@ -722,6 +723,27 @@ async def bridge(web: Browser) -> None:
         "bridge: Jabber message appears in the web dialog",
         await dialog_has(web, chat_id, "bridge-in", b_id, 5),
         None,
+    )
+
+    expect(
+        "bridge: web message sent",
+        web.call(
+            "POST",
+            f"/api/v1/chats/{chat_id}/messages",
+            {"text": "bridge-out", "client_msg_id": str(uuid.uuid4())},
+        ),
+        201,
+    )
+    delivered = await b.wait(
+        lambda s: (
+            isinstance(s, Message)
+            and s["body"] == "bridge-out"
+            and s["from"].bare == f"{USERNAME}@{GATEWAY_DOMAIN}"
+        ),
+        5,
+    )
+    require(
+        "bridge: web message reaches b's Jabber client", delivered is not None, None
     )
 
     await b.close()
