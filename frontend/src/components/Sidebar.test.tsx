@@ -1,8 +1,8 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePresenceStore } from "../state/presenceStore";
-import { jsonResponse, renderAt } from "../test-utils";
+import { jsonResponse, renderAt, sentRequest } from "../test-utils";
 import Sidebar from "./Sidebar";
 
 const chat = (chatId: number, name: string, visibility: "public" | "private", unreadCount = 0) => ({
@@ -37,9 +37,13 @@ const LIST = [chat(1, "zeta", "public"), chat(2, "alpha", "public"), chat(3, "co
 
 function renderSidebar(items: unknown[], path = "/") {
   vi.mocked(fetch).mockImplementation(async (input) => {
-    const { url } = input as Request;
-    if (url.endsWith("/api/v1/chats/")) return jsonResponse(items, 200);
-    throw new Error(`unexpected request ${url}`);
+    const { url, method } = input as Request;
+    const { pathname } = new URL(url);
+    if (pathname === "/api/v1/chats/") return jsonResponse(items, 200);
+    if (pathname.startsWith("/api/v1/friends/") && method === "DELETE")
+      return new Response(null, { status: 204 });
+    if (pathname === "/api/v1/user-bans/" && method === "POST") return jsonResponse({}, 201);
+    throw new Error(`unexpected request ${method} ${url}`);
   });
   return renderAt(
     <Routes>
@@ -48,6 +52,12 @@ function renderSidebar(items: unknown[], path = "/") {
     path,
   );
 }
+
+const calls = () =>
+  vi.mocked(fetch).mock.calls.map(([input]) => {
+    const { url, method } = input as Request;
+    return `${method} ${new URL(url).pathname}`;
+  });
 
 const room = (name: string) => screen.queryByRole("link", { name: `# ${name}` });
 const group = (name: string) => screen.getByRole("button", { name });
@@ -238,5 +248,61 @@ describe("Sidebar contacts", () => {
     expect(await screen.findByRole("link", { name: "bob (read-only)" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "PAST DIALOGS" })).toBeTruthy();
     expect(screen.getByText("No contacts yet")).toBeTruthy();
+  });
+});
+
+describe("Sidebar contact menu", () => {
+  const openMenu = async () => {
+    const trigger = await screen.findByRole("button", { name: "Contact actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+  };
+
+  it("gives only friend rows a Contact actions button", async () => {
+    renderSidebar([dialog(22, "bob"), dialog(23, "dave", false)]);
+
+    await screen.findByRole("link", { name: "dave (read-only)" });
+
+    expect(screen.getAllByRole("button", { name: "Contact actions" })).toHaveLength(1);
+  });
+
+  it("opens a menu with Remove friend and Ban user", async () => {
+    renderSidebar([dialog(22, "bob")]);
+
+    await openMenu();
+
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Remove friend", "Ban user"]);
+  });
+
+  it("confirms Remove friend and deletes the friendship", async () => {
+    renderSidebar([dialog(22, "bob")]);
+    await openMenu();
+
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove friend" }));
+
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(confirm.getByText("Remove bob from friends?")).toBeTruthy();
+    expect(calls()).not.toContain("DELETE /api/v1/friends/2");
+    fireEvent.click(confirm.getByRole("button", { name: "Remove friend" }));
+
+    await waitFor(() => expect(calls()).toContain("DELETE /api/v1/friends/2"));
+  });
+
+  it("confirms Ban user and posts the username", async () => {
+    renderSidebar([dialog(22, "bob")]);
+    await openMenu();
+
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Ban user" }));
+
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(confirm.getByText("Ban bob?")).toBeTruthy();
+    expect(calls()).not.toContain("POST /api/v1/user-bans/");
+    fireEvent.click(confirm.getByRole("button", { name: "Ban user" }));
+
+    await waitFor(() => expect(calls()).toContain("POST /api/v1/user-bans/"));
+    expect((await sentRequest(calls().indexOf("POST /api/v1/user-bans/"))).body).toEqual({
+      username: "bob",
+    });
   });
 });
