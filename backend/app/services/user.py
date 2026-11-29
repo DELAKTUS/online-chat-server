@@ -20,6 +20,7 @@ from app.schemas.room_invitation import InvitationRef
 from app.schemas.user import AccountDelete, PasswordChange
 from app.services.auth import auth_service, enforce_limit
 from app.services.room import room_service
+from app.services.xmpp_client import xmpp_client
 
 
 class UserService:
@@ -53,6 +54,7 @@ class UserService:
     async def delete_account(self, db: AsyncSession, *, user: User, obj_in: AccountDelete) -> None:
         await self.check_current_password(user, obj_in.current_password)
         user_id = user.id
+        username = user.username
         for _ in range(3):
             try:
                 locked = await room_repository.lock_owned(db, owner_id=user_id)
@@ -107,6 +109,21 @@ class UserService:
         for work in room_work:
             await run_after_commit(work)
         await run_after_commit(cancel_invitations)
+        await run_after_commit(lambda: xmpp_client.unregister(username))
+
+        async def drop_roster_items_pointing_here() -> None:
+            suffix = f"@{xmpp_client.domain}"
+            for owner, _ in await xmpp_client.list_roster_items(
+                "any", contacts=f"{username}{suffix}"
+            ):
+                if owner.endswith(suffix):
+                    await run_after_commit(
+                        partial(
+                            xmpp_client.delete_roster_item, owner.removesuffix(suffix), username
+                        )
+                    )
+
+        await run_after_commit(drop_roster_items_pointing_here)
 
     async def owned_rooms(self, db: AsyncSession, *, user: User) -> list[Row[int, str, int]]:
         return await room_repository.owned_summary(db, owner_id=user.id)
