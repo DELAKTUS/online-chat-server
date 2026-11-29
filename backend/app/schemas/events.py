@@ -48,6 +48,15 @@ class MemberRef(BaseModel):
     user_id: int
 
 
+class DeletedUserRef(BaseModel):
+    id: int
+
+
+class UserDeleted(BaseModel):
+    type: Literal["user.deleted"] = "user.deleted"
+    user: DeletedUserRef
+
+
 class MembershipRef(BaseModel):
     chat_id: int
     cause: MembershipCause
@@ -154,7 +163,8 @@ ServerEvent = Annotated[
     | FriendshipDeleted
     | UserBanCreated
     | UserBanDeleted
-    | RoomUpdated,
+    | RoomUpdated
+    | UserDeleted,
     Field(discriminator="type"),
 ]
 server_event_adapter: TypeAdapter[ServerEvent] = TypeAdapter(ServerEvent)

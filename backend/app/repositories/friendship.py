@@ -1,8 +1,9 @@
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, and_, delete, exists, func, literal, or_, select, text
+from sqlalchemy import ColumnElement, and_, delete, exists, func, literal, or_, select, text, union
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from app.models.friend_request import FriendRequest
 from app.models.friendship import Friendship
 from app.models.user_ban import UserBan
 from app.repositories.base import BaseRepository
@@ -54,6 +55,17 @@ class FriendshipRepository(BaseRepository[Friendship, BaseModel, BaseModel]):
             .returning(Friendship.user_low)
         )
         return (await db.execute(stmt)).first() is not None
+
+    async def related_user_ids(self, db: AsyncSession, *, user_id: int) -> list[int]:
+        stmt = union(
+            select(Friendship.user_high).where(Friendship.user_low == user_id),
+            select(Friendship.user_low).where(Friendship.user_high == user_id),
+            select(FriendRequest.recipient_id).where(FriendRequest.sender_id == user_id),
+            select(FriendRequest.sender_id).where(FriendRequest.recipient_id == user_id),
+            select(UserBan.banned_id).where(UserBan.banner_id == user_id),
+            select(UserBan.banner_id).where(UserBan.banned_id == user_id),
+        )
+        return list(await db.scalars(stmt))
 
     async def messaging_allowed(self, db: AsyncSession, *, user_a: int, user_b: int) -> bool:
         stmt = select(messaging_allowed_clause(literal(user_a), literal(user_b)))

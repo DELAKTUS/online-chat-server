@@ -179,6 +179,7 @@ async def test_delete_account_removes_the_user_and_the_owned_room_and_tells_ever
     assert list(upload_dir.iterdir()) == []
     for socket in alice_sockets:
         assert (await socket.recv())["code"] == 4401
+    assert await next_event(bob_socket) == {"type": "user.deleted", "user": {"id": user_id}}
     assert await next_event(bob_socket) == {
         "type": "membership.revoked",
         "membership": {"chat_id": chat_id, "cause": "deleted"},
@@ -255,6 +256,7 @@ async def test_a_failing_socket_close_does_not_skip_the_room_work_or_fail_the_re
     assert response.status_code == 204
     assert "Post-commit step failed" in caplog.text
     assert (await account_counts(db, user_id))["users"] == 0
+    assert (await next_event(bob_socket))["type"] == "user.deleted"
     assert await next_event(bob_socket) == {
         "type": "membership.revoked",
         "membership": {"chat_id": chat_id, "cause": "deleted"},

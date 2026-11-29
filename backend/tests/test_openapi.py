@@ -28,6 +28,7 @@ def test_server_event_union_published():
         "UserBanCreated",
         "UserBanDeleted",
         "RoomUpdated",
+        "UserDeleted",
     }
 
     assert union["discriminator"]["propertyName"] == "type"
