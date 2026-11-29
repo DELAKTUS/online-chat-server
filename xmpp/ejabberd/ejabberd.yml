@@ -83,6 +83,9 @@ api_permissions:
       - kick_user
       - unregister
       - remove_mam_for_user
+      - connected_users_info
+      - incoming_s2s_number
+      - outgoing_s2s_number
       - create_room_with_opts
       - destroy_room
       - change_room_option

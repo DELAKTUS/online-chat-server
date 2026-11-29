@@ -17,6 +17,7 @@ def clean_xmpp_environment(monkeypatch):
         "XMPP_API_TIMEOUT_SECONDS",
         "XMPP_DOMAIN",
         "XMPP_MUC_DOMAIN",
+        "XMPP_PEER_DOMAIN",
         "XMPP_API_ENABLED",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -41,6 +42,7 @@ def test_defaults_point_at_the_compose_ejabberd():
     assert defaults.XMPP_API_TIMEOUT_SECONDS == 5.0
     assert defaults.XMPP_DOMAIN == "a.chat.test"
     assert defaults.XMPP_MUC_DOMAIN == "conference.a.chat.test"
+    assert defaults.XMPP_PEER_DOMAIN == "b.chat.test"
     assert defaults.XMPP_API_ENABLED is True
 
 
@@ -48,6 +50,16 @@ async def test_disabled_client_sends_nothing(monkeypatch, post):
     monkeypatch.setattr(settings, "XMPP_API_ENABLED", False)
 
     assert await XmppClient().add_roster_item("alice", "bob") is None
+    post.assert_not_awaited()
+
+
+async def test_disabled_client_answers_empty_reads(monkeypatch, post):
+    monkeypatch.setattr(settings, "XMPP_API_ENABLED", False)
+    client = XmppClient()
+
+    assert await client.connected_users_info() == []
+    assert await client.incoming_s2s_number() == 0
+    assert await client.outgoing_s2s_number() == 0
     post.assert_not_awaited()
 
 
@@ -123,6 +135,9 @@ COMMANDS = [
     ),
     (lambda c: c.room_affiliations(7), "get_room_affiliations", ROOM),
     (lambda c: c.room_options(7), "get_room_options", ROOM),
+    (lambda c: c.connected_users_info(), "connected_users_info", {}),
+    (lambda c: c.incoming_s2s_number(), "incoming_s2s_number", {}),
+    (lambda c: c.outgoing_s2s_number(), "outgoing_s2s_number", {}),
     (
         lambda c: c.online_rooms(),
         "muc_online_rooms",
@@ -156,6 +171,31 @@ async def test_non_200_answer_raises_xmpp_unavailable(post):
 
     with pytest.raises(XmppUnavailable, match="kick_user: 403"):
         await XmppClient().kick("alice")
+
+
+@pytest.mark.parametrize(
+    "read", ["connected_users_info", "incoming_s2s_number", "outgoing_s2s_number"]
+)
+@pytest.mark.parametrize("failure", [500, httpx.ConnectError("refused")], ids=["500", "transport"])
+async def test_admin_reads_raise_xmpp_unavailable(post, read, failure):
+    if isinstance(failure, int):
+        answer(post, failure, "boom")
+    else:
+        post.side_effect = failure
+
+    with pytest.raises(XmppUnavailable):
+        await getattr(XmppClient(), read)()
+
+
+async def test_connected_users_info_and_counts_return_the_ejabberd_answers(post):
+    client = XmppClient()
+    users = [{"jid": "alice@a.chat.test/r", "connection": "c2s_tls", "uptime": 5}]
+
+    answer(post, 200, users)
+    assert await client.connected_users_info() == users
+    answer(post, 200, 3)
+    assert await client.incoming_s2s_number() == 3
+    assert await client.outgoing_s2s_number() == 3
 
 
 async def test_transport_error_raises_xmpp_unavailable(post):

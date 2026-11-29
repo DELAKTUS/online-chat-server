@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     XMPP_API_TIMEOUT_SECONDS: float = 5.0
     XMPP_DOMAIN: str = "a.chat.test"
     XMPP_MUC_DOMAIN: str = "conference.a.chat.test"
+    XMPP_PEER_DOMAIN: str = "b.chat.test"
     XMPP_API_ENABLED: bool = True
     XMPP_RECONCILE_SECONDS: float = 300.0
     XMPP_RECONCILE_RETRY_SECONDS: float = 10.0

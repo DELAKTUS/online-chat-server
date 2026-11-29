@@ -68,6 +68,15 @@ class XmppClient:
     async def remove_mam_for_user(self, username: str) -> None:
         await self.call("remove_mam_for_user", {"user": username, "host": self.domain})
 
+    async def connected_users_info(self) -> list[dict[str, Any]]:
+        return await self.call("connected_users_info", {}) or []
+
+    async def incoming_s2s_number(self) -> int:
+        return await self.call("incoming_s2s_number", {}) or 0
+
+    async def outgoing_s2s_number(self) -> int:
+        return await self.call("outgoing_s2s_number", {}) or 0
+
     async def create_room(self, chat_id: int, *, title: str, description: str) -> None:
         try:
             await self.call(
