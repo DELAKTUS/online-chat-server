@@ -2,6 +2,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
+from app.api.internal import router as internal_router
 from app.api.v1 import api_router
 from app.core.config import settings
 from app.core.lifespan import lifespan
@@ -34,6 +35,7 @@ app = ChatAPI(
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
 app.include_router(ws_router)
+app.include_router(internal_router, prefix="/internal/xmpp", include_in_schema=False)
 
 
 @app.get("/health")

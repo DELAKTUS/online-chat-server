@@ -30,6 +30,7 @@ from app.schemas.auth import (
     PasswordResetRequested,
 )
 from app.schemas.user import UserCreate
+from app.schemas.xmpp import XmppAuthRequest
 from app.services.mail_client import MailUnavailable, mail_client
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,14 @@ class AuthService:
         self.anonymous_limiter = RateLimiter(
             settings.ANONYMOUS_WRITE_LIMIT, settings.ANONYMOUS_WRITE_WINDOW_SECONDS
         )
+
+    async def check_xmpp(self, db: AsyncSession, *, obj_in: XmppAuthRequest) -> bool:
+        username = obj_in.username.lower()
+        user = await user_repository.get_by_username(db, username=username)
+        password_ok = await verify_password(
+            obj_in.password, user.password_hash if user else DUMMY_HASH
+        )
+        return user is not None and password_ok
 
     async def create_user(
         self, db: AsyncSession, *, email: str, username: str, password: str

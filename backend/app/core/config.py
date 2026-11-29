@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     ANONYMOUS_WRITE_WINDOW_SECONDS: int = 900
     PASSWORD_HASH_CONCURRENCY: int = 4
     PASSWORD_HASH_QUEUE_LIMIT: int = 64
+    XMPP_AUTH_SECRET: str = "chat-xmpp-extauth-secret"
     LOGIN_IP_LIMIT: int = 100
     TYPING_RELAY_INTERVAL_SECONDS: float = 2.0
     PRESENCE_IDLE_SECONDS: int = 60
