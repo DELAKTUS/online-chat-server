@@ -6,7 +6,9 @@ import uuid
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
+import psycopg
 from fastapi import HTTPException, UploadFile
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import policy
@@ -136,6 +138,12 @@ class AttachmentService:
                     else f"{name} is larger than 20 MB"
                 ),
             ) from None
+        except IntegrityError as exc:
+            await asyncio.to_thread(path.unlink, missing_ok=True)
+            if not isinstance(exc.orig, psycopg.errors.ForeignKeyViolation):
+                raise
+            await db.rollback()
+            raise HTTPException(status_code=404, detail="Chat not found") from None
         except BaseException:
             await asyncio.to_thread(path.unlink, missing_ok=True)
             raise

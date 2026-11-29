@@ -1,7 +1,7 @@
 import psycopg
 from fastapi import HTTPException
 from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import policy
@@ -26,7 +26,11 @@ class MessageService:
         if refusal:
             raise HTTPException(status_code=403, detail=refusal)
         try:
-            seq = await chat_repository.next_seq(db, chat_id=chat_id)
+            try:
+                seq = await chat_repository.next_seq(db, chat_id=chat_id)
+            except NoResultFound:
+                await db.rollback()
+                raise HTTPException(status_code=404, detail="Chat not found") from None
             if obj_in.reply_to_seq is not None and obj_in.reply_to_seq >= seq:
                 await db.rollback()
                 raise HTTPException(

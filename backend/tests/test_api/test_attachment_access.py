@@ -85,3 +85,23 @@ async def test_a_user_who_never_joined_gets_403_on_the_file(carol_client, shared
     response = await carol_client.get(FILE_URL.format(attachment_id=attachment_id))
 
     assert response.status_code == 403
+
+
+async def test_a_banned_uploader_is_refused_a_ranged_download_while_a_member_gets_the_bytes(
+    signed_in_client, bob, bob_client, carol_client, shared
+):
+    chat_id, attachment_id, _ = shared
+    file_url = FILE_URL.format(attachment_id=attachment_id)
+    await carol_client.post(f"{ROOMS_URL}{chat_id}/join")
+    ranged = {"Range": "bytes=0-3"}
+
+    banned = await signed_in_client.delete(f"{ROOMS_URL}{chat_id}/members/{bob.id}?cause=banned")
+
+    assert banned.status_code == 204
+    refused = await bob_client.get(file_url, headers=ranged)
+    assert (refused.status_code, refused.json()) == (
+        403,
+        {"detail": "You are not a member of this chat"},
+    )
+    served = await carol_client.get(file_url, headers=ranged)
+    assert (served.status_code, served.content) == (206, b"%PDF")

@@ -1,15 +1,22 @@
 import asyncio
+import io
+import uuid
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
+from app.repositories.attachment import attachment_repository
 from app.schemas.member import MemberRole, MembershipCause
+from app.schemas.message import MessageCreate
 from app.schemas.room import RoomCreate, RoomVisibility
 from app.schemas.room_invitation import InvitationCreate
+from app.services.attachment import attachment_service
+from app.services.message import message_service
 from app.services.room import room_service
 from app.services.room_invitation import room_invitation_service
 from app.services.room_moderation import room_moderation_service
@@ -218,3 +225,139 @@ async def test_an_admin_made_by_the_owner_cannot_ban_or_demote_the_owner(
         await count(race_engine, "SELECT count(*) FROM room_bans WHERE user_id = :u", u=alice) == 0
     )
     assert await rooms_without_admin_owner(race_engine) == 0
+
+
+async def seed_upload(engine, upload_dir: Path, chat_id: int, uploader_id: int) -> int:
+    key = uuid.uuid4()
+    (upload_dir / str(key)).write_bytes(b"hello")
+    async with new_session(engine) as session:
+        created = await attachment_repository.create(
+            session,
+            obj_in={
+                "chat_id": chat_id,
+                "uploader_id": uploader_id,
+                "storage_key": key,
+                "original_name": "notes.txt",
+                "size": 5,
+                "mime": "text/plain",
+            },
+        )
+        await session.commit()
+        return created.id
+
+
+def send_with(
+    chat_id: int, attachment_id: int
+) -> Callable[[AsyncSession, User], Awaitable[object]]:
+    return lambda s, u: message_service.send(
+        s,
+        chat_id=chat_id,
+        obj_in=MessageCreate(text="file", client_msg_id=uuid.uuid4(), attachment_id=attachment_id),
+        user=u,
+    )
+
+
+def delete_room(chat_id: int) -> Callable[[AsyncSession, User], Awaitable[object]]:
+    return lambda s, u: room_service.delete_room(s, chat_id=chat_id, user=u)
+
+
+async def test_a_send_waiting_on_a_room_delete_answers_404_and_leaves_nothing_behind(
+    race_engine, race, make_user, upload_dir
+):
+    alice, bob = await make_user("alice"), await make_user("bob")
+    chat_id = await seed_room(race_engine, alice, (bob,))
+    attachment_id = await seed_upload(race_engine, upload_dir, chat_id, bob)
+
+    deleting, sending = await race(
+        (alice, delete_room(chat_id)), (bob, send_with(chat_id, attachment_id))
+    )
+
+    assert deleting is None
+    assert_refused(sending, 404, "Chat not found")
+    for table in ("messages", "attachments", "chat_members"):
+        assert (
+            await count(race_engine, f"SELECT count(*) FROM {table} WHERE chat_id = :c", c=chat_id)
+            == 0
+        )
+
+
+async def test_an_upload_waiting_on_a_room_delete_answers_404_and_leaves_no_blob(
+    race_engine, race, make_user, upload_dir
+):
+    alice, bob = await make_user("alice"), await make_user("bob")
+    chat_id = await seed_room(race_engine, alice, (bob,))
+    upload = UploadFile(io.BytesIO(b"hello"), filename="a.txt")
+
+    deleting, uploading = await race(
+        (alice, delete_room(chat_id)),
+        (bob, lambda s, u: attachment_service.upload(s, user=u, chat_id=chat_id, upload=upload)),
+    )
+
+    assert deleting is None
+    assert_refused(uploading, 404, "Chat not found")
+    assert (
+        await count(race_engine, "SELECT count(*) FROM attachments WHERE chat_id = :c", c=chat_id)
+        == 0
+    )
+    assert list(upload_dir.iterdir()) == []
+
+
+async def test_a_join_waiting_on_a_room_delete_answers_404(race_engine, race, make_user):
+    alice, carol = await make_user("alice"), await make_user("carol")
+    chat_id = await seed_room(race_engine, alice)
+
+    deleting, joining = await race(
+        (alice, delete_room(chat_id)),
+        (carol, lambda s, u: room_service.join_room(s, chat_id=chat_id, user=u)),
+    )
+
+    assert deleting is None
+    assert_refused(joining, 404, "Room not found")
+    assert await count(race_engine, "SELECT count(*) FROM chat_members") == 0
+
+
+async def test_a_ban_finishes_while_the_banned_senders_attachment_message_is_held_at_commit(
+    race_engine, hold_commit, make_user, upload_dir
+):
+    alice, bob, carol = await make_user("alice"), await make_user("bob"), await make_user("carol")
+    chat_id = await seed_room(race_engine, alice, (bob, carol))
+    attachment_id = await seed_upload(race_engine, upload_dir, chat_id, bob)
+
+    async with new_session(race_engine) as session:
+        reached, gate = hold_commit(session)
+
+        async def send() -> object:
+            return await send_with(chat_id, attachment_id)(session, await session.get(User, bob))
+
+        sending = asyncio.create_task(send())
+        try:
+            await asyncio.wait_for(reached.wait(), 5)
+            banning = await asyncio.wait_for(act(race_engine, (alice, ban(chat_id, bob))), 3)
+        finally:
+            gate.set()
+        sent = await asyncio.wait_for(sending, 5)
+
+    assert banning is None
+    assert sent is not None
+    assert await banned_members(race_engine) == 0
+    assert await member_role(race_engine, chat_id, bob) is None
+    assert (
+        await count(race_engine, "SELECT count(*) FROM messages WHERE chat_id = :c", c=chat_id) == 1
+    )
+    assert (
+        await count(race_engine, "SELECT count(*) FROM attachments WHERE sent_at IS NOT NULL") == 1
+    )
+
+    def download(user_id: int) -> Actor:
+        return user_id, lambda s, u: attachment_service.open_download(
+            s, user=u, attachment_id=attachment_id
+        )
+
+    with pytest.raises(HTTPException) as refused:
+        await act(race_engine, download(bob))
+    assert (refused.value.status_code, refused.value.detail) == (
+        403,
+        "You are not a member of this chat",
+    )
+    attachment, path, _ = await act(race_engine, download(carol))
+    assert path.read_bytes() == b"hello"
