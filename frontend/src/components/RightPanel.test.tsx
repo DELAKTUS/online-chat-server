@@ -41,12 +41,12 @@ const MEMBERS = [
   member(3, "carl", "member"),
 ];
 
-type Options = { me?: typeof ME; leave?: () => Response };
+type Options = { me?: typeof ME; leave?: () => Response; chat?: unknown };
 
 function mockApi(
   members: unknown[],
   visibility: "public" | "private" = "public",
-  { me = ME, leave = () => new Response(null, { status: 204 }) }: Options = {},
+  { me = ME, leave = () => new Response(null, { status: 204 }), chat }: Options = {},
 ) {
   let left = false;
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -61,7 +61,7 @@ function mockApi(
     if (pathname === "/api/v1/invitations/") return jsonResponse([], 200);
     if (pathname === "/api/v1/friend-requests/") return jsonResponse([], 200);
     if (pathname === "/api/v1/rooms/7/invitations") return jsonResponse({}, 201);
-    if (pathname === "/api/v1/chats/") return jsonResponse([chatOf(visibility)], 200);
+    if (pathname === "/api/v1/chats/") return jsonResponse([chat ?? chatOf(visibility)], 200);
     if (pathname === "/api/v1/chats/7/members") {
       return left
         ? jsonResponse({ detail: "You are not a member of this chat" }, 403)
@@ -384,5 +384,59 @@ describe("RightPanel leave room", () => {
     expect(await within(dialog).findByText("The owner cannot leave the room")).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId("landing")).toBeNull());
     expect(screen.getByRole("alertdialog")).toBeTruthy();
+  });
+});
+
+describe("RightPanel dialog", () => {
+  const dialogOf = (canPost: boolean, partner: { id: number; username: string } | null) => ({
+    chat_id: 7,
+    kind: "dm",
+    room: null,
+    partner_id: partner?.id ?? null,
+    partner,
+    can_post: canPost,
+    last_read_seq: 0,
+    unread_count: 0,
+  });
+  const BOB = { id: 2, username: "bob" };
+  const PAIR = [member(1, "alice", "member"), member(2, "bob", "member")];
+  const rowsOf = async () =>
+    within(await screen.findByRole("list", { name: "Members" }))
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
+
+  it("shows Members (2) with the partner's marker and suffix while they are friends", async () => {
+    renderPanel(PAIR, "public", { chat: dialogOf(true, BOB) });
+    usePresenceStore.getState().apply({ user_id: 2, status: "afk" });
+
+    expect(await screen.findByText("Members (2)")).toBeTruthy();
+    expect(await rowsOf()).toEqual(["○ alice (offline)", "◐ bob (AFK)"]);
+  });
+
+  it("has no room controls", async () => {
+    renderPanel(PAIR, "private", { chat: dialogOf(true, BOB) });
+    await screen.findByText("Members (2)");
+
+    for (const label of ["Room info", "Admins", "Owner:"]) {
+      expect(screen.queryByText(label)).toBeNull();
+    }
+    for (const name of ["Invite user", "Manage room", "Leave room"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+  });
+
+  it("shows the plain username without a marker when the dialog is read-only", async () => {
+    renderPanel(PAIR, "public", { chat: dialogOf(false, BOB) });
+    usePresenceStore.getState().apply({ user_id: 2, status: "online" });
+
+    await screen.findByText("Members (2)");
+    expect(await rowsOf()).toEqual(["○ alice (offline)", "bob"]);
+  });
+
+  it("adds a deleted user row from the null partner", async () => {
+    renderPanel([member(1, "alice", "member")], "public", { chat: dialogOf(false, null) });
+
+    expect(await screen.findByText("Members (2)")).toBeTruthy();
+    expect(await rowsOf()).toEqual(["○ alice (offline)", "deleted user"]);
   });
 });

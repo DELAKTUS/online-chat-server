@@ -4,6 +4,7 @@ import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { type Message, mergeMessages, resyncMessages } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
+import { usePresenceStore } from "../state/presenceStore";
 import { jsonResponse, renderAt, sentRequest } from "../test-utils";
 import { handleServerEvent } from "../ws/events";
 import { sendFrame } from "../ws/socket";
@@ -92,6 +93,8 @@ function renderChat(
       );
     if (pathname === "/api/v1/attachments" && (input as Request).method === "POST")
       return upload(input as Request);
+    if ((input as Request).method === "DELETE" && pathname.startsWith("/api/v1/attachments/"))
+      return new Response(null, { status: 204 });
     if ((input as Request).method === "DELETE" && pathname.startsWith("/api/v1/chats/7/messages/"))
       return remove(input as Request);
     if ((input as Request).method === "PATCH" && pathname.startsWith("/api/v1/chats/7/messages/"))
@@ -1600,6 +1603,219 @@ describe("ChatPage delete", () => {
         .map(({ index }) => sentRequest(index)),
     );
     expect(body.reply_to_seq).toBe(1);
+  });
+});
+
+describe("ChatPage dialog", () => {
+  const DIALOG = {
+    chat_id: 7,
+    kind: "dm",
+    room: null,
+    partner_id: 2,
+    partner: { id: 2, username: "bob" },
+    can_post: true,
+    last_read_seq: 0,
+    unread_count: 0,
+  };
+  const FROZEN = { ...DIALOG, can_post: false };
+  const NOTICE = "This conversation is read-only. You can no longer send messages here.";
+  const READ_ONLY = "This conversation is read-only";
+  const conversation = (query: URLSearchParams) =>
+    query.has("after_seq")
+      ? quiet
+      : {
+          items: [message(1, "hello", at("09:05")), message(2, "mine", at("09:06"), "alice")],
+          has_more: false,
+        };
+  const input = () =>
+    screen.queryByPlaceholderText(
+      "Enter to send, Shift+Enter for a new line",
+    ) as HTMLElement | null;
+  const actionButtons = () => screen.queryAllByRole("button", { name: "Message actions" });
+  const menuOf = async (text: RegExp) => {
+    const row = (await rowOf(text)).parentElement as HTMLElement;
+    const trigger = await within(row).findByRole("button", { name: "Message actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    return (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+  };
+  const deleted = (queryClient: ReturnType<typeof renderChat>) =>
+    act(() =>
+      handleServerEvent(
+        queryClient,
+        { type: "friendship.deleted", friendship: { chat_id: 7, partner_id: 2 } },
+        1,
+      ),
+    );
+  const created = (queryClient: ReturnType<typeof renderChat>) =>
+    act(() =>
+      handleServerEvent(
+        queryClient,
+        {
+          type: "friendship.created",
+          friendship: { chat_id: 7, partner: { id: 2, username: "bob", status: "online" } },
+        },
+        1,
+      ),
+    );
+  const readOnlyRefusal: Post = () => jsonResponse({ detail: READ_ONLY }, 403);
+
+  beforeEach(() => usePresenceStore.setState({ byUser: {} }));
+
+  it("names the partner with the presence marker and suffix and has no description", async () => {
+    usePresenceStore.getState().apply({ user_id: 2, status: "afk" });
+    renderChat(() => quiet, [DIALOG]);
+
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading.textContent).toBe("◐ @bob (AFK)");
+    expect(heading.parentElement?.textContent).toBe("◐ @bob (AFK)");
+  });
+
+  it("adds the screen-reader word to an online partner", async () => {
+    usePresenceStore.getState().apply({ user_id: 2, status: "online" });
+    renderChat(() => quiet, [DIALOG]);
+
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("● @bob online");
+  });
+
+  it("drops the marker in a read-only dialog and names a deleted partner", async () => {
+    usePresenceStore.getState().apply({ user_id: 2, status: "online" });
+    renderChat(() => quiet, [FROZEN]);
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("@bob (read-only)");
+    cleanup();
+
+    renderChat(() => quiet, [{ ...FROZEN, partner_id: null, partner: null }]);
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "deleted user (read-only)",
+    );
+  });
+
+  it("offers Reply on every row and Edit and Delete only on the viewer's own", async () => {
+    renderChat(conversation, [DIALOG]);
+
+    expect(await menuOf(/bob: hello/)).toEqual(["Reply"]);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(await menuOf(/mine/)).toEqual(["Reply", "Edit", "Delete"]);
+    expect(input()).toBeTruthy();
+  });
+
+  it("replaces the composer with the notice and hides the row menus in a read-only dialog", async () => {
+    renderChat(conversation, [FROZEN]);
+
+    expect(await screen.findByText(NOTICE)).toBeTruthy();
+    await rowOf(/bob: hello/);
+    expect(input()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Attach" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Emoji" })).toBeNull();
+    expect(actionButtons()).toHaveLength(0);
+  });
+
+  it("shows the beginning of an empty read-only dialog with the notice", async () => {
+    renderChat(() => quiet, [FROZEN]);
+
+    expect(await screen.findByText("Beginning of conversation")).toBeTruthy();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+  });
+
+  it("turns read-only in place: the notice replaces the composer, the draft and the edit end", async () => {
+    const queryClient = renderChat(conversation, [DIALOG]);
+    const row = (await rowOf(/mine/)).parentElement as HTMLElement;
+    const trigger = await within(row).findByRole("button", { name: "Message actions" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    await screen.findByText("Editing message");
+    fireEvent.change(input() as HTMLElement, { target: { value: "half-edited" } });
+
+    await deleted(queryClient);
+
+    expect(await screen.findByText(NOTICE)).toBeTruthy();
+    expect(screen.queryByText("Editing message")).toBeNull();
+    expect(input()).toBeNull();
+    expect(actionButtons()).toHaveLength(0);
+
+    await created(queryClient);
+
+    await waitFor(() => expect(input()).toBeTruthy());
+    expect((input() as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByText("Editing message")).toBeNull();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+
+  it("shows Not sent with the server text when the post is refused", async () => {
+    renderChat(() => quiet, [DIALOG], readOnlyRefusal);
+    await screen.findByRole("heading", { level: 1 });
+
+    compose("hi");
+
+    expect(await screen.findByText("Not sent")).toBeTruthy();
+    expect(screen.getByText(READ_ONLY)).toBeTruthy();
+  });
+
+  it("keeps a send in flight through the freeze and ends it as Not sent with the server text", async () => {
+    let answer: (response: Response) => void = () => {};
+    const queryClient = renderChat(
+      () => quiet,
+      [DIALOG],
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    await screen.findByRole("heading", { level: 1 });
+    compose("hello");
+    const pendingRow = await rowOf(/hello/);
+    expect(pendingRow.textContent).toBe("You: hellosending");
+
+    await deleted(queryClient);
+
+    expect(await screen.findByText(NOTICE)).toBeTruthy();
+    expect(pendingRow.isConnected).toBe(true);
+    expect(screen.getByText("sending")).toBeTruthy();
+    answer(jsonResponse({ detail: READ_ONLY }, 403));
+
+    expect(await screen.findByText("Not sent")).toBeTruthy();
+    expect(screen.getByText(READ_ONLY)).toBeTruthy();
+    expect(screen.getByText(/hello/)).toBeTruthy();
+  });
+
+  it("discards a pending upload when the dialog turns read-only", async () => {
+    const queryClient = renderChat(
+      () => quiet,
+      [DIALOG],
+      undefined,
+      undefined,
+      undefined,
+      () =>
+        jsonResponse(
+          { id: 7, original_name: "specs.pdf", size: 3, mime: "application/pdf", comment: null },
+          201,
+        ),
+    );
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.change(screen.getByLabelText("Attach file"), {
+      target: { files: [new File(["pdf"], "specs.pdf", { type: "application/pdf" })] },
+    });
+    await screen.findByRole("button", { name: "Discard attachment" });
+    await waitFor(() => expect(screen.queryByText("Uploading…")).toBeNull());
+
+    await deleted(queryClient);
+
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.map(([request]) => request as Request)
+          .some(
+            (request) =>
+              request.method === "DELETE" &&
+              new URL(request.url).pathname === "/api/v1/attachments/7",
+          ),
+      ).toBe(true),
+    );
+
+    await created(queryClient);
+
+    await waitFor(() => expect(input()).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Discard attachment" })).toBeNull();
   });
 });
 
