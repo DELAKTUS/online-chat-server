@@ -279,12 +279,19 @@ describe("Manage room dialog", () => {
     expect(within(rowOf(dialog, "carol")).getByText("Member")).toBeTruthy();
   });
 
-  it("keeps the right panel member rows free of menus", async () => {
+  it("keeps room moderation out of the right panel member menu", async () => {
     renderPanel(MEMBERS);
     await screen.findByText("Members (4)");
 
-    const list = screen.getByTestId("members-list");
-    expect(within(list).queryAllByRole("button")).toHaveLength(0);
+    fireEvent.keyDown(
+      await within(screen.getByTestId("members-list")).findByRole("button", { name: /carol/ }),
+      { key: "Enter" },
+    );
+
+    const labels = within(await screen.findByRole("menu"))
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent);
+    expect(labels).toEqual(["Send friend request", "Ban user"]);
   });
 });
 
