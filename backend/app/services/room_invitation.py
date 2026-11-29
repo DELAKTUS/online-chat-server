@@ -40,6 +40,8 @@ class RoomInvitationService:
         username = invitee.username
         if invitee_id == inviter_id:
             raise HTTPException(status_code=409, detail="You are already a member")
+        if await policy.has_banned(db, banner_id=invitee_id, banned_id=inviter_id):
+            raise HTTPException(status_code=403, detail="You cannot invite this user")
         if await chat_member_repository.exists(db, chat_id=chat_id, user_id=invitee_id):
             raise HTTPException(status_code=409, detail=f"{username} is already a member")
         if await policy.banned_room_ids(db, user_id=invitee_id, chat_ids=[chat_id]):
@@ -78,8 +80,11 @@ class RoomInvitationService:
     async def accept(self, db: AsyncSession, *, chat_id: int, user: User) -> Room:
         user_id = user.id
         room = await room_repository.get_for_update(db, chat_id=chat_id)
-        if room is None or await room_invitation_repository.get(db, (chat_id, user_id)) is None:
+        invitation = await room_invitation_repository.get(db, (chat_id, user_id))
+        if room is None or invitation is None:
             raise HTTPException(status_code=404, detail=INVITATION_GONE)
+        if await policy.has_banned(db, banner_id=user_id, banned_id=invitation.inviter_id):
+            raise HTTPException(status_code=403, detail="You cannot accept this invitation")
         refusal = await policy.room_ban_refusal(db, chat_id=chat_id, user_id=user_id)
         if refusal:
             raise HTTPException(status_code=403, detail=refusal)

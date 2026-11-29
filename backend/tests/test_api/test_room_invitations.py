@@ -8,6 +8,7 @@ from app.realtime.hub import hub
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room_ban import room_ban_repository
 from app.repositories.room_invitation import room_invitation_repository
+from app.repositories.user_ban import user_ban_repository
 from tests.test_api.test_room_membership import (
     ROOMS_URL,
     make_room,
@@ -334,3 +335,49 @@ async def test_declining_tells_only_the_invitees_tabs_and_creates_no_membership(
     assert again.json()["detail"] == "This invitation no longer exists"
     for socket in (alice_socket, carol_tab_1, carol_tab_2):
         await socket.disconnect()
+
+
+async def user_ban(db, banner, banned) -> None:
+    await user_ban_repository.create(db, obj_in={"banner_id": banner.id, "banned_id": banned.id})
+    await db.commit()
+
+
+async def test_a_banned_user_cannot_invite_the_banner(db, user, bob, signed_in_client, bob_client):
+    chat_id = await make_room(bob_client, "bobs-room", "private")
+    await user_ban(db, user, bob)
+
+    response = await bob_client.post(invite_url(chat_id), json={"username": "alice"})
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "You cannot invite this user"}
+    assert await invitation_count(db) == 0
+
+
+async def test_the_banner_may_invite_the_banned_user_and_they_may_accept(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await make_room(signed_in_client, "core-team", "private")
+    await user_ban(db, user, bob)
+
+    invited = await signed_in_client.post(invite_url(chat_id), json={"username": "bob"})
+    accepted = await bob_client.post(accept_url(chat_id))
+
+    assert invited.status_code == 201
+    assert accepted.status_code == 201
+    assert await chat_member_repository.exists(db, chat_id=chat_id, user_id=bob.id)
+
+
+async def test_the_banner_cannot_accept_an_invitation_from_the_banned_user(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await make_room(bob_client, "bobs-room", "private")
+    invited = await bob_client.post(invite_url(chat_id), json={"username": "alice"})
+    assert invited.status_code == 201
+    await user_ban(db, user, bob)
+
+    response = await signed_in_client.post(accept_url(chat_id))
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "You cannot accept this invitation"}
+    assert not await chat_member_repository.exists(db, chat_id=chat_id, user_id=user.id)
+    assert await invitation_count(db) == 1
