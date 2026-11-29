@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 09
 current_phase_name: Jabber Client Access
 status: executing
-stopped_at: Completed 09-07-PLAN.md
-last_updated: "2026-11-29T12:44:33.357Z"
+stopped_at: Completed 09-09-PLAN.md
+last_updated: "2026-11-29T12:51:50.470Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 09 execution started
-state_head: cc0d65ab94ecf5ab78a90757c46b7c2f6e7315a2
+state_head: 38e006d45c3d6197ae9e38451ee6d3b1f647d0b5
 progress:
   total_phases: 10
   completed_phases: 7
   total_plans: 118
-  completed_plans: 116
+  completed_plans: 117
   percent: 70
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 09 (Jabber Client Access) — EXECUTING
-Plan: 8 of 10
+Plan: 9 of 10
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 09 execution started
 
@@ -175,6 +175,7 @@ Progress: [███████░░░] 70%
 | Phase 09 P06 | 9 min | 2 tasks | 5 files |
 | Phase 09 P08 | 3 min | 2 tasks | 3 files |
 | Phase 09 P07 | 16 min | 3 tasks | 6 files |
+| Phase 09 P09 | 7 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -332,6 +333,7 @@ Recent decisions affecting current work:
 - [Phase 09]: Ban deletes the Jabber roster pair on every ban, friends or not; unban makes no ejabberd call
 - [Phase 09]: Account deletion calls unregister (only there) plus reverse roster delete_rosteritem; a reset uses kick_user; D-11 retire so T-09-36 applies
 - [Phase 09]: 09-07: MUC create hook lives in create_write_step after-commit work so the Phase 8 seed creates the general MUC; each ejabberd call gets its own run_after_commit
+- [Phase 09]: Reconcile filters local-domain roster pairs and room-<digits> MUCs only, using xmpp_client.domain and muc_domain
 
 ### Pending Todos
 
@@ -370,6 +372,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T12:44:32.851Z
-Stopped at: Completed 09-07-PLAN.md
+Last session: 2026-11-29T12:51:50.016Z
+Stopped at: Completed 09-09-PLAN.md
 Resume file: None
