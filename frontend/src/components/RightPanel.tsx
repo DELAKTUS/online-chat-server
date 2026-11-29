@@ -13,6 +13,7 @@ import InviteForm from "../rooms/InviteForm";
 import ManageRoomDialog from "../rooms/ManageRoomDialog";
 import { usePresenceStore } from "../state/presenceStore";
 import ConfirmDialog from "./ConfirmDialog";
+import MemberMenu from "./MemberMenu";
 import PresenceMarker from "./PresenceMarker";
 
 type Member = components["schemas"]["Member"];
@@ -154,9 +155,16 @@ export default function RightPanel({ chatId }: { chatId: number }) {
           style={{ flex: 1 }}
           data={sorted}
           computeItemKey={(_, member) => member.user_id}
-          itemContent={(_, member) => (
-            <PresenceMarker name={member.username} status={statusOf(member.user_id)} />
-          )}
+          itemContent={(_, member) => {
+            const marker = (
+              <PresenceMarker name={member.username} status={statusOf(member.user_id)} />
+            );
+            return me && member.user_id !== me.id ? (
+              <MemberMenu username={member.username}>{marker}</MemberMenu>
+            ) : (
+              marker
+            );
+          }}
         />
       </section>
       {room &&

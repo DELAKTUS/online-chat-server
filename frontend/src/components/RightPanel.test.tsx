@@ -443,7 +443,11 @@ describe("RightPanel dialog", () => {
 });
 
 describe("RightPanel member menu", () => {
-  const PEOPLE = [member(1, "alice", "owner"), member(2, "bob", "member"), member(3, "carol", "member")];
+  const PEOPLE = [
+    member(1, "alice", "owner"),
+    member(2, "bob", "member"),
+    member(3, "carol", "member"),
+  ];
   const rowButton = async (name: RegExp) =>
     within(await screen.findByTestId("members-list")).findByRole("button", { name });
 
@@ -453,7 +457,9 @@ describe("RightPanel member menu", () => {
 
     expect(await rowButton(/bob/)).toBeTruthy();
     expect(await rowButton(/carol/)).toBeTruthy();
-    expect(within(screen.getByTestId("members-list")).queryByRole("button", { name: /alice/ })).toBeNull();
+    expect(
+      within(screen.getByTestId("members-list")).queryByRole("button", { name: /alice/ }),
+    ).toBeNull();
     expect(within(screen.getByTestId("members-list")).getAllByRole("button")).toHaveLength(2);
   });
 
@@ -463,10 +469,11 @@ describe("RightPanel member menu", () => {
     fireEvent.keyDown(await rowButton(/bob/), { key: "Enter" });
 
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "Send friend request",
-      "Ban user",
-    ]);
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Send friend request", "Ban user"]);
   });
 
   it("confirms and bans the chosen member", async () => {
@@ -501,6 +508,8 @@ describe("RightPanel member menu", () => {
     });
     await screen.findByText("Members (2)");
 
-    expect(within(screen.getByRole("list", { name: "Members" })).queryAllByRole("button")).toEqual([]);
+    expect(within(screen.getByRole("list", { name: "Members" })).queryAllByRole("button")).toEqual(
+      [],
+    );
   });
 });
