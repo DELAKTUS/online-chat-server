@@ -378,7 +378,7 @@ Plans:
   3. A documented command or environment flag creates demo users, a public room with 10,000 or more messages and a pending friend request; a plain `docker compose up` creates none of it
   4. A capacity check with 300 connected users, a room of 1000 participants and users in about 20 rooms with 50 contacts each keeps message delivery within 3 seconds
   5. Concurrent membership, ban, admin and file actions leave every room consistent: no banned user stays a member, every room keeps its one owner, and no file is reachable by a non-member
-**Plans:** 4/12 plans executed
+**Plans:** 5/12 plans executed
 
 Plans:
 **Wave 1**
@@ -390,7 +390,7 @@ Plans:
 - [x] 08-04-PLAN.md — Wave 2: member.left, user.deleted and invitation.deleted after commit; leftover-record and FK clause proof
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 08-05-PLAN.md — Wave 3: Account races: deletion vs join, invitation and the owner's send; registration vs deletion
+- [x] 08-05-PLAN.md — Wave 3: Account races: deletion vs join, invitation and the owner's send; registration vs deletion
 - [ ] 08-06-PLAN.md — Wave 3: python -m app.seed demo data; rerun and conflicts; K029 plan check on seeded data
 - [ ] 08-07-PLAN.md — Wave 3: issue_session; capacity check (300 sockets, 1000-member room, 20 rooms and 50 friends) with a recorded pass
 - [ ] 08-08-PLAN.md — Wave 3: Tracer part 2: Profile "Delete account" dialog, account-deleted login notice, deletion flag
@@ -475,7 +475,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. Attachments | 14/14 | Complete    | 2026-11-29 |
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
-| 8. Account Deletion and Release Readiness | 4/12 | In Progress | - |
+| 8. Account Deletion and Release Readiness | 5/12 | In Progress | - |
 | 9. Jabber Client Access | 0/TBD | Not started | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
 
