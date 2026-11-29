@@ -35,13 +35,13 @@ async def test_the_chat_list_with_cursor_and_count_is_one_statement(
     event.listen(db_engine.sync_engine, "before_cursor_execute", record)
     try:
         rows = await chat_member_repository.list_chats_for_user(db, user_id=user_id)
-        assert {room.owner.username for _, room, _, _ in rows} == {"alice"}
+        assert {room.owner.username for _, room, *_ in rows} == {"alice"}
     finally:
         event.remove(db_engine.sync_engine, "before_cursor_execute", record)
 
     assert len(statements) == 1
     assert len(rows) == 3
-    assert {(last_read_seq, unread_count) for _, _, last_read_seq, unread_count in rows} == {(0, 1)}
+    assert {(row[2], row[3]) for row in rows} == {(0, 1)}
 
 
 async def test_unread_after_the_cursor_skips_own_messages_and_gaps(

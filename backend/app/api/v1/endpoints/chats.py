@@ -7,6 +7,7 @@ from app.models.user import User
 from app.schemas.chat import ChatKind, ChatListItem
 from app.schemas.member import Member
 from app.schemas.room import Room as RoomSchema
+from app.schemas.user import UserRef
 from app.services.chat import chat_service
 
 router = APIRouter()
@@ -22,11 +23,14 @@ async def list_chats(
         ChatListItem(
             chat_id=chat.id,
             kind=ChatKind(chat.kind),
-            room=RoomSchema.model_validate(room),
+            room=RoomSchema.model_validate(room) if room else None,
+            partner_id=partner.id if partner else None,
+            partner=UserRef.model_validate(partner) if partner else None,
+            can_post=can_post,
             last_read_seq=last_read_seq,
             unread_count=unread_count,
         )
-        for chat, room, last_read_seq, unread_count in chats
+        for chat, room, last_read_seq, unread_count, partner, can_post in chats
     ]
 
 

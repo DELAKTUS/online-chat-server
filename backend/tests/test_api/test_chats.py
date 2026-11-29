@@ -1,6 +1,11 @@
 import pytest
+from sqlalchemy import text
 
 from app.repositories.chat_member import UNREAD_CAP, chat_member_repository
+from app.repositories.friendship import friendship_repository
+from app.repositories.user_ban import user_ban_repository
+from tests.test_api.test_friend_requests import befriend
+from tests.test_repositories.test_friendship import ordered
 
 CHATS_URL = "/api/v1/chats/"
 ROOMS_URL = "/api/v1/rooms/"
@@ -28,6 +33,10 @@ async def test_chat_list_holds_the_rooms_the_caller_belongs_to_with_room_objects
     assert by_name["alpha"]["visibility"] == "public"
     assert by_name["beta"]["visibility"] == "private"
     assert by_name["alpha"]["owner"]["username"] == "alice"
+    assert all(
+        (item["partner_id"], item["partner"], item["can_post"]) == (None, None, True)
+        for item in alice_items + bob_items
+    )
     assert [item["chat_id"] for item in bob_items] == [alpha]
     assert bob_items[0]["room"]["chat_id"] == alpha
 
@@ -161,3 +170,101 @@ async def test_members_of_an_unknown_chat_answers_404(signed_in_client):
 @pytest.mark.parametrize("url", [CHATS_URL, f"{CHATS_URL}1/members"])
 async def test_both_endpoints_answer_401_without_a_cookie(client, url):
     assert (await client.get(url)).status_code == 401
+
+
+def dialog_row(chat_id: int, partner, *, can_post: bool = True, unread_count: int = 0) -> dict:
+    return {
+        "chat_id": chat_id,
+        "kind": "dm",
+        "room": None,
+        "partner_id": partner.id if partner else None,
+        "partner": {"id": partner.id, "username": partner.username} if partner else None,
+        "can_post": can_post,
+        "last_read_seq": 0,
+        "unread_count": unread_count,
+    }
+
+
+async def test_a_dialog_row_names_the_partner_and_is_writable_for_both_friends(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+
+    assert await unread_of(signed_in_client, chat_id) == dialog_row(chat_id, bob)
+    assert await unread_of(bob_client, chat_id) == dialog_row(chat_id, user)
+
+
+async def test_a_dialog_row_counts_only_the_partners_unread_messages(
+    db, user, bob, signed_in_client, bob_client, add_message
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+    await add_message(chat_id, bob.id)
+    await add_message(chat_id, bob.id)
+
+    assert (await unread_of(signed_in_client, chat_id))["unread_count"] == 2
+    assert (await unread_of(bob_client, chat_id))["unread_count"] == 0
+
+
+async def test_an_unfriend_turns_can_post_off_for_both_and_keeps_the_partner(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+
+    await friendship_repository.remove(db, id=(min(user.id, bob.id), max(user.id, bob.id)))
+
+    assert await unread_of(signed_in_client, chat_id) == dialog_row(chat_id, bob, can_post=False)
+    assert await unread_of(bob_client, chat_id) == dialog_row(chat_id, user, can_post=False)
+
+
+@pytest.mark.parametrize("banner", ["alice", "bob"])
+async def test_a_ban_in_either_direction_turns_can_post_off_for_both(
+    db, user, bob, signed_in_client, bob_client, banner
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+    banner_user, banned_user = (user, bob) if banner == "alice" else (bob, user)
+
+    await user_ban_repository.create(
+        db, obj_in={"banner_id": banner_user.id, "banned_id": banned_user.id}
+    )
+
+    assert (await unread_of(signed_in_client, chat_id))["can_post"] is False
+    assert (await unread_of(bob_client, chat_id))["can_post"] is False
+
+
+async def test_friends_again_after_an_unfriend_make_the_dialog_writable_again(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+    await friendship_repository.remove(db, id=(min(user.id, bob.id), max(user.id, bob.id)))
+    await friendship_repository.create(db, obj_in=ordered(user, bob))
+
+    assert await unread_of(signed_in_client, chat_id) == dialog_row(chat_id, bob)
+
+
+async def test_a_dialog_whose_partner_is_gone_has_no_partner_and_cannot_be_posted_to(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+
+    await db.execute(
+        text("DELETE FROM chat_members WHERE chat_id = :chat_id AND user_id = :user_id"),
+        {"chat_id": chat_id, "user_id": bob.id},
+    )
+
+    assert await unread_of(signed_in_client, chat_id) == dialog_row(chat_id, None, can_post=False)
+    assert all(item["chat_id"] != chat_id for item in (await bob_client.get(CHATS_URL)).json())
+
+
+async def test_every_row_is_one_variant(db, user, bob, signed_in_client, bob_client):
+    await make_room(signed_in_client, "alpha")
+    await befriend(db, signed_in_client, bob_client, user, bob)
+
+    items = (await signed_in_client.get(CHATS_URL)).json()
+
+    assert {item["kind"] for item in items} == {"room", "dm"}
+    for item in items:
+        if item["kind"] == "room":
+            assert item["room"] is not None
+            assert (item["partner_id"], item["partner"]) == (None, None)
+        else:
+            assert item["room"] is None

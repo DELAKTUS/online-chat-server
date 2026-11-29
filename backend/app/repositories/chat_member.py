@@ -1,7 +1,7 @@
 from pydantic import BaseModel
-from sqlalchemy import Row, case, exists, func, literal, select, true, update
+from sqlalchemy import Row, and_, case, exists, func, literal, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import aliased, joinedload
 
 from app.models.chat import Chat
 from app.models.chat_member import ChatMember
@@ -9,6 +9,7 @@ from app.models.message import Message
 from app.models.room import Room
 from app.models.user import User
 from app.repositories.base import BaseRepository
+from app.repositories.friendship import messaging_allowed_clause
 
 UNREAD_CAP = 100
 
@@ -27,6 +28,20 @@ _unread_rows = (
 )
 unread = select(func.count().label("unread_count")).select_from(_unread_rows).lateral()
 
+_partner_member = aliased(ChatMember)
+partner_lookup = (
+    select(_partner_member.user_id)
+    .where(
+        _partner_member.chat_id == ChatMember.chat_id,
+        _partner_member.user_id != ChatMember.user_id,
+        Chat.kind == "dm",
+    )
+    .correlate(ChatMember, Chat)
+    .limit(1)
+    .lateral("partner")
+)
+_partner_user = aliased(User)
+
 
 class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
     def __init__(self) -> None:
@@ -38,19 +53,32 @@ class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
 
     async def list_chats_for_user(
         self, db: AsyncSession, *, user_id: int
-    ) -> list[tuple[Chat, Room, int, int]]:
+    ) -> list[tuple[Chat, Room | None, int, int, User | None, bool]]:
+        can_post = case(
+            (Chat.kind == "room", true()),
+            else_=and_(
+                partner_lookup.c.user_id.is_not(None),
+                messaging_allowed_clause(ChatMember.user_id, partner_lookup.c.user_id),
+            ),
+        ).label("can_post")
         stmt = (
-            select(Chat, Room, ChatMember.last_read_seq, unread.c.unread_count)
+            select(
+                Chat,
+                Room,
+                ChatMember.last_read_seq,
+                unread.c.unread_count,
+                _partner_user,
+                can_post,
+            )
             .join(ChatMember, ChatMember.chat_id == Chat.id)
-            .join(Room, Room.chat_id == Chat.id)
+            .outerjoin(Room, Room.chat_id == Chat.id)
             .join(unread, true())
+            .outerjoin(partner_lookup, true())
+            .outerjoin(_partner_user, _partner_user.id == partner_lookup.c.user_id)
             .where(ChatMember.user_id == user_id)
             .options(joinedload(Room.owner))
         )
-        return [
-            (chat, room, last_read_seq, unread_count)
-            for chat, room, last_read_seq, unread_count in await db.execute(stmt)
-        ]
+        return [tuple(row) for row in await db.execute(stmt)]
 
     async def advance_read_cursor(
         self, db: AsyncSession, *, chat_id: int, user_id: int, seq: int

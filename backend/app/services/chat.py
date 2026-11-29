@@ -15,7 +15,7 @@ from app.schemas.events import ReadState, ReadStateUpdated
 class ChatService:
     async def list_for_user(
         self, db: AsyncSession, *, user_id: int
-    ) -> list[tuple[Chat, Room, int, int]]:
+    ) -> list[tuple[Chat, Room | None, int, int, User | None, bool]]:
         return await chat_member_repository.list_chats_for_user(db, user_id=user_id)
 
     async def mark_read(self, db: AsyncSession, *, user_id: int, chat_id: int, seq: int) -> None:

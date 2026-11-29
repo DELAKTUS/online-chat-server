@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, and_, exists, func, literal, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.models.friendship import Friendship
 from app.models.user_ban import UserBan
@@ -8,7 +9,8 @@ from app.repositories.base import BaseRepository
 
 
 def messaging_allowed_clause(
-    user_a: ColumnElement[int], user_b: ColumnElement[int]
+    user_a: ColumnElement[int] | InstrumentedAttribute[int],
+    user_b: ColumnElement[int] | InstrumentedAttribute[int],
 ) -> ColumnElement[bool]:
     friends = exists().where(
         Friendship.user_low == func.least(user_a, user_b),
