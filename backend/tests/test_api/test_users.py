@@ -1,9 +1,17 @@
+import logging
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import func, select, update
 
+from app.models.user import User
 from app.models.user_session import UserSession
+from app.realtime.hub import hub
+from app.repositories.room import room_repository
+from app.repositories.user import user_repository
+from tests.test_api.test_room_delete import row_counts
+from tests.test_api.test_room_files import PNG, send_with_file
+from tests.test_api.test_room_membership import ROOMS_URL, make_room, next_event, open_socket
 
 ME_URL = "/api/v1/users/me"
 PASSWORD_URL = "/api/v1/users/me/password"
@@ -113,3 +121,169 @@ async def test_change_password_without_cookie_is_refused(client):
     )
 
     assert response.status_code == 401
+
+
+async def delete_account(client, password=OLD_PASSWORD):
+    return await client.request("DELETE", ME_URL, json={"current_password": password})
+
+
+async def account_counts(db, user_id: int) -> dict[str, int]:
+    return {
+        "users": await db.scalar(select(func.count()).select_from(User).where(User.id == user_id)),
+        "user_sessions": await db.scalar(
+            select(func.count()).select_from(UserSession).where(UserSession.user_id == user_id)
+        ),
+    }
+
+
+async def test_delete_account_removes_the_user_and_the_owned_room_and_tells_everyone(
+    db,
+    user,
+    bob,
+    signed_in_client,
+    other_client,
+    bob_client,
+    upload,
+    upload_dir,
+    ws_connect,
+):
+    user_id = user.id
+    chat_id = await make_room(signed_in_client, "doomed")
+    assert (await bob_client.post(f"{ROOMS_URL}{chat_id}/join")).status_code == 201
+    await send_with_file(bob_client, upload, chat_id, "photo.png", PNG, "image/png")
+    assert len(list(upload_dir.iterdir())) == 1
+    alice_sockets = [
+        await open_socket(ws_connect, signed_in_client),
+        await open_socket(ws_connect, other_client),
+    ]
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    response = await delete_account(signed_in_client)
+
+    assert response.status_code == 204
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith("session=") and "Max-Age=0" in cookie
+    assert await account_counts(db, user_id) == {"users": 0, "user_sessions": 0}
+    counts = await row_counts(db, chat_id)
+    assert counts == {
+        "chats": 0,
+        "rooms": 0,
+        "chat_members": 0,
+        "messages": 0,
+        "room_bans": 0,
+        "room_invitations": 0,
+    }
+    assert list(upload_dir.iterdir()) == []
+    for socket in alice_sockets:
+        assert (await socket.recv())["code"] == 4401
+    assert await next_event(bob_socket) == {
+        "type": "membership.revoked",
+        "membership": {"chat_id": chat_id, "cause": "deleted"},
+    }
+    assert (await other_client.get(ME_URL)).status_code == 401
+    assert (await delete_account(signed_in_client)).status_code == 401
+    for socket in (*alice_sockets, bob_socket):
+        await socket.disconnect()
+
+
+async def test_delete_account_with_a_wrong_password_changes_nothing(
+    db, user, bob, signed_in_client, other_client, bob_client
+):
+    user_id = user.id
+    chat_id = await make_room(signed_in_client, "kept")
+    assert (await bob_client.post(f"{ROOMS_URL}{chat_id}/join")).status_code == 201
+    before = await row_counts(db, chat_id)
+
+    response = await delete_account(signed_in_client, "wrong-password")
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Current password is incorrect"}
+    assert "set-cookie" not in response.headers
+    assert await account_counts(db, user_id) == {"users": 1, "user_sessions": 2}
+    assert await row_counts(db, chat_id) == before
+    assert before["chat_members"] == 2
+
+
+@pytest.mark.parametrize("body", [{}, {"current_password": "x" * 129}], ids=["missing", "too-long"])
+async def test_delete_account_with_an_invalid_body_is_refused(signed_in_client, db, user, body):
+    user_id = user.id
+
+    response = await signed_in_client.request("DELETE", ME_URL, json=body)
+
+    assert response.status_code == 422
+    assert (await account_counts(db, user_id))["users"] == 1
+
+
+async def test_delete_account_without_cookie_is_refused(client):
+    assert (await delete_account(client)).status_code == 401
+
+
+async def test_delete_account_without_an_owned_room_removes_only_the_user(
+    db, user, bob, signed_in_client, bob_client
+):
+    user_id = user.id
+    chat_id = await make_room(bob_client, "bobs")
+    assert (await signed_in_client.post(f"{ROOMS_URL}{chat_id}/join")).status_code == 201
+    before = await row_counts(db, chat_id)
+
+    response = await delete_account(signed_in_client)
+
+    assert response.status_code == 204
+    assert await account_counts(db, user_id) == {"users": 0, "user_sessions": 0}
+    assert await row_counts(db, chat_id) == {**before, "chat_members": 1}
+
+
+async def test_a_failing_socket_close_does_not_skip_the_room_work_or_fail_the_request(
+    db, user, bob, signed_in_client, bob_client, ws_connect, monkeypatch, caplog
+):
+    user_id = user.id
+    chat_id = await make_room(signed_in_client, "doomed")
+    assert (await bob_client.post(f"{ROOMS_URL}{chat_id}/join")).status_code == 201
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    def broken(*args) -> None:
+        raise RuntimeError("hub down")
+
+    monkeypatch.setattr(hub, "close_user", broken)
+
+    with caplog.at_level(logging.WARNING):
+        response = await delete_account(signed_in_client)
+
+    assert response.status_code == 204
+    assert "Post-commit step failed" in caplog.text
+    assert (await account_counts(db, user_id))["users"] == 0
+    assert await next_event(bob_socket) == {
+        "type": "membership.revoked",
+        "membership": {"chat_id": chat_id, "cause": "deleted"},
+    }
+    await bob_socket.disconnect()
+
+
+async def test_a_room_that_keeps_appearing_after_the_user_lock_ends_in_409_and_changes_nothing(
+    db, user, signed_in_client, other_client, monkeypatch
+):
+    user_id = user.id
+    chat_id = await make_room(signed_in_client, "doomed")
+    before = await row_counts(db, chat_id)
+    owned_chat_ids, lock = room_repository.owned_chat_ids, user_repository.lock
+    locks: list[int] = []
+
+    async def with_unlocked_room(*args, **kwargs):
+        return [*await owned_chat_ids(*args, **kwargs), 999999]
+
+    async def counting_lock(*args, **kwargs):
+        locks.append(1)
+        await lock(*args, **kwargs)
+
+    monkeypatch.setattr(room_repository, "owned_chat_ids", with_unlocked_room)
+    monkeypatch.setattr(user_repository, "lock", counting_lock)
+
+    response = await delete_account(signed_in_client)
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "Account deletion conflicted with another change. Try again."
+    }
+    assert len(locks) == 3
+    assert await account_counts(db, user_id) == {"users": 1, "user_sessions": 2}
+    assert await row_counts(db, chat_id) == before

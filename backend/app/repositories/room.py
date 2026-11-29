@@ -3,6 +3,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
+from app.models.chat import Chat
 from app.models.room import Room
 from app.repositories.base import BaseRepository
 
@@ -31,6 +32,19 @@ class RoomRepository(BaseRepository[Room, BaseModel, BaseModel]):
             .with_for_update(of=Room)
         )
         return await db.scalar(stmt)
+
+    async def lock_owned(self, db: AsyncSession, *, owner_id: int) -> list[int]:
+        stmt = (
+            select(Room.chat_id)
+            .join(Chat, Chat.id == Room.chat_id)
+            .where(Room.owner_id == owner_id)
+            .order_by(Room.chat_id)
+            .with_for_update(of=[Room, Chat])
+        )
+        return list(await db.scalars(stmt))
+
+    async def owned_chat_ids(self, db: AsyncSession, *, owner_id: int) -> list[int]:
+        return list(await db.scalars(select(Room.chat_id).where(Room.owner_id == owner_id)))
 
     async def list_public(self, db: AsyncSession, *, q: str, skip: int, limit: int) -> list[Room]:
         stmt = (

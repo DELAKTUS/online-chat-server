@@ -1,10 +1,15 @@
+import psycopg
 from fastapi import HTTPException
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password, verify_password
 from app.models.user import User
+from app.realtime.hub import hub, run_after_commit
+from app.repositories.room import room_repository
 from app.repositories.user import user_repository
-from app.schemas.user import PasswordChange
+from app.schemas.user import AccountDelete, PasswordChange
+from app.services.room import room_service
 
 
 class UserService:
@@ -22,6 +27,42 @@ class UserService:
         new_hash = await hash_password(obj_in.new_password)
         await user_repository.update(db, db_obj=user, obj_in={"password_hash": new_hash})
         await db.commit()
+
+    async def delete_account(self, db: AsyncSession, *, user: User, obj_in: AccountDelete) -> None:
+        if not await verify_password(obj_in.current_password, user.password_hash):
+            raise HTTPException(status_code=403, detail="Current password is incorrect")
+        user_id = user.id
+        for _ in range(3):
+            try:
+                locked = await room_repository.lock_owned(db, owner_id=user_id)
+                await user_repository.lock(db, user_id=user_id)
+                owned = await room_repository.owned_chat_ids(db, owner_id=user_id)
+                if set(owned) != set(locked):
+                    await db.rollback()
+                    continue
+                room_work = [
+                    await room_service.delete_write_step(db, chat_id=chat_id) for chat_id in owned
+                ]
+                await user_repository.remove(db, id=user_id)
+                await db.commit()
+            except DBAPIError as exc:
+                if not isinstance(exc.orig, psycopg.errors.DeadlockDetected):
+                    raise
+                await db.rollback()
+                continue
+            break
+        else:
+            raise HTTPException(
+                status_code=409,
+                detail="Account deletion conflicted with another change. Try again.",
+            )
+
+        async def close() -> None:
+            hub.close_user(user_id, 4401)
+
+        await run_after_commit(close)
+        for work in room_work:
+            await run_after_commit(work)
 
 
 user_service = UserService()

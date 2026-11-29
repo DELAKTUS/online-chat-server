@@ -85,6 +85,10 @@ class PasswordChange(BaseModel):
     new_password: Password
 
 
+class AccountDelete(BaseModel):
+    current_password: str = Field(max_length=128)
+
+
 class UserInDBBase(UserBase):
     id: int
     created_at: datetime
