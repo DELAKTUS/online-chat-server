@@ -167,3 +167,115 @@ describe("ContactsPage incoming requests", () => {
     expect((await screen.findByText("bob: <b>hi</b>")).querySelector("b")).toBeNull();
   });
 });
+
+describe("ContactsPage outgoing requests", () => {
+  it("lists the recipient and the text with Cancel request, after the incoming block", async () => {
+    renderPage({
+      requests: [friendRequest(1, "bob", "alice"), friendRequest(2, "alice", "carol", "hello")],
+    });
+
+    const outgoing = await screen.findByText("carol: hello");
+    const item = outgoing.closest("li") as HTMLElement;
+    expect(within(item).getByRole("button", { name: "Cancel request" })).toBeTruthy();
+    expect(screen.queryByText("bob", { exact: false })).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Incoming requests",
+      "Outgoing requests",
+    ]);
+    expect(screen.queryByText("No outgoing requests")).toBeNull();
+  });
+
+  it("says so when nothing is outgoing", async () => {
+    renderPage({ requests: [friendRequest(1, "bob", "alice")] });
+
+    await screen.findByText("No outgoing requests");
+  });
+
+  it("cancels at once without a confirmation and drops the row", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderPage({
+      requests: [friendRequest(2, "alice", "carol"), friendRequest(4, "alice", "dave")],
+    });
+    await screen.findByText("carol");
+
+    fireEvent.click(within(row("carol")).getByRole("button", { name: "Cancel request" }));
+
+    await waitFor(() => expect(screen.queryByText("carol")).toBeNull());
+    expect(screen.getByText("dave")).toBeTruthy();
+    expect(calls()).toContain("DELETE /api/v1/friend-requests/2");
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("ContactsPage crossing request", () => {
+  const CROSSING = "bob has already sent you a friend request";
+
+  async function sendTo(name: string) {
+    fireEvent.change(await screen.findByLabelText("Add friend by username"), {
+      target: { value: name },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+  }
+
+  const formOf = async (text: string) =>
+    (await screen.findByText(text)).closest("form") as HTMLElement;
+
+  it("offers Accept and Decline on bob's request and accepts that id", async () => {
+    renderPage({
+      requests: [friendRequest(6, "dave", "alice"), friendRequest(5, "bob", "alice")],
+      send: () => jsonResponse({ detail: CROSSING }, 409),
+    });
+    await screen.findByText("bob");
+
+    await sendTo("bob");
+
+    const form = await formOf(CROSSING);
+    fireEvent.click(within(form).getByRole("button", { name: "Accept" }));
+
+    await waitFor(() => expect(calls()).toContain("POST /api/v1/friend-requests/5/accept"));
+    expect(calls()).not.toContain("POST /api/v1/friend-requests/6/accept");
+    await waitFor(() => expect(screen.queryByText(CROSSING)).toBeNull());
+  });
+
+  it("declines that same request", async () => {
+    renderPage({
+      requests: [friendRequest(6, "dave", "alice"), friendRequest(5, "bob", "alice")],
+      send: () => jsonResponse({ detail: CROSSING }, 409),
+    });
+    await screen.findByText("bob");
+
+    await sendTo("bob");
+
+    fireEvent.click(within(await formOf(CROSSING)).getByRole("button", { name: "Decline" }));
+
+    await waitFor(() => expect(calls()).toContain("DELETE /api/v1/friend-requests/5"));
+    expect(calls()).not.toContain("DELETE /api/v1/friend-requests/6");
+  });
+
+  it("shows only the text when bob's request is not cached", async () => {
+    renderPage({
+      requests: [friendRequest(6, "dave", "alice")],
+      send: () => jsonResponse({ detail: CROSSING }, 409),
+    });
+    await screen.findByText("dave");
+
+    await sendTo("bob");
+
+    const form = await formOf(CROSSING);
+    expect(within(form).queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(within(form).queryByRole("button", { name: "Decline" })).toBeNull();
+  });
+
+  it.each([
+    [409, "You are already friends with bob"],
+    [409, "A friend request to bob is already pending"],
+    [403, "You cannot send a friend request to this user"],
+  ])("shows %s %s verbatim", async (status, detail) => {
+    renderPage({ send: () => jsonResponse({ detail }, status) });
+
+    await sendTo("bob");
+
+    const form = await formOf(detail);
+    expect(within(form).queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+});

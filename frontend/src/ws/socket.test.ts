@@ -134,6 +134,14 @@ describe("startSocket", () => {
     expect(queryClient.getQueryState(["invitations"])?.isInvalidated).toBe(true);
   });
 
+  it("on open also invalidates the friend requests", () => {
+    queryClient.setQueryData(["friend-requests"], []);
+
+    connected();
+
+    expect(queryClient.getQueryState(["friend-requests"])?.isInvalidated).toBe(true);
+  });
+
   it("resets a chat's messages to load from scratch when its resync fails", async () => {
     vi.mocked(fetch).mockImplementation(async () => jsonResponse({ detail: "down" }, 500));
     queryClient.setQueryData<MessagesCache>(["messages", 1], {
