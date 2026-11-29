@@ -56,9 +56,7 @@ async def test_the_partner_replying_is_bridged_the_other_way(db, user, bob, dial
     assert bridged == [{"author": "bob", "partner": "alice", "text": "hello alice"}]
 
 
-async def test_an_attachment_is_bridged_as_a_placeholder_after_the_text(
-    db, user, dialog, bridged
-):
+async def test_an_attachment_is_bridged_as_a_placeholder_after_the_text(db, user, dialog, bridged):
     attachment = await attachment_repository.create(
         db,
         obj_in={

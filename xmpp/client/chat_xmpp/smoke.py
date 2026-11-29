@@ -746,6 +746,21 @@ async def bridge(web: Browser) -> None:
         "bridge: web message reaches b's Jabber client", delivered is not None, None
     )
 
+    expect(
+        "bridge: a ends the friendship",
+        web.call("DELETE", f"/api/v1/friends/{b_id}"),
+        204,
+    )
+    b.client.send_message(
+        mto=f"{USERNAME}@{GATEWAY_DOMAIN}", mbody="bridge-refused", mtype="chat"
+    )
+    await bounced("bridge: a refused Jabber message gets policy-violation", b)
+    require(
+        "bridge: the refused message is not stored",
+        not await dialog_has(web, chat_id, "bridge-refused", b_id, 1),
+        None,
+    )
+
     await b.close()
 
 
