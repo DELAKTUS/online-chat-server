@@ -24,8 +24,10 @@ import Composer, { type ComposerTarget } from "../components/Composer";
 import ConfirmDialog from "../components/ConfirmDialog";
 import MessageList from "../components/MessageList";
 import { displayName } from "../components/MessageRow";
+import PresenceMarker from "../components/PresenceMarker";
 import TypingLine from "../components/TypingLine";
 import { type PendingMessage, useChatStore } from "../state/chatStore";
+import { usePresenceStore } from "../state/presenceStore";
 import { sendFrame, sendTyping } from "../ws/socket";
 
 function newClientMsgId() {
@@ -43,6 +45,8 @@ export default function ChatPage() {
   const chats = useChats();
   const chat = chats.data?.find((item) => item.chat_id === chatId);
   const room = chat?.room;
+  const partner = chat?.partner;
+  const partnerStatus = usePresenceStore((state) => state.byUser[partner?.id ?? 0]) ?? "offline";
   const cursor = chat?.last_read_seq;
   const inList = chat !== undefined;
   const userId = me?.id;
@@ -214,6 +218,19 @@ export default function ChatPage() {
         <header className="border-b border-line px-3 py-2">
           <h1 className="font-semibold"># {room.name}</h1>
           {room.description && <p>{`"${room.description}"`}</p>}
+        </header>
+      )}
+      {chat?.kind === "dm" && (
+        <header className="border-b border-line px-3 py-2">
+          <h1 className="font-semibold">
+            {chat.can_post && partner ? (
+              <PresenceMarker name={`@${partner.username}`} status={partnerStatus} />
+            ) : partner ? (
+              `@${partner.username} (read-only)`
+            ) : (
+              "deleted user (read-only)"
+            )}
+          </h1>
         </header>
       )}
       {messages.isError && <p className="px-3 py-2 text-red-600">{errorMessage(messages.error)}</p>}

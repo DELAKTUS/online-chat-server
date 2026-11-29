@@ -86,7 +86,8 @@ function InviteUser({ chatId }: { chatId: number }) {
 
 export default function RightPanel({ chatId }: { chatId: number }) {
   const { data: me } = useMe();
-  const room = useChats().data?.find((chat) => chat.chat_id === chatId)?.room;
+  const chat = useChats().data?.find((item) => item.chat_id === chatId);
+  const room = chat?.room;
   const members = useMembers(chatId);
 
   const statuses = usePresenceStore((state) => state.byUser);
@@ -98,6 +99,28 @@ export default function RightPanel({ chatId }: { chatId: number }) {
     );
   }, [members.data, statuses]);
   const admins = sorted.filter((member) => member.role !== "member");
+
+  if (chat?.kind === "dm") {
+    return (
+      <aside className="flex w-60 shrink-0 flex-col gap-3 border-l border-line bg-panel p-3">
+        <section>
+          <h2 className="font-semibold">Members (2)</h2>
+          <ul aria-label="Members">
+            {members.data?.map((member) => (
+              <li key={member.user_id}>
+                {member.user_id === chat.partner_id && !chat.can_post ? (
+                  member.username
+                ) : (
+                  <PresenceMarker name={member.username} status={statusOf(member.user_id)} />
+                )}
+              </li>
+            ))}
+            {!chat.partner && <li>deleted user</li>}
+          </ul>
+        </section>
+      </aside>
+    );
+  }
 
   return (
     <aside className="flex w-60 shrink-0 flex-col gap-3 border-l border-line bg-panel p-3">
