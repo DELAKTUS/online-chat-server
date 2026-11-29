@@ -15,9 +15,12 @@ from chat_xmpp.client import (
     WEB_URL,
     XMPP_DOMAIN,
     XMPP_MUC_DOMAIN,
+    XMPP_PEER_CA_FILE,
+    XMPP_PEER_DOMAIN,
     AuthRefused,
     Session,
     connect_session,
+    register_peer_account,
 )
 
 BASE = WEB_URL.rstrip("/")
@@ -28,6 +31,8 @@ EMAIL = f"{USERNAME}@chat.local"
 PASSWORD, CHANGED = "xmpp-pass-a1", "xmpp-pass-a2"
 STRANGER = f"x{RUN}b"
 STRANGER_PASSWORD = "xmpp-pass-b1"
+PEER = f"x{RUN}p"
+PEER_PASSWORD = "xmpp-pass-p1"
 REFUSAL = "Messages from strangers are rejected"
 
 Reply = tuple[int, email.message.Message, str]
@@ -475,10 +480,10 @@ async def rooms(web: Browser) -> None:
         ("b", b, USERNAME, a_bare),
     ):
         seen = await session.wait(
-            lambda s: (
+            lambda s, nick=other_nick, bare=other_bare: (
                 isinstance(s, Presence)
-                and s["from"].full == f"{room}/{other_nick}"
-                and s["muc"]["jid"].bare == other_bare
+                and s["from"].full == f"{room}/{nick}"
+                and s["muc"]["jid"].bare == bare
             ),
             5,
         )
@@ -590,6 +595,34 @@ async def rooms(web: Browser) -> None:
     await b.close()
 
 
+async def federation() -> None:
+    register_peer_account(PEER, PEER_PASSWORD)
+    print("ok   peer account on b.chat.test")
+    a = await accepted("federation: a signs in on a.chat.test", USERNAME, PASSWORD)
+    peer = await connect_session(
+        f"{PEER}@{XMPP_PEER_DOMAIN}",
+        PEER_PASSWORD,
+        host=XMPP_PEER_DOMAIN,
+        cafile=XMPP_PEER_CA_FILE,
+    )
+    print("ok   federation: peer signs in on b.chat.test")
+    a_bare, peer_bare = a.client.boundjid.bare, peer.client.boundjid.bare
+
+    a.client.send_message(mto=peer_bare, mbody="fed-a-to-b", mtype="chat")
+    delivered = await peer.wait(
+        lambda s: isinstance(s, Message) and s["body"] == "fed-a-to-b", 10
+    )
+    require("federation: a to b delivered", delivered is not None, None)
+    peer.client.send_message(mto=a_bare, mbody="fed-b-to-a", mtype="chat")
+    delivered = await a.wait(
+        lambda s: isinstance(s, Message) and s["body"] == "fed-b-to-a", 10
+    )
+    require("federation: b to a delivered", delivered is not None, None)
+
+    await a.close()
+    await peer.close()
+
+
 async def main() -> None:
     web = Browser()
     created = web.call(
@@ -650,6 +683,7 @@ async def main() -> None:
     await friends(web)
     await bans(web)
     await rooms(web)
+    await federation()
 
     print("XMPP SMOKE OK")
 

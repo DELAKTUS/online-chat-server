@@ -1,6 +1,9 @@
 import asyncio
+import json
 import os
 import ssl
+import urllib.error
+import urllib.request
 from collections.abc import Callable
 
 import slixmpp
@@ -14,6 +17,9 @@ XMPP_C2S_PORT = int(os.environ.get("XMPP_C2S_PORT", "5222"))
 XMPP_DOMAIN = os.environ.get("XMPP_DOMAIN", "a.chat.test")
 XMPP_MUC_DOMAIN = os.environ.get("XMPP_MUC_DOMAIN", "conference.a.chat.test")
 XMPP_CA_FILE = os.environ.get("XMPP_CA_FILE", "/xmpp-data/tls/server.crt")
+XMPP_PEER_DOMAIN = os.environ.get("XMPP_PEER_DOMAIN", "b.chat.test")
+XMPP_PEER_CA_FILE = os.environ.get("XMPP_PEER_CA_FILE", "/xmpp-data-b/tls/server.crt")
+XMPP_PEER_API_URL = os.environ.get("XMPP_PEER_API_URL", "http://b.chat.test:5281/api")
 WEB_URL = os.environ.get("WEB_URL", "http://web")
 
 CONNECT_SECONDS = 10
@@ -55,13 +61,32 @@ class Session:
         await self.client.disconnect()
 
 
-async def connect_session(jid: str, password: str) -> Session:
+def register_peer_account(username: str, password: str) -> None:
+    request = urllib.request.Request(
+        f"{XMPP_PEER_API_URL}/register",
+        data=json.dumps(
+            {"user": username, "host": XMPP_PEER_DOMAIN, "password": password}
+        ).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        urllib.request.urlopen(request, timeout=CONNECT_SECONDS).close()
+    except urllib.error.HTTPError as error:
+        body = error.read().decode()
+        if error.code == 409 and '"code":10090' in body:
+            return
+        raise RuntimeError(f"register {username}: {error.code} {body}") from error
+
+
+async def connect_session(
+    jid: str, password: str, *, host: str = XMPP_HOST, cafile: str = XMPP_CA_FILE
+) -> Session:
     client = slixmpp.ClientXMPP(jid, password)
-    for plugin in ("xep_0030", "xep_0045", "xep_0085", "xep_0249"):
+    for plugin in ("xep_0030", "xep_0045", "xep_0085", "xep_0191", "xep_0249"):
         client.register_plugin(plugin)
     client.enable_direct_tls = False
     client.enable_plaintext = False
-    client.ssl_context = ssl.create_default_context(cafile=XMPP_CA_FILE)
+    client.ssl_context = ssl.create_default_context(cafile=cafile)
     session = Session(client)
     outcome: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
 
@@ -77,7 +102,7 @@ async def connect_session(jid: str, password: str) -> Session:
 
     client.add_event_handler("session_start", started)
     client.add_event_handler("failed_auth", refused)
-    client.connect(XMPP_HOST, XMPP_C2S_PORT)
+    client.connect(host, XMPP_C2S_PORT)
     try:
         accepted = await asyncio.wait_for(outcome, CONNECT_SECONDS)
     except TimeoutError:

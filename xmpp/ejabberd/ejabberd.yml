@@ -5,6 +5,8 @@ define_macro:
   LOCAL_FRIENDS_ONLY: true
   ALLOW_LOCAL_STRANGERS: false
   ROSTER_ACCESS: roster_edit
+  PEER: b.chat.test
+  REGISTER_API: nobody
 
 hosts:
   - HOST
@@ -19,7 +21,12 @@ extauth_program: "/usr/bin/python3 /opt/xmpp/extauth.py"
 extauth_pool_size: 4
 disable_sasl_mechanisms: ["X-OAUTH2"]
 
-s2s_access: none
+s2s_use_starttls: optional
+s2s_access: s2s
+
+acl:
+  peer:
+    server: PEER
 
 listen:
   -
@@ -30,6 +37,11 @@ listen:
     shaper: c2s_shaper
     access: c2s
     starttls_required: true
+  -
+    port: 5269
+    ip: "::"
+    module: ejabberd_s2s_in
+    max_stanza_size: 524288
   -
     port: 5281
     ip: "::"
@@ -43,7 +55,9 @@ access_rules:
   roster_edit:
     deny: all
   stranger_exempt:
-    deny: all
+    - allow: peer
+  s2s:
+    allow: peer
   nobody:
     deny: all
 
@@ -52,6 +66,12 @@ api_permissions:
     from: ejabberd_ctl
     who: all
     what: "*"
+  "peer accounts":
+    from: mod_http_api
+    who:
+      access: REGISTER_API
+    what:
+      - register
   "backend":
     from: mod_http_api
     who:
@@ -130,6 +150,8 @@ modules:
   mod_roster:
     versioning: true
     access: ROSTER_ACCESS
+  mod_s2s_bidi: {}
+  mod_s2s_dialback: {}
   mod_stream_mgmt:
     resend_on_timeout: if_offline
   mod_vcard: {}

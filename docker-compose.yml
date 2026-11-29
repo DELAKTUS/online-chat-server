@@ -56,6 +56,7 @@ services:
       EJABBERD_MACRO_HOST: a.chat.test
       EJABBERD_MACRO_MUC_HOST: conference.a.chat.test
       EJABBERD_MACRO_AUTH_METHOD: external
+      EJABBERD_MACRO_PEER: b.chat.test
       XMPP_AUTH_URL: http://backend:8000/internal/xmpp/auth
       XMPP_AUTH_SECRET: ${XMPP_AUTH_SECRET:-chat-xmpp-extauth-secret}
       XMPP_LOCAL_FRIENDS_ONLY: ${XMPP_LOCAL_FRIENDS_ONLY:-true}
@@ -64,6 +65,30 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "ejabberdctl", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  ejabberd-b:
+    build: ./xmpp/ejabberd
+    restart: unless-stopped
+    ports:
+      - "${XMPP_B_C2S_PORT:-5223}:5222"
+    networks:
+      default:
+        aliases: [b.chat.test]
+    environment:
+      EJABBERD_MACRO_HOST: b.chat.test
+      EJABBERD_MACRO_MUC_HOST: conference.b.chat.test
+      EJABBERD_MACRO_AUTH_METHOD: internal
+      EJABBERD_MACRO_PEER: a.chat.test
+      EJABBERD_MACRO_REGISTER_API: all
+      XMPP_LOCAL_FRIENDS_ONLY: "false"
+    volumes:
+      - ejabberd-b-data:/opt/ejabberd/database
     healthcheck:
       test: ["CMD", "ejabberdctl", "status"]
       interval: 5s
@@ -86,8 +111,11 @@ services:
     profiles: [tools]
     volumes:
       - ejabberd-data:/xmpp-data:ro
+      - ejabberd-b-data:/xmpp-data-b:ro
     depends_on:
       ejabberd:
+        condition: service_healthy
+      ejabberd-b:
         condition: service_healthy
       web:
         condition: service_started
@@ -96,3 +124,4 @@ volumes:
   db-data:
   uploads:
   ejabberd-data:
+  ejabberd-b-data:
