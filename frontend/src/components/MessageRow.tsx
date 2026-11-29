@@ -64,7 +64,8 @@ export default function MessageRow({
           <span className="ml-2 text-sm text-gray-500">sending</span>
         ) : (
           <>
-            <span className="ml-2 text-sm text-red-600">Not sent</span>{" "}
+            <span className="ml-2 text-sm text-red-600">Not sent</span>
+            {message.error && <span className="ml-2 text-sm text-red-600">{message.error}</span>}{" "}
             <button type="button" onClick={onRetry}>
               Retry
             </button>

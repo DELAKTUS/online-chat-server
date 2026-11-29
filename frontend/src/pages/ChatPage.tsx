@@ -30,6 +30,8 @@ import { type PendingMessage, useChatStore } from "../state/chatStore";
 import { usePresenceStore } from "../state/presenceStore";
 import { sendFrame, sendTyping } from "../ws/socket";
 
+const READ_ONLY_NOTICE = "This conversation is read-only. You can no longer send messages here.";
+
 function newClientMsgId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -46,6 +48,7 @@ export default function ChatPage() {
   const chat = chats.data?.find((item) => item.chat_id === chatId);
   const room = chat?.room;
   const partner = chat?.partner;
+  const readOnly = chat?.kind === "dm" && !chat.can_post;
   const partnerStatus = usePresenceStore((state) => state.byUser[partner?.id ?? 0]) ?? "offline";
   const cursor = chat?.last_read_seq;
   const inList = chat !== undefined;
@@ -64,6 +67,10 @@ export default function ChatPage() {
   const [targetChatId, setTargetChatId] = useState(chatId);
   if (targetChatId !== chatId) {
     setTargetChatId(chatId);
+    setTarget(null);
+    setDeleting(null);
+  }
+  if (readOnly && (target !== null || deleting !== null)) {
     setTarget(null);
     setDeleting(null);
   }
@@ -105,7 +112,7 @@ export default function ChatPage() {
   }: PendingMessage) {
     const { setPendingStatus } = useChatStore.getState();
     try {
-      const { data, response } = await client.POST("/api/v1/chats/{chat_id}/messages", {
+      const { data, error, response } = await client.POST("/api/v1/chats/{chat_id}/messages", {
         params: { path: { chat_id: chatId } },
         body: { text, client_msg_id, reply_to_seq, attachment_id, comment },
       });
@@ -113,7 +120,7 @@ export default function ChatPage() {
       else if (response.status === 409) {
         await resyncMessages(queryClient, chatId);
         useChatStore.getState().removePending(chatId, [client_msg_id]);
-      } else setPendingStatus(chatId, client_msg_id, "failed");
+      } else setPendingStatus(chatId, client_msg_id, "failed", errorMessage(error));
     } catch {
       setPendingStatus(chatId, client_msg_id, "failed");
     }
@@ -149,6 +156,10 @@ export default function ChatPage() {
   }
 
   useEffect(() => {
+    if (readOnly && upload.pending) upload.discard();
+  }, [readOnly, upload]);
+
+  useEffect(() => {
     const onChange = () => setVisible(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onChange);
     return () => document.removeEventListener("visibilitychange", onChange);
@@ -171,7 +182,8 @@ export default function ChatPage() {
     if (userId !== undefined && inList) localStorage.setItem(`lastChat:${userId}`, String(chatId));
   }, [userId, chatId, inList]);
 
-  const dropActive = messages.data !== undefined && me !== undefined && target?.kind !== "edit";
+  const dropActive =
+    messages.data !== undefined && me !== undefined && target?.kind !== "edit" && !readOnly;
   const isFileDrag = (event: DragEvent) => dropActive && event.dataTransfer.types.includes("Files");
 
   const lostAccess =
@@ -244,25 +256,27 @@ export default function ChatPage() {
             beginning={room ? `Beginning of #${room.name}` : "Beginning of conversation"}
             onRetry={retry}
             canDeleteAny={canDeleteAny}
-            onDelete={(original) => {
-              remove.reset();
-              setDeleting(original);
-            }}
-            onEdit={(original) =>
-              setTarget({
-                kind: "edit",
-                seq: original.seq,
-                text: original.text,
-                attachment: original.attachment,
-              })
-            }
-            onReply={(original) =>
-              setTarget({
-                kind: "reply",
-                seq: original.seq,
-                name: displayName(original.author_id, original.author, me.id),
-              })
-            }
+            {...(readOnly
+              ? {}
+              : {
+                  onDelete: (original: Message) => {
+                    remove.reset();
+                    setDeleting(original);
+                  },
+                  onEdit: (original: Message) =>
+                    setTarget({
+                      kind: "edit",
+                      seq: original.seq,
+                      text: original.text,
+                      attachment: original.attachment,
+                    }),
+                  onReply: (original: Message) =>
+                    setTarget({
+                      kind: "reply",
+                      seq: original.seq,
+                      name: displayName(original.author_id, original.author, me.id),
+                    }),
+                })}
           />
           <ConfirmDialog
             open={deleting !== null}
@@ -286,15 +300,19 @@ export default function ChatPage() {
               Reconnecting…
             </p>
           )}
-          <Composer
-            key={`composer-${chatId}`}
-            onSend={send}
-            onSave={save}
-            upload={upload}
-            target={target}
-            onCancelTarget={() => setTarget(null)}
-            onTyping={() => sendTyping(chatId)}
-          />
+          {readOnly ? (
+            <p className="border-t border-line px-3 py-2">{READ_ONLY_NOTICE}</p>
+          ) : (
+            <Composer
+              key={`composer-${chatId}`}
+              onSend={send}
+              onSave={save}
+              upload={upload}
+              target={target}
+              onCancelTarget={() => setTarget(null)}
+              onTyping={() => sendTyping(chatId)}
+            />
+          )}
         </>
       )}
     </section>

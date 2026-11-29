@@ -54,9 +54,9 @@ export default function MessageList({
   beginning: string;
   canDeleteAny: boolean;
   onRetry: (message: PendingMessage) => void;
-  onReply: (message: Message) => void;
-  onEdit: (message: Message) => void;
-  onDelete: (message: Message) => void;
+  onReply?: (message: Message) => void;
+  onEdit?: (message: Message) => void;
+  onDelete?: (message: Message) => void;
 }) {
   const queryClient = useQueryClient();
   const { items, hasOlder } = cache;

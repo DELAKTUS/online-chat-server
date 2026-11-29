@@ -7,6 +7,7 @@ export type PendingMessage = {
   attachment_id?: number;
   comment?: string;
   status: "sending" | "failed";
+  error?: string;
 };
 
 export const TYPING_TTL_MS = 6000;
@@ -20,7 +21,12 @@ type ChatStore = {
   setRevoked: (chatId: number, notice: string) => void;
   pending: Record<number, PendingMessage[]>;
   addPending: (chatId: number, message: PendingMessage) => void;
-  setPendingStatus: (chatId: number, clientMsgId: string, status: PendingMessage["status"]) => void;
+  setPendingStatus: (
+    chatId: number,
+    clientMsgId: string,
+    status: PendingMessage["status"],
+    error?: PendingMessage["error"],
+  ) => void;
   removePending: (chatId: number, clientMsgIds: string[]) => void;
   deleted: Record<number, number[]>;
   markDeleted: (chatId: number, seq: number) => void;
@@ -45,12 +51,12 @@ export const useChatStore = create<ChatStore>()((set) => ({
     set((state) => ({
       pending: { ...state.pending, [chatId]: [...(state.pending[chatId] ?? []), message] },
     })),
-  setPendingStatus: (chatId, clientMsgId, status) =>
+  setPendingStatus: (chatId, clientMsgId, status, error) =>
     set((state) => ({
       pending: {
         ...state.pending,
         [chatId]: (state.pending[chatId] ?? []).map((message) =>
-          message.client_msg_id === clientMsgId ? { ...message, status } : message,
+          message.client_msg_id === clientMsgId ? { ...message, status, error } : message,
         ),
       },
     })),
