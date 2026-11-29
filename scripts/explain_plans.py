@@ -8,13 +8,19 @@ from sqlalchemy import event, text
 from app.db.base import SessionLocal, engine
 from app.repositories.attachment import attachment_repository
 from app.repositories.chat_member import chat_member_repository
+from app.repositories.friend_request import friend_request_repository
+from app.repositories.friendship import friendship_repository
 from app.repositories.message import message_repository
 from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
 from app.repositories.room_invitation import room_invitation_repository
+from app.repositories.user_ban import user_ban_repository
 
 USERS, ROOMS, BIG_MEMBERS, BIG_MESSAGES, PAGE, JOINED = 5000, 2000, 1000, 10500, 50, 10
 BIG_BANS, PROBE_INVITATIONS = 300, 40
+RING, RING_DIALOGS, PROBE_DIALOGS = 300, 25, 50
+RING_KINDS = ["friend"] * 16 + ["ban", "request", "request", "none"]
+PROBE_KINDS = ["friend"] * 40 + ["ban"] * 2 + ["request"] * 4 + ["none"] * 4
 UNSENT, KEYS, SECONDARY_MESSAGES = 200, 1000, 3
 TOUCHED = (
     "users",
@@ -25,10 +31,22 @@ TOUCHED = (
     "room_invitations",
     "messages",
     "attachments",
+    "friend_requests",
+    "friendships",
+    "user_bans",
+    "dm_pairs",
 )
 ANALYZE = "ANALYZE " + ", ".join(TOUCHED)
 LARGE_TABLES = {"messages", "attachments", "chat_members"}
 JOINS = {"Nested Loop", "Hash Join", "Merge Join"}
+INSERT_INVITATIONS = text(
+    "INSERT INTO room_invitations (chat_id, invitee_id, inviter_id) "
+    "SELECT c, :probe, :inviter FROM unnest(CAST(:chats AS int[])) AS c"
+)
+DIALOG_ROWS = (
+    "FROM unnest(CAST(:chat_ids AS int[]), CAST(:lows AS int[]), CAST(:highs AS int[]), "
+    "CAST(:kinds AS text[]), CAST(:flips AS bool[])) AS t(c, low, high, kind, flip)"
+)
 
 
 async def seed(db) -> tuple[int, list[int], list[int], int]:
@@ -136,17 +154,8 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
             "banned": user_ids[BIG_MEMBERS : BIG_MEMBERS + BIG_BANS],
         },
     )
-    await db.execute(
-        text(
-            "INSERT INTO room_invitations (chat_id, invitee_id, inviter_id) "
-            "SELECT c, :probe, :inviter FROM unnest(CAST(:chats AS int[])) AS c"
-        ),
-        {
-            "probe": probe,
-            "inviter": user_ids[0],
-            "chats": chat_ids[100 : 100 + PROBE_INVITATIONS],
-        },
-    )
+    await db.execute(INSERT_INVITATIONS, invitations(probe, user_ids, chat_ids))
+    await seed_dialogs(db, probe, user_ids)
     await db.execute(
         text(
             "INSERT INTO attachments "
@@ -170,6 +179,61 @@ async def seed(db) -> tuple[int, list[int], list[int], int]:
     )
     await db.execute(text(ANALYZE))
     return probe, chat_ids, user_ids, big
+
+
+def invitations(probe: int, user_ids: list[int], chat_ids: list[int]) -> dict[str, Any]:
+    return {
+        "probe": probe,
+        "inviter": user_ids[0],
+        "chats": chat_ids[100 : 100 + PROBE_INVITATIONS],
+    }
+
+
+async def seed_dialogs(db, probe: int, user_ids: list[int]) -> None:
+    pairs = [
+        *(
+            (user_ids[i], user_ids[(i + k) % RING])
+            for i in range(RING)
+            for k in range(1, RING_DIALOGS + 1)
+        ),
+        *((probe, user_ids[RING + j]) for j in range(PROBE_DIALOGS)),
+    ]
+    kinds = [*RING_KINDS * (RING * RING_DIALOGS // len(RING_KINDS)), *PROBE_KINDS]
+    chat_ids = list(
+        await db.scalars(
+            text("INSERT INTO chats (kind) SELECT 'dm' FROM generate_series(1, :n) RETURNING id"),
+            {"n": len(pairs)},
+        )
+    )
+    dialogs = {
+        "chat_ids": chat_ids,
+        "lows": [min(pair) for pair in pairs],
+        "highs": [max(pair) for pair in pairs],
+        "kinds": kinds,
+        "flips": [(n + n // 20) % 2 == 1 for n in range(len(pairs))],
+    }
+    for statement in (
+        "INSERT INTO chat_members (chat_id, user_id, role) "
+        "SELECT c, u, 'member' " + DIALOG_ROWS + ", LATERAL (VALUES (low), (high)) AS m(u)",
+        "INSERT INTO dm_pairs (user_low, user_high, chat_id) SELECT low, high, c " + DIALOG_ROWS,
+        "INSERT INTO friendships (user_low, user_high) SELECT low, high "
+        + DIALOG_ROWS
+        + " WHERE kind = 'friend'",
+        "INSERT INTO user_bans (banner_id, banned_id) "
+        "SELECT CASE WHEN flip THEN high ELSE low END, CASE WHEN flip THEN low ELSE high END "
+        + DIALOG_ROWS
+        + " WHERE kind = 'ban'",
+        "INSERT INTO friend_requests (sender_id, recipient_id, text) "
+        "SELECT CASE WHEN flip THEN high ELSE low END, CASE WHEN flip THEN low ELSE high END, 'hi' "
+        + DIALOG_ROWS
+        + " WHERE kind = 'request'",
+    ):
+        await db.execute(text(statement), dialogs)
+    await db.execute(
+        text("INSERT INTO user_bans (banner_id, banned_id) VALUES (:probe, :banned)"),
+        {"probe": probe, "banned": user_ids[0]},
+    )
+    await db.execute(text(ANALYZE))
 
 
 async def seed_secondary_rooms(db, chat_ids: list[int], user_ids: list[int]) -> None:
@@ -252,9 +316,11 @@ def violations(node: dict[str, Any], path: str = "", truncated: bool = False) ->
             estimated, actual = child["Plan Rows"], child["Actual Rows"]
             if child["Actual Loops"] == 0:
                 continue
-            if actual == 0 and estimated > 1 or actual > 0 and not (
-                actual / 10 <= estimated <= actual * 10
-            ):
+            overestimated = estimated > 1 if actual == 0 else estimated > actual * 10
+            underestimated = actual > 0 and estimated < actual / 10
+            # A merge join stops reading an input once the other is exhausted, so fewer rows
+            # than estimated is not a misestimate there.
+            if underestimated or overestimated and node["Node Type"] != "Merge Join":
                 found.append(
                     f"{name}/{child['Node Type']}: join input estimated {estimated} rows, "
                     f"actual {actual}"
@@ -292,6 +358,13 @@ async def run(workload: str, mixed: bool) -> bool:
             keys = [*sent_keys, *(uuid.uuid4() for _ in range(KEYS // 2))]
             unsent_id = await db.scalar(
                 text("SELECT id FROM attachments WHERE sent_at IS NULL LIMIT 1")
+            )
+            friend, banned, requested = (user_ids[RING + j] for j in (0, 40, 42))
+            dialog_id = await db.scalar(
+                text(
+                    "SELECT chat_id FROM dm_pairs WHERE user_low = :friend AND user_high = :probe"
+                ),
+                {"friend": friend, "probe": probe},
             )
             calls = {
                 "members of the 1,000-member room": lambda: chat_member_repository.list_members(
@@ -366,6 +439,35 @@ async def run(workload: str, mixed: bool) -> bool:
                 "chat ids of a member": lambda: chat_member_repository.chat_ids_for_user(
                     db, user_id=probe
                 ),
+                "frozen dialogs of a member": lambda: chat_member_repository.frozen_dialog_ids(
+                    db, user_id=probe
+                ),
+                "dialog partner": lambda: chat_member_repository.partner_id(
+                    db, chat_id=dialog_id, user_id=probe
+                ),
+                "messaging allowed of a pair": lambda: friendship_repository.messaging_allowed(
+                    db, user_a=probe, user_b=friend
+                ),
+                "friendship of a pair": lambda: friendship_repository.exists_pair(
+                    db, user_a=probe, user_b=friend
+                ),
+                "ban either way of a pair": lambda: user_ban_repository.exists_between(
+                    db, user_a=probe, user_b=banned
+                ),
+                "pending request of a pair": lambda: friend_request_repository.get_pair(
+                    db, user_a=probe, user_b=requested
+                ),
+                "friend requests of a user": lambda: friend_request_repository.list_for_user(
+                    db, user_id=probe
+                ),
+                "user bans of a user": lambda: user_ban_repository.list_for_banner(
+                    db, banner_id=probe
+                ),
+                "invitations from a banned user": lambda: (
+                    room_invitation_repository.delete_from_inviter(
+                        db, inviter_id=user_ids[0], invitee_id=probe
+                    )
+                ),
             }
             event.listen(engine.sync_engine, "before_cursor_execute", capture)
             for label, call in calls.items():
@@ -381,6 +483,7 @@ async def run(workload: str, mixed: bool) -> bool:
                 ),
                 {"chat_id": big, "user_id": probe},
             )
+            await db.execute(INSERT_INVITATIONS, invitations(probe, user_ids, chat_ids))
             connection = await db.connection()
             orphan = [c for c in captured if c[0] == "orphan key lookup"]
             print(f"orphan key lookup: {len(orphan)} statements for {len(keys)} keys")
