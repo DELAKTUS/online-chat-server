@@ -1,6 +1,7 @@
 import logging
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import func, select
 
 from app.models.attachment import Attachment
@@ -14,7 +15,10 @@ from app.models.room_ban import RoomBan
 from app.models.user import User
 from app.models.user_ban import UserBan
 from app.repositories.room import room_repository
+from app.repositories.user import user_repository
 from app.seed import seed
+from tests.test_api.test_room_membership import make_room
+from tests.test_api.test_users import delete_account
 
 NAMES = ["alice", "bob", "carol", "dave", "eve"]
 CHATS_URL = "/api/v1/chats/"
@@ -150,3 +154,60 @@ async def test_seed_logs_what_it_created(db, caplog):
     assert "Demo data created" in caplog.messages
     for name in NAMES:
         assert f"{name}@chat.test / demo-pass" in caplog.messages
+
+
+async def test_a_second_run_reports_the_data_present_and_writes_nothing(db, caplog):
+    await seed(db)
+    before = [await count(db, model) for model in (User, Message, FriendRequest, ChatMember)]
+    caplog.set_level(logging.INFO)
+    caplog.clear()
+
+    await seed(db)
+
+    assert [await count(db, model) for model in (User, Message, FriendRequest, ChatMember)] == (
+        before
+    )
+    assert "Demo data already present" in caplog.messages
+    assert "Demo data created" not in caplog.messages
+    for name in NAMES:
+        assert f"{name}@chat.test / demo-pass" in caplog.messages
+
+
+async def assert_refused(db, caplog, message: str, users_left: int) -> None:
+    with pytest.raises(SystemExit) as refusal:
+        await seed(db)
+
+    assert refusal.value.code == 1
+    assert message in caplog.messages
+    assert await count(db, User) == users_left
+    assert await count(db, Room) == (1 if "room" in message else 0)
+    assert await count(db, Message) == 0
+    assert await count(db, FriendRequest) == 0
+
+
+async def test_a_taken_username_rolls_everything_back_and_is_named(db, dave, caplog):
+    await assert_refused(db, caplog, "Demo data conflict: dave: Username already taken", 1)
+
+
+async def test_a_taken_email_rolls_everything_back_and_is_named(db, caplog):
+    await user_repository.create(
+        db, obj_in={"email": "carol@chat.test", "username": "zed", "password_hash": "x"}
+    )
+    await db.commit()
+
+    await assert_refused(db, caplog, "Demo data conflict: carol: Email already registered", 1)
+
+
+async def test_a_retired_username_is_a_conflict(db, signed_in_user, caplog):
+    _, http = await signed_in_user("eve")
+    assert (await delete_account(http, "correct-horse-battery")).status_code == 204
+
+    await assert_refused(db, caplog, "Demo data conflict: eve: Username already taken", 0)
+
+
+async def test_a_room_named_general_owned_by_someone_else_is_a_conflict(
+    db, bob, bob_client, caplog
+):
+    await make_room(bob_client, "general")
+
+    await assert_refused(db, caplog, "Demo data conflict: room general already exists", 1)
