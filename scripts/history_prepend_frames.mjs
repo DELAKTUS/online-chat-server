@@ -162,6 +162,7 @@ async function main() {
     }
     for (const r of shifted) console.log(`shifted ${r.url} max_dy ${r.max === Infinity ? "gone" : r.max} last_dy ${r.last === Infinity ? "gone" : r.last}`);
 
+    if (exceptions.length || consoleErrors.length || windowErrors.some((m) => !m.startsWith("ResizeObserver loop"))) return "page reported errors";
     if (measured.length < wanted) return `measured ${measured.length} of ${wanted} pages before the time cap`;
     if (shifted.length || lasting.length) return `${shifted.length} shifted and ${lasting.length} lasting pages`;
     return null;
