@@ -49,12 +49,16 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - ✓ Personal messages only between friends where neither side has banned the other — Phase 7
 - ✓ A personal dialog is a chat with exactly two fixed participants and the same message and attachment features as a room; it has no admins — Phase 7
 - ✓ Files and images in a personal chat are downloadable only by its two participants — Phase 7
+- ✓ "Delete account": the account is removed, rooms owned by the user are deleted with all their messages, files and images permanently, and membership in other rooms is removed; the user's remaining messages show "deleted user" — Phase 8
+- ✓ Up to 300 simultaneous users; a room may hold up to 1000 participants; a user may belong to an unlimited number of rooms (sizing: about 20 rooms and 50 contacts per user) — Phase 8
+- ✓ Membership, room bans, file access rights, message history and admin/owner permissions stay consistent — Phase 8
+- ✓ The project lives in a public GitHub repository, with a README giving run steps, ports and credentials — Phase 8
+- ✓ A documented command creates demo data (demo users, a public room with 10,000+ messages, a pending friend request); a plain start creates none — Phase 8
 
 ### Active
 
 **Accounts and authentication**
 
-- [ ] "Delete account": the account is removed, rooms owned by the user are deleted with all their messages, files and images permanently, and membership in other rooms is removed
 
 **Presence and sessions**
 
@@ -74,11 +78,9 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Capacity, performance, reliability**
 
-- [ ] Up to 300 simultaneous users; a room may hold up to 1000 participants; a user may belong to an unlimited number of rooms (sizing: about 20 rooms and 50 contacts per user)
 - [ ] A sent message reaches recipients within 3 seconds; presence updates propagate in under 2 seconds
 - [ ] The application stays usable in a room with at least 10,000 messages
 - [ ] Messages remain available for years
-- [ ] Membership, room bans, file access rights, message history and admin/owner permissions stay consistent
 
 **User interface**
 
@@ -96,7 +98,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Delivery**
 
-- [ ] The project lives in a public GitHub repository
 
 ### Out of Scope
 
@@ -172,6 +173,9 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | A friend request row exists only while it is pending; accept, decline, cancel and a ban delete it, and no request history is kept | One pending request per pair needs no status column, as for Phase 6 invitations | ✓ Good — Phase 7 |
 | The banned user is not told of a user ban: no ban event reaches them, and they see the same friendship removal and read-only notice as after an unfriend | Refused attempts show generic texts, so a ban reads the same as an unfriend | ✓ Good — Phase 7 |
 | A dialog counts toward the presence audience only while the pair are friends and neither has banned the other | After an unfriend or a ban each sees the other's presence only through a shared room; Phase 9 maps the same rule to Jabber subscriptions | ✓ Good — Phase 7 |
+| A deleted user's username stays in a registry table forever and cannot be registered again | Federated Jabber rosters, archives and mentions trust a username as an identity | ✓ Good — Phase 8 |
+| Demo data comes only from `python -m app.seed`; nothing is seeded on start | A public deployment must not ship known logins | ✓ Good — Phase 8 |
+| The capacity check runs in its own compose project on port 18080 and is removed with `down -v` | It must never touch a reviewer's data | ✓ Good — Phase 8 |
 
 ## Evolution
 
@@ -191,4 +195,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-29 after Phase 3*
+*Last updated: 2026-11-29 after Phase 8*

@@ -19,7 +19,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access (completed 2026-11-29)
 - [x] **Phase 6: Private Rooms and Moderation** - Invitations, room settings, admin roles, bans, room deletion and the Manage room dialog (completed 2026-11-29)
 - [x] **Phase 7: Friends, User Bans and Personal Dialogs** - Friend requests, contacts with presence, one-to-one dialogs, user-to-user bans (completed 2026-11-29)
-- [ ] **Phase 8: Account Deletion and Release Readiness** - Account deletion, public repo and README, demo data, capacity and consistency checks
+- [x] **Phase 8: Account Deletion and Release Readiness** - Account deletion, public repo and README, demo data, capacity and consistency checks (completed 2026-11-29)
 - [ ] **Phase 9: Jabber Client Access** - ejabberd container; Jabber login with web credentials, one-to-one chat, public rooms as MUC
 - [ ] **Phase 10: Federation, Load Test, Admin Screens and Bridge** - Two federated servers, 50+ client load test, site-admin dashboards, time-boxed web-to-Jabber bridge
 
@@ -378,7 +378,7 @@ Plans:
   3. A documented command or environment flag creates demo users, a public room with 10,000 or more messages and a pending friend request; a plain `docker compose up` creates none of it
   4. A capacity check with 300 connected users, a room of 1000 participants and users in about 20 rooms with 50 contacts each keeps message delivery within 3 seconds
   5. Concurrent membership, ban, admin and file actions leave every room consistent: no banned user stays a member, every room keeps its one owner, and no file is reachable by a non-member
-**Plans:** 10/12 plans executed
+**Plans:** 12/12 plans complete
 
 Plans:
 **Wave 1**
@@ -400,10 +400,10 @@ Plans:
 - [x] 08-10-PLAN.md — Wave 4: README, CI workflow, pre-push scrub
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 08-11-PLAN.md — Wave 5: Publication answers; merge to main, private repository, push, green CI (user-approved)
+- [x] 08-11-PLAN.md — Wave 5: Publication answers; merge to main, private repository, push, green CI (user-approved)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 08-12-PLAN.md — Wave 6: Clean-clone click-through; public switch after the second yes
+- [x] 08-12-PLAN.md — Wave 6: Clean-clone click-through; public switch after the second yes
 
 **UI hint**: yes
 
@@ -475,7 +475,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. Attachments | 14/14 | Complete    | 2026-11-29 |
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
-| 8. Account Deletion and Release Readiness | 10/12 | In Progress | - |
+| 8. Account Deletion and Release Readiness | 12/12 | Complete    | 2026-11-29 |
 | 9. Jabber Client Access | 7/10 | In Progress | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
 
