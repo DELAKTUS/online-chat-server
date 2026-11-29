@@ -142,7 +142,7 @@ Plans:
   3. Scrolling up loads older history as the user scrolls, and a room with 10,000 or more messages stays usable
   4. A new message scrolls the chat only when the user is already at the bottom; while the user reads older messages the chat never moves
   5. User sees when another participant of the open chat is typing
-**Plans:** 11/11 plans executed
+**Plans:** 11/12 plans executed
 
 Plans:
 **Wave 1**
@@ -169,6 +169,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [x] 03-11-PLAN.md — Wave 7: Reconnect re-read of the held range after the resync, with live edits and deletes kept
+- [ ] 03-12-PLAN.md — Wave 7: Gap G-03-2: older pages land with no row shift (virtuoso row sizes applied before paint), measured per frame on 10,500 messages
 **UI hint**: yes
 
 ### Phase 4: Presence and Unread Indicators
