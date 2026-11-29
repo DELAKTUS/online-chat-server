@@ -123,6 +123,35 @@ services:
       web:
         condition: service_started
 
+  loadtest-accounts:
+    build: ./backend
+    profiles: [loadtest]
+    command: ["python", "-m", "app.loadtest_accounts"]
+    environment:
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-}
+      LOADTEST_CLIENTS: ${LOADTEST_CLIENTS:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  loadtest:
+    build: ./xmpp/client
+    profiles: [loadtest]
+    entrypoint: ["python", "-m", "chat_xmpp.loadtest"]
+    environment:
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-loadtest-pass-1}
+      LOADTEST_CLIENTS: ${LOADTEST_CLIENTS:-50}
+    volumes:
+      - ejabberd-data:/xmpp-data:ro
+      - ejabberd-b-data:/xmpp-data-b:ro
+    depends_on:
+      ejabberd:
+        condition: service_healthy
+      ejabberd-b:
+        condition: service_healthy
+      loadtest-accounts:
+        condition: service_completed_successfully
+
 volumes:
   db-data:
   uploads:
