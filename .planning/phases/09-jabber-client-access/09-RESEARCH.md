@@ -775,15 +775,18 @@ c.connect("a.chat.test", 5222)
 | A10 | `httpx.MockTransport` available in httpx 0.29.0 | Standard Stack | Use `unittest.mock.patch` on `XmppClient.call` instead |
 | A11 | Reviewer Jabber clients (Gajim, Profanity) accept a self-signed cert for `a.chat.test` when connecting to `localhost:5222` | D-33 | README steps need adjusting; UAT item covers it |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Where the D-36 switch lives (entrypoint mapping vs module option).**
    - What we know: env macros override file macros (S12); a module cannot be dropped by a boolean macro alone.
    - Recommendation: entrypoint maps one env var to `EJABBERD_MACRO_ROSTER_ACCESS`, `EJABBERD_MACRO_ALLOW_LOCAL_STRANGERS` and a module `enabled` option; probe in Wave 0 of the plan.
+   RESOLVED: entrypoint mapping plus a module option (plan 04). Task 1 gives `mod_local_friends_only` an `enabled` option fed by the `LOCAL_FRIENDS_ONLY` macro; Task 2 makes `entrypoint.sh` map `XMPP_LOCAL_FRIENDS_ONLY` (compose default `true`) to `EJABBERD_MACRO_LOCAL_FRIENDS_ONLY`, `EJABBERD_MACRO_ALLOW_LOCAL_STRANGERS` and `EJABBERD_MACRO_ROSTER_ACCESS`, and refuse any value but `true` or `false`. Instead of a Wave 0 probe, plan 04 runs the smoke once with the switch off and records that a stranger check fails (K020).
 2. **Reconcile cost at scale.**
    - What we know: two `process_rosteritems` calls cover all rosters; rooms need one call plus per-room `get_room_options`/`get_room_affiliations`.
    - Recommendation: fine for demo scale and PERF-03 sizing; batch per room only when the diff says so.
+   RESOLVED: accepted at the planned batching (plan 09, threat T-09-41, low). Each pass makes two `process_rosteritems` listings, one `muc_online_rooms` call, one room-ban query and, per public room, one `get_room_options` and one `get_room_affiliations` read; public rooms are paged 500 at a time, and writes happen only for differences.
 3. **Typing-notification refusal noise.** The module bounces `policy-violation` for every refused non-error message, chat states included. Acceptable per D-20; clients may show repeated errors while a stranger types. No action unless UAT objects.
+   RESOLVED: kept as D-20 decides (plan 04, threat T-09-22, accepted): one `policy-violation` error per refused chat or normal message, chat states included. No plan changes this behaviour; UAT may raise it as a new issue.
 
 ## Environment Availability
 
