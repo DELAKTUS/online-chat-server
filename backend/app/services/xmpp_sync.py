@@ -27,17 +27,34 @@ class XmppSyncService:
         }
 
     async def reconcile_rosters(self, db: AsyncSession) -> None:
+        both = await self.local_roster_pairs("both")
+        present = await self.local_roster_pairs("any")
         allowed: set[tuple[str, str]] = set()
         for first, second in await policy.messaging_username_pairs(db):
             allowed |= {(first, second), (second, first)}
-        both = await self.local_roster_pairs("both")
-        present = await self.local_roster_pairs("any")
-        for user, contact in allowed - both:
-            await xmpp_client.add_roster_item(user, contact)
         for user, contact in present - allowed:
             await xmpp_client.delete_roster_item(user, contact)
+        for user, contact in allowed - both:
+            await xmpp_client.add_roster_item(user, contact)
 
     async def reconcile_rooms(self, db: AsyncSession) -> None:
+        room_jid = re.compile(rf"room-(\d+)@{re.escape(xmpp_client.muc_domain)}")
+        mirrored = {
+            int(match[1])
+            for jid in await xmpp_client.online_rooms() or []
+            if (match := room_jid.fullmatch(jid))
+        }
+        suffix = f"@{xmpp_client.domain}"
+        live: dict[int, tuple[dict[str, str], set[str]]] = {}
+        for chat_id in mirrored:
+            live[chat_id] = (
+                await xmpp_client.room_options(chat_id),
+                {
+                    entry["jid"].removesuffix(suffix)
+                    for entry in await xmpp_client.room_affiliations(chat_id)
+                    if entry["affiliation"] == "outcast" and entry["jid"].endswith(suffix)
+                },
+            )
         desired: dict[int, Room] = {}
         while True:
             page = await room_repository.list_public(
@@ -47,27 +64,15 @@ class XmppSyncService:
             if len(page) < ROOM_PAGE_SIZE:
                 break
         banned = await room_ban_repository.banned_usernames_by_room(db, chat_ids=list(desired))
-        room_jid = re.compile(rf"room-(\d+)@{re.escape(xmpp_client.muc_domain)}")
-        mirrored = {
-            int(match[1])
-            for jid in await xmpp_client.online_rooms() or []
-            if (match := room_jid.fullmatch(jid))
-        }
         for chat_id in mirrored - desired.keys():
             await xmpp_client.destroy_room(chat_id)
-        suffix = f"@{xmpp_client.domain}"
         for chat_id, room in desired.items():
             outcasts: set[str] = set()
             if chat_id in mirrored:
-                options = await xmpp_client.room_options(chat_id)
+                options, outcasts = live[chat_id]
                 for option, value in (("title", room.name), ("description", room.description)):
                     if options[option] != value:
                         await xmpp_client.set_room_option(chat_id, option, value)
-                outcasts = {
-                    entry["jid"].removesuffix(suffix)
-                    for entry in await xmpp_client.room_affiliations(chat_id)
-                    if entry["affiliation"] == "outcast" and entry["jid"].endswith(suffix)
-                }
             else:
                 await xmpp_client.create_room(
                     chat_id, title=room.name, description=room.description

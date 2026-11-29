@@ -109,6 +109,44 @@ async def test_rosters_already_correct_cause_no_write(db, user, bob, xmpp_calls,
     assert write_calls(xmpp_calls) == []
 
 
+async def test_a_pair_banned_while_ejabberd_is_read_is_not_added_back(
+    db, user, bob, xmpp_calls, roster
+):
+    await befriend(db, user, bob)
+    answer = xmpp_calls.side_effect
+
+    async def ban_during_read(command: str, args: dict[str, object]):
+        if command == "process_rosteritems" and args["subs"] == "any":
+            await ban(db, bob, user)
+        return await answer(command, args)
+
+    xmpp_calls.side_effect = ban_during_read
+
+    await xmpp_sync.reconcile_rosters(db)
+
+    assert write_calls(xmpp_calls) == []
+
+
+async def test_stale_roster_items_are_deleted_before_a_failing_add_aborts_the_pass(
+    db, user, bob, dave, xmpp_calls, roster
+):
+    await befriend(db, user, bob)
+    roster["any"] = [roster_item(jid(user.username), jid(dave.username))]
+    answer = xmpp_calls.side_effect
+
+    async def add_fails(command: str, args: dict[str, object]):
+        if command == "add_rosteritem":
+            raise XmppUnavailable("down")
+        return await answer(command, args)
+
+    xmpp_calls.side_effect = add_fails
+
+    with pytest.raises(XmppUnavailable):
+        await xmpp_sync.reconcile_rosters(db)
+
+    assert roster_call("delete_rosteritem", user.username, dave.username) in write_calls(xmpp_calls)
+
+
 async def test_an_unreachable_ejabberd_propagates_out_of_the_roster_pass(db, xmpp_calls):
     xmpp_calls.side_effect = XmppUnavailable("down")
 
@@ -221,16 +259,17 @@ async def test_rooms_are_created_for_public_rooms_and_destroyed_when_none_is_lef
     lobby = await make_room(db, user, "lobby", "hi")
     hall = await make_room(db, user, "hall")
     private = await make_room(db, user, "secret", visibility="private")
-    muc["rooms"] = [muc_jid(hall), muc_jid(9), "lounge@conference.a.chat.test"]
+    muc["rooms"] = [muc_jid(hall), muc_jid(99999), "lounge@conference.a.chat.test"]
     muc["options"][f"room-{hall}"] = room_options("hall", "")
+    muc["options"]["room-99999"] = room_options("gone", "")
 
     await xmpp_sync.reconcile_rooms(db)
 
     writes = write_calls(xmpp_calls)
     assert len(writes) == 2
     assert create_room_call(lobby, "lobby", "hi") in writes
-    assert room_call("destroy_room", 9) in writes
-    assert all(f"room-{private}" not in str(c) and "lounge" not in str(c) for c in writes)
+    assert room_call("destroy_room", 99999) in writes
+    assert all(c.args[1]["room"] != f"room-{private}" and "lounge" not in str(c) for c in writes)
 
 
 async def test_a_differing_title_or_description_is_set_and_matching_options_make_no_call(
@@ -282,6 +321,27 @@ async def test_outcasts_become_exactly_the_banned_users_of_the_local_domain(
     assert len(writes) == 2
     assert set_affiliation_call(hall, bob.username, "outcast") in writes
     assert set_affiliation_call(hall, carol.username, "none") in writes
+
+
+async def test_an_outcast_set_while_the_database_is_read_is_not_reset(
+    db, user, bob, xmpp_calls, muc
+):
+    hall = await make_room(db, user, "hall")
+    muc["rooms"] = [muc_jid(hall)]
+    muc["options"][f"room-{hall}"] = room_options("hall", "")
+    answer = xmpp_calls.side_effect
+
+    async def ban_during_read(command: str, args: dict[str, object]):
+        if command == "get_room_affiliations":
+            await ban_from_room(db, hall, bob, user)
+            return [outcast_entry(bob.username)]
+        return await answer(command, args)
+
+    xmpp_calls.side_effect = ban_during_read
+
+    await xmpp_sync.reconcile_rooms(db)
+
+    assert write_calls(xmpp_calls) == []
 
 
 async def test_a_created_room_gets_its_banned_users_as_outcasts_after_the_create(
