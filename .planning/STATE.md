@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 09
 current_phase_name: Jabber Client Access
 status: executing
-stopped_at: Completed 09-05-PLAN.md
-last_updated: "2026-11-29T12:13:23.398Z"
+stopped_at: Completed 09-06-PLAN.md
+last_updated: "2026-11-29T12:23:38.481Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 09 execution started
-state_head: 18f47171770b1868312a8b141d132dac15e53f55
+state_head: df07477f0fae037d6744cdfeecabad7c15aac7f5
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 118
-  completed_plans: 111
+  completed_plans: 114
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 09 (Jabber Client Access) — EXECUTING
-Plan: 6 of 10
+Plan: 7 of 10
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 09 execution started
 
@@ -171,6 +171,7 @@ Progress: [██████░░░░] 60%
 | Phase 09 P03 | 3 min | 3 tasks | 7 files |
 | Phase 09 P04 | 9 min | 2 tasks | 7 files |
 | Phase 09 P05 | 8min | 3 tasks | 9 files |
+| Phase 09 P06 | 9 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -325,6 +326,7 @@ Recent decisions affecting current work:
 - [Phase 09]: Plan 09-04: mod_local_friends_only asks only the ejabberd roster; XMPP_LOCAL_FRIENDS_ONLY switches roster lock, mod_block_strangers local rule and the filter together
 - [Phase 09]: 09-05: full ejabberd admin command set in one XmppClient; only the Phase 8 capacity run container sets XMPP_API_ENABLED=false
 - [Phase 09]: 09-05: smoke reads rosters from slixmpp client_roster, get_roster() answers an empty versioned result after login
+- [Phase 09]: Ban deletes the Jabber roster pair on every ban, friends or not; unban makes no ejabberd call
 
 ### Pending Todos
 
@@ -363,6 +365,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T12:13:23.042Z
-Stopped at: Completed 09-05-PLAN.md
+Last session: 2026-11-29T12:23:38.036Z
+Stopped at: Completed 09-06-PLAN.md
 Resume file: None
