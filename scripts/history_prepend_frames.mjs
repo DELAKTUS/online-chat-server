@@ -9,6 +9,10 @@ const SAMPLER = "window.__errs = [];\naddEventListener(\"error\", (e) => window.
 
 const [chatUrl, email, password, scenario, pagesArg] = process.argv.slice(2);
 const wanted = Number(pagesArg);
+if (!chatUrl || !email || !password || !["idle-js", "wheel-burst"].includes(scenario) || !Number.isInteger(wanted) || wanted < 1) {
+  console.log("usage: history_prepend_frames.mjs <chat-url> <email> <password> <idle-js|wheel-burst> <pages>");
+  process.exit(2);
+}
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 class CouldNotMeasure extends Error {}
