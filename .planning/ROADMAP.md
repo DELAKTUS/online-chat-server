@@ -378,7 +378,7 @@ Plans:
   3. A documented command or environment flag creates demo users, a public room with 10,000 or more messages and a pending friend request; a plain `docker compose up` creates none of it
   4. A capacity check with 300 connected users, a room of 1000 participants and users in about 20 rooms with 50 contacts each keeps message delivery within 3 seconds
   5. Concurrent membership, ban, admin and file actions leave every room consistent: no banned user stays a member, every room keeps its one owner, and no file is reachable by a non-member
-**Plans:** 9/12 plans executed
+**Plans:** 10/12 plans executed
 
 Plans:
 **Wave 1**
@@ -397,7 +397,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 08-09-PLAN.md — Wave 4: user.deleted handler relabels and drops the user in every cache
-- [ ] 08-10-PLAN.md — Wave 4: README, CI workflow, pre-push scrub
+- [x] 08-10-PLAN.md — Wave 4: README, CI workflow, pre-push scrub
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 08-11-PLAN.md — Wave 5: Publication answers; merge to main, private repository, push, green CI (user-approved)
@@ -475,7 +475,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. Attachments | 14/14 | Complete    | 2026-11-29 |
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
-| 8. Account Deletion and Release Readiness | 9/12 | In Progress | - |
+| 8. Account Deletion and Release Readiness | 10/12 | In Progress | - |
 | 9. Jabber Client Access | 0/TBD | Not started | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
 
