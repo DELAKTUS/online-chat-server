@@ -48,12 +48,12 @@ coverage:
     rationale: "Replay scripts print logs without an exit code; conditions were read from output, no automated gate"
 duration: 18min
 completed: 2026-11-29
-status: halted
+status: complete
 ---
 
 # Phase 3 Plan 12: Older-page landing row shift (G-03-2) Summary
 
-**One-prop fix (skipAnimationFrameInResizeObserver) plus a committed per-frame Chrome check; the shift drops from 100% of pages (40% lasting) to about 1% of pages under host load, not to zero, so G-03-2 is NOT closed.**
+**One-prop fix (skipAnimationFrameInResizeObserver) plus a committed per-frame Chrome check; the shift drops from 100% of pages (40% lasting) to about 1% of pages under host load, not to zero. The user accepted that residual on 2026-11-29, so G-03-2 is closed with a known limit.**
 
 ## Performance
 
@@ -107,6 +107,8 @@ Re-run trigger (unchanged from the plan): whoever changes the Virtuoso props in 
 - **Test 3 (test3-g032.js, seqs 52, 54, 56 above a view at seq 90, then 58 and 60 at bottom):** passes. Ref y min 433, max 433, final 433, baseline 433 for each delete; DOM seq list after deletes lacks 52, 54, 56; both at-bottom deletes gap 0, pill 0.
 
 ## Decisions Made
+
+**User decision, 2026-11-29: accept the residual.** After the fix, under host load 9 to 12 a row still stays shifted 42 px on about 1 in 80 wheel-scrolled pages (5 of 429; 0 of 60 script-scrolled), because react-virtuoso drops its correction when it arrives more than 50 ms after the last scroll. The exit-0 gates of Task 2 are waived for that residual and the plan is recorded as complete. A fix that does not depend on the 50 ms window is deferred to ROADMAP backlog 999.1.
 
 None beyond the plan. The plan's stop rule applied: Task 2 gates failed, so nothing outside MessageList.tsx was changed and G-03-2 is not marked closed.
 

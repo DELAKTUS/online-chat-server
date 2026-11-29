@@ -142,7 +142,7 @@ Plans:
   3. Scrolling up loads older history as the user scrolls, and a room with 10,000 or more messages stays usable
   4. A new message scrolls the chat only when the user is already at the bottom; while the user reads older messages the chat never moves
   5. User sees when another participant of the open chat is typing
-**Plans:** 11/12 plans executed
+**Plans:** 12/12 plans executed
 
 Plans:
 **Wave 1**
@@ -169,7 +169,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [x] 03-11-PLAN.md — Wave 7: Reconnect re-read of the held range after the resync, with live edits and deletes kept
-- [ ] 03-12-PLAN.md — Wave 7: Gap G-03-2: older pages land with no row shift (virtuoso row sizes applied before paint), measured per frame on 10,500 messages
+- [x] 03-12-PLAN.md — Wave 7: Gap G-03-2: older pages land with no row shift (virtuoso row sizes applied before paint), measured per frame on 10,500 messages
 **UI hint**: yes
 
 ### Phase 4: Presence and Unread Indicators
@@ -470,7 +470,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | Complete    | 2026-11-29 |
 | 2. Realtime Room Chat | 18/18 | In Progress | - |
-| 3. Message Actions and History | 11/11 | In Progress | - |
+| 3. Message Actions and History | 12/12 | In Progress | - |
 | 4. Presence and Unread Indicators | 9/9 | Complete    | 2026-11-29 |
 | 5. Attachments | 14/14 | Complete    | 2026-11-29 |
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
@@ -478,3 +478,13 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 8. Account Deletion and Release Readiness | 3/12 | In Progress | - |
 | 9. Jabber Client Access | 0/TBD | Not started | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
+
+## Backlog
+
+### Phase 999.1: Follow-up — Phase 03 deferred UAT follow-up: Test 2 (BACKLOG)
+
+**Goal:** Resolve the UAT checkpoint deferred during Phase 03 verification
+**Source phase:** 03
+**Deferred at:** 2026-11-29 during /gsd-execute-phase 3 --gaps-only
+**Follow-ups:**
+- [ ] Test 2: older history pages land with no row shift in every case. After plan 03-12, under host load 9 to 12 a row still stays shifted 42 px on about 1 in 80 wheel-scrolled pages (5 of 429; 0 of 60 script-scrolled), because react-virtuoso drops its correction when it arrives more than 50 ms after the last scroll. Remove the dependence on that window, for example with an anchor restore after the page lands, and prove it with scripts/history_prepend_frames.mjs under load (deferred 2026-11-29)
