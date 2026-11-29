@@ -107,6 +107,25 @@ class AuthService:
         if user is None or not password_ok:
             raise HTTPException(status_code=401, detail="Invalid email or password")
         self.login_limiter.clear(key)
+        token = await self.issue_session(
+            db,
+            user_id=user.id,
+            user_agent=user_agent,
+            ip=ip,
+            keep_signed_in=obj_in.keep_signed_in,
+        )
+        await db.commit()
+        return user, token
+
+    async def issue_session(
+        self,
+        db: AsyncSession,
+        *,
+        user_id: int,
+        user_agent: str | None,
+        ip: str | None,
+        keep_signed_in: bool,
+    ) -> str:
         token, digest = new_token()
         parsed = parse(user_agent or "")
         if parsed.user_agent is None:
@@ -117,22 +136,21 @@ class AuthService:
                 label += f" on {parsed.os.family}"
         lifetime = (
             timedelta(days=settings.SESSION_REMEMBER_DAYS)
-            if obj_in.keep_signed_in
+            if keep_signed_in
             else timedelta(hours=settings.SESSION_SHORT_HOURS)
         )
-        await user_session_repository.delete_expired_by_user(db, user_id=user.id)
+        await user_session_repository.delete_expired_by_user(db, user_id=user_id)
         await user_session_repository.create(
             db,
             obj_in={
-                "user_id": user.id,
+                "user_id": user_id,
                 "token_hash": digest,
                 "client_label": label[:100],
                 "ip": ip,
                 "expires_at": func.now() + lifetime,
             },
         )
-        await db.commit()
-        return user, token
+        return token
 
     async def request_password_reset(
         self,
