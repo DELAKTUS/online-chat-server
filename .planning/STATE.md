@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Friends, User Bans and Personal Dialogs
 status: executing
-stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-11-29T00:01:01.430Z"
+stopped_at: Completed 07-03-PLAN.md
+last_updated: "2026-11-29T00:04:54.214Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 07 execution started
-state_head: ea1bb92876e66f15009f4ed15cc1a3f70355e6dd
+state_head: 7b958fd93bcb0f15eabd7d59336ebee99828ffa3
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 95
-  completed_plans: 82
+  completed_plans: 83
   percent: 10
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 07 (Friends, User Bans and Personal Dialogs) — EXECUTING
-Plan: 3 of 15
+Plan: 4 of 15
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 07 execution started
 
@@ -138,6 +138,7 @@ Progress: [█░░░░░░░░░] 10%
 | Phase 06 P13 | 3 min | 2 tasks | 3 files |
 | Phase 07 P01 | 3 min | 3 tasks | 13 files |
 | Phase 07 P02 | 5 min | 2 tasks | 13 files |
+| Phase 07 P03 | 4 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -251,6 +252,7 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-14: keep the history LATERAL change (old SQL fails mixed workload); revert orphan-key batching and unread ORDER BY (old SQL passes both workloads)
 - [Phase 06]: Room delete unlinks blobs in the after-commit closure after revocations; a failed unlink is logged per blob and the startup sweep removes leftovers
 - [Phase 07]: 07-02: pair lock and send refusals live in FriendRequestService.send, not send_write_step; both ban directions share one 403 text
+- [Phase 07]: Accept answers 204; ban check runs before the claim; dialog created only through accept_write_step
 
 ### Pending Todos
 
@@ -281,6 +283,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T00:01:01.128Z
-Stopped at: Completed 07-02-PLAN.md
+Last session: 2026-11-29T00:04:53.924Z
+Stopped at: Completed 07-03-PLAN.md
 Resume file: None
