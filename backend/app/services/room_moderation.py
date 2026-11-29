@@ -13,6 +13,7 @@ from app.repositories.room_ban import room_ban_repository
 from app.repositories.user import user_repository
 from app.schemas.events import MemberUpdated
 from app.schemas.member import Member, MemberRole, MembershipCause
+from app.services.xmpp_client import xmpp_client
 
 
 class RoomModerationService:
@@ -44,13 +45,20 @@ class RoomModerationService:
         return bans, await room_ban_repository.count_by_room(db, chat_id=chat_id)
 
     async def unban(self, db: AsyncSession, *, chat_id: int, target_id: int, actor: User) -> None:
-        if await room_repository.get_for_update(db, chat_id=chat_id) is None:
+        room = await room_repository.get_for_update(db, chat_id=chat_id)
+        if room is None:
             raise HTTPException(status_code=404, detail="Room not found")
         if not await policy.is_room_admin(db, chat_id=chat_id, user_id=actor.id):
             raise HTTPException(status_code=403, detail="Only room admins can do this")
         if await room_ban_repository.remove(db, id=(chat_id, target_id)) is None:
             raise HTTPException(status_code=404, detail="This user is not banned from this room")
+        target = await user_repository.get(db, target_id)
+        assert target is not None
+        username = target.username
+        public = room.visibility == "public"
         await db.commit()
+        if public:
+            await run_after_commit(lambda: xmpp_client.set_affiliation(chat_id, username, "none"))
 
     async def remove_member(
         self,
@@ -61,7 +69,7 @@ class RoomModerationService:
         cause: MembershipCause,
         actor: User,
     ) -> None:
-        room, _, membership = await self._locked_target(
+        room, username, membership = await self._locked_target(
             db, chat_id=chat_id, target_id=target_id, actor=actor
         )
         refusal = policy.removal_refusal(
@@ -73,8 +81,13 @@ class RoomModerationService:
         await room_ban_repository.create(
             db, obj_in={"chat_id": chat_id, "user_id": target_id, "banned_by": actor.id}
         )
+        public = room.visibility == "public"
         await db.commit()
         await run_after_commit(lambda: hub.revoke_membership(target_id, chat_id, cause))
+        if public:
+            await run_after_commit(
+                lambda: xmpp_client.set_affiliation(chat_id, username, "outcast")
+            )
 
     async def change_role(
         self, db: AsyncSession, *, chat_id: int, target_id: int, role: MemberRole, actor: User

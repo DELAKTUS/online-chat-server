@@ -530,6 +530,62 @@ async def rooms(web: Browser) -> None:
         listing,
     )
 
+    expect(
+        "muc: b joins the web room",
+        b_web.call("POST", f"/api/v1/rooms/{chat_id}/join"),
+        201,
+    )
+    a.messages.clear()
+    b.messages.clear()
+    b.client.plugin["xep_0045"].invite(JID(room), a_bare, "come in")
+    rejected = await b.wait(
+        lambda s: (
+            isinstance(s, Message) and s["from"].bare == room and s["type"] == "error"
+        ),
+        5,
+    )
+    require(
+        "muc: an occupant's invitation is refused with not-allowed",
+        rejected is not None and "not-allowed" in str(rejected["error"]),
+        rejected,
+    )
+    leaked = await a.wait(
+        lambda s: isinstance(s, Message) and s["from"].bare == room,
+        NEGATIVE_WAIT_SECONDS,
+    )
+    require("muc: the invitation never reaches the invitee", leaked is None, leaked)
+
+    b_id = json.loads(
+        expect("muc: b profile", b_web.call("GET", "/api/v1/users/me"), 200)[2]
+    )["id"]
+    expect(
+        "muc: a bans b from the web room",
+        web.call("DELETE", f"/api/v1/rooms/{chat_id}/members/{b_id}?cause=banned"),
+        204,
+    )
+    removed = await b.wait(
+        lambda s: (
+            isinstance(s, Presence)
+            and s["from"].full == f"{room}/{STRANGER}"
+            and s["type"] == "unavailable"
+        ),
+        5,
+    )
+    require("muc: b is removed from the MUC at once", removed is not None, None)
+    b.presences.clear()
+    b.client.plugin["xep_0045"].join_muc(JID(room), STRANGER)
+    barred = await b.wait(
+        lambda s: (
+            isinstance(s, Presence) and s["from"].bare == room and s["type"] == "error"
+        ),
+        5,
+    )
+    require(
+        "muc: b's rejoin is refused",
+        barred is not None and "forbidden" in str(barred["error"]),
+        barred,
+    )
+
     await a.close()
     await b.close()
 
