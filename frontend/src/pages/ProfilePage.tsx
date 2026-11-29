@@ -122,7 +122,7 @@ export default function ProfilePage() {
         title="Delete your account?"
         action="Delete account"
         onConfirm={() => remove.mutate()}
-        pending={remove.isPending || !ownedRooms.isSuccess}
+        pending={remove.isPending || !ownedRooms.isSuccess || ownedRooms.isFetching}
         error={
           remove.isError
             ? errorMessage(remove.error)

@@ -187,6 +187,22 @@ describe("ProfilePage delete account", () => {
     ).toBe(true);
   });
 
+  it("keeps confirm disabled while a reopened dialog refetches the owned rooms", async () => {
+    respond([], () => new Response(null, { status: 204 }));
+    const first = await openDialog();
+    fireEvent.click(within(first).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete your account?" });
+
+    expect(
+      (within(dialog).getByRole("button", { name: "Delete account" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
   it("keeps the dialog open and shows the server message on 403", async () => {
     respond([], () => jsonResponse({ detail: "Current password is incorrect" }, 403));
     const dialog = await openDialog();
