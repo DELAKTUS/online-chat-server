@@ -2,10 +2,18 @@ import logging
 
 from sqlalchemy import func, select
 
+from app.models.chat import Chat
+from app.models.chat_member import ChatMember
+from app.models.dm_pair import DmPair
 from app.models.friend_request import FriendRequest
+from app.models.friendship import Friendship
 from app.realtime.hub import hub
+from app.repositories.chat_member import chat_member_repository
+from app.repositories.dm_pair import dm_pair_repository
 from app.repositories.friendship import friendship_repository
 from app.repositories.user_ban import user_ban_repository
+from tests.test_api.test_messages import MESSAGES_URL, payload
+from tests.test_api.test_presence import send_activity
 from tests.test_api.test_room_invitations import assert_nothing_pending
 from tests.test_api.test_room_membership import next_event, open_socket
 from tests.test_repositories.test_friendship import ordered
@@ -302,3 +310,151 @@ async def test_a_send_takes_the_pair_lock_before_it_writes(
     await signed_in_client.post(REQUESTS_URL, json={"username": "bob"})
 
     assert taken == [(user.id, bob.id, 0)]
+
+
+def accept_url(request_id: int) -> str:
+    return f"{request_url(request_id)}/accept"
+
+
+async def row_count(db, model) -> int:
+    return await db.scalar(select(func.count()).select_from(model))
+
+
+async def dialog_id(db, a, b) -> int:
+    pair = await dm_pair_repository.get(db, (min(a.id, b.id), max(a.id, b.id)))
+    return pair.chat_id
+
+
+async def befriend(db, sender_client, recipient_client, sender, recipient) -> int:
+    request_id = await send_request(sender_client, recipient.username)
+    assert (await recipient_client.post(accept_url(request_id))).status_code == 204
+    return await dialog_id(db, sender, recipient)
+
+
+async def events_by_type(socket, count: int) -> dict[str, dict]:
+    events = [await next_event(socket) for _ in range(count)]
+    return {event["type"]: event for event in events}
+
+
+async def test_the_recipient_accepts_and_both_users_get_the_friendship_and_the_dialog(
+    db, user, bob, carol, signed_in_client, bob_client, carol_client, ws_connect
+):
+    request_id = await send_request(signed_in_client, "bob")
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    carol_socket = await open_socket(ws_connect, carol_client)
+    await send_activity(bob_socket)
+    assert (await next_event(bob_socket))["type"] == "presence.changed"
+
+    response = await bob_client.post(accept_url(request_id))
+
+    assert response.status_code == 204
+    chat_id = await dialog_id(db, user, bob)
+    assert await request_count(db) == 0
+    assert await row_count(db, Friendship) == 1
+    assert await row_count(db, DmPair) == 1
+    assert await db.scalar(select(Chat.kind).where(Chat.id == chat_id)) == "dm"
+    members = list(await db.execute(select(ChatMember.user_id, ChatMember.role)))
+    assert sorted(members) == sorted([(user.id, "member"), (bob.id, "member")])
+    deleted = {"type": "friend_request.deleted", "friend_request": {"id": request_id}}
+    alice_events = await events_by_type(alice_socket, 2)
+    bob_events = await events_by_type(bob_socket, 2)
+    assert alice_events["friend_request.deleted"] == deleted
+    assert bob_events["friend_request.deleted"] == deleted
+    assert alice_events["friendship.created"] == {
+        "type": "friendship.created",
+        "friendship": {
+            "chat_id": chat_id,
+            "partner": {"id": bob.id, "username": "bob", "status": "online"},
+        },
+    }
+    assert bob_events["friendship.created"] == {
+        "type": "friendship.created",
+        "friendship": {
+            "chat_id": chat_id,
+            "partner": {"id": user.id, "username": "alice", "status": "offline"},
+        },
+    }
+    await assert_nothing_pending(carol_socket, carol.id)
+    posted = await signed_in_client.post(MESSAGES_URL.format(chat_id=chat_id), json=payload("hi"))
+    assert posted.status_code == 201
+    assert (await next_event(bob_socket))["message"]["text"] == "hi"
+    for socket in (alice_socket, bob_socket, carol_socket):
+        await socket.disconnect()
+
+
+async def test_accept_by_anyone_but_the_recipient_or_twice_or_unknown_answers_404(
+    db, user, bob, carol, signed_in_client, bob_client, carol_client
+):
+    request_id = await send_request(signed_in_client, "bob")
+
+    for client in (carol_client, signed_in_client):
+        response = await client.post(accept_url(request_id))
+        assert response.status_code == 404
+        assert response.json() == {"detail": "This friend request no longer exists"}
+    assert await request_count(db) == 1
+    assert await row_count(db, Friendship) == 0
+    assert (await bob_client.post(accept_url(request_id))).status_code == 204
+    for url in (accept_url(request_id), accept_url(999999)):
+        response = await bob_client.post(url)
+        assert response.status_code == 404
+        assert response.json() == {"detail": "This friend request no longer exists"}
+    assert await row_count(db, DmPair) == 1
+
+
+async def test_a_failing_publish_on_accept_is_logged_and_the_friendship_stays(
+    db, user, bob, signed_in_client, bob_client, monkeypatch, caplog
+):
+    request_id = await send_request(signed_in_client, "bob")
+
+    def broken(*args) -> None:
+        raise RuntimeError("hub down")
+
+    monkeypatch.setattr(hub, "publish", broken)
+
+    with caplog.at_level(logging.WARNING):
+        response = await bob_client.post(accept_url(request_id))
+
+    assert response.status_code == 204
+    assert "Post-commit step failed" in caplog.text
+    assert await row_count(db, Friendship) == 1
+    assert await row_count(db, DmPair) == 1
+
+
+async def test_befriending_again_reuses_the_dialog_with_its_history_and_members(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+    posted = await signed_in_client.post(
+        MESSAGES_URL.format(chat_id=chat_id), json=payload("first")
+    )
+    assert posted.status_code == 201
+    await friendship_repository.remove(db, id=(min(user.id, bob.id), max(user.id, bob.id)))
+    await db.commit()
+
+    assert await befriend(db, signed_in_client, bob_client, user, bob) == chat_id
+
+    history = await bob_client.get(MESSAGES_URL.format(chat_id=chat_id))
+    assert [item["text"] for item in history.json()["items"]] == ["first"]
+    assert sorted(await chat_member_repository.user_ids(db, chat_id=chat_id)) == sorted(
+        [user.id, bob.id]
+    )
+    assert await row_count(db, DmPair) == 1
+    assert await row_count(db, Friendship) == 1
+
+
+async def test_accept_under_a_ban_answers_403_and_writes_nothing(
+    db, user, bob, signed_in_client, bob_client
+):
+    request_id = await send_request(signed_in_client, "bob")
+    await user_ban_repository.create(db, obj_in={"banner_id": bob.id, "banned_id": user.id})
+    await db.commit()
+
+    response = await bob_client.post(accept_url(request_id))
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "You cannot accept this friend request"}
+    assert await request_count(db) == 1
+    assert await row_count(db, Friendship) == 0
+    assert await row_count(db, DmPair) == 0
+    assert await row_count(db, Chat) == 0

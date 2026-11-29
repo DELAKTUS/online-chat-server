@@ -28,6 +28,18 @@ class FriendRequestRepository(BaseRepository[FriendRequest, BaseModel, BaseModel
         )
         return await db.scalar(stmt)
 
+    async def get_loaded(self, db: AsyncSession, *, request_id: int) -> FriendRequest | None:
+        stmt = select(FriendRequest).where(FriendRequest.id == request_id).options(*_LOADED)
+        return await db.scalar(stmt)
+
+    async def claim(self, db: AsyncSession, *, request_id: int, recipient_id: int) -> int | None:
+        stmt = (
+            delete(FriendRequest)
+            .where(FriendRequest.id == request_id, FriendRequest.recipient_id == recipient_id)
+            .returning(FriendRequest.id)
+        )
+        return (await db.execute(stmt)).scalar_one_or_none()
+
     async def delete_for_participant(
         self, db: AsyncSession, *, request_id: int, user_id: int
     ) -> Row | None:

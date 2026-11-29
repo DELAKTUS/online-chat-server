@@ -30,6 +30,15 @@ async def send_friend_request(
     return await friend_request_service.send(db, sender=user, obj_in=obj_in)
 
 
+@router.post("/{request_id}/accept", status_code=204, response_model=None)
+async def accept_friend_request(
+    request_id: RowId,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    await friend_request_service.accept(db, request_id=request_id, user=user)
+
+
 @router.delete("/{request_id}", status_code=204, response_model=None)
 async def delete_friend_request(
     request_id: RowId,
