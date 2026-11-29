@@ -72,6 +72,8 @@ class FriendRequestService:
             await db.commit()
         except IntegrityError as exc:
             await db.rollback()
+            if isinstance(exc.orig, psycopg.errors.ForeignKeyViolation):
+                raise HTTPException(status_code=404, detail=f'No user named "{username}"') from None
             if (
                 isinstance(exc.orig, psycopg.Error)
                 and exc.orig.diag.constraint_name == "uq_friend_requests_pair"
