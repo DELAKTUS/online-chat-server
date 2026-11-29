@@ -1,10 +1,11 @@
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, and_, delete, exists, func, literal, or_, select, text, union
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
+from sqlalchemy.orm import InstrumentedAttribute, aliased
 
 from app.models.friend_request import FriendRequest
 from app.models.friendship import Friendship
+from app.models.user import User
 from app.models.user_ban import UserBan
 from app.repositories.base import BaseRepository
 
@@ -70,6 +71,17 @@ class FriendshipRepository(BaseRepository[Friendship, BaseModel, BaseModel]):
     async def messaging_allowed(self, db: AsyncSession, *, user_a: int, user_b: int) -> bool:
         stmt = select(messaging_allowed_clause(literal(user_a), literal(user_b)))
         return bool(await db.scalar(stmt))
+
+    async def messaging_username_pairs(self, db: AsyncSession) -> list[tuple[str, str]]:
+        low, high = aliased(User), aliased(User)
+        stmt = (
+            select(low.username, high.username)
+            .select_from(Friendship)
+            .join(low, low.id == Friendship.user_low)
+            .join(high, high.id == Friendship.user_high)
+            .where(messaging_allowed_clause(Friendship.user_low, Friendship.user_high))
+        )
+        return [(low_name, high_name) for low_name, high_name in await db.execute(stmt)]
 
 
 friendship_repository = FriendshipRepository()

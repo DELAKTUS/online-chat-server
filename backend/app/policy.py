@@ -69,6 +69,10 @@ async def messaging_allowed(db: AsyncSession, *, user_a: int, user_b: int) -> bo
     return await friendship_repository.messaging_allowed(db, user_a=user_a, user_b=user_b)
 
 
+async def messaging_username_pairs(db: AsyncSession) -> list[tuple[str, str]]:
+    return await friendship_repository.messaging_username_pairs(db)
+
+
 async def banned_either_way(db: AsyncSession, *, user_a: int, user_b: int) -> bool:
     return await user_ban_repository.exists_between(db, user_a=user_a, user_b=user_b)
 
