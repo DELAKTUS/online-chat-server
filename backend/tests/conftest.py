@@ -86,6 +86,7 @@ def fresh_hub():
     presence.published.clear()
     presence.last_topics.clear()
     presence.pending_offline.clear()
+    presence.hidden.clear()
 
 
 @pytest.fixture(scope="session")

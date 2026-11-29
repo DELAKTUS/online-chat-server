@@ -104,8 +104,13 @@ class FriendRequestService:
         sides = ((sender_id, recipient_id, recipient_name), (recipient_id, sender_id, sender_name))
 
         async def after_commit() -> None:
+            topic = f"chat:{chat_id}"
             for user_id, _, _ in sides:
-                hub.subscribe_user(user_id, f"chat:{chat_id}")
+                hub.subscribe_user(user_id, topic)
+                presence.hidden.get(user_id, set()).discard(topic)
+            for user_id, _, _ in sides:
+                async with hub.user_locks[user_id]:
+                    presence.hidden.get(user_id, set()).discard(topic)
             for user_id, partner_id, partner_name in sides:
                 partner = FriendshipPartner(
                     id=partner_id,

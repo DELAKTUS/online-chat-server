@@ -3,13 +3,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
 from app.realtime.hub import AfterCommit, hub, run_after_commit
+from app.realtime.presence import presence
 from app.repositories.dm_pair import dm_pair_repository
 from app.repositories.friendship import friendship_repository
 from app.schemas.events import FriendshipDeleted
 from app.schemas.friendship import FriendshipRef
 
 
-def announce_friendship_ended(chat_id: int, user_a: int, user_b: int) -> None:
+async def announce_friendship_ended(chat_id: int, user_a: int, user_b: int) -> None:
+    topic = f"chat:{chat_id}"
+    for user_id in (user_a, user_b):
+        presence.hidden.setdefault(user_id, set()).add(topic)
+    for user_id in (user_a, user_b):
+        async with hub.user_locks[user_id]:
+            presence.hidden.setdefault(user_id, set()).add(topic)
     for user_id, partner_id in ((user_a, user_b), (user_b, user_a)):
         hub.publish(
             f"user:{user_id}",
@@ -30,7 +37,7 @@ class FriendshipService:
         chat_id = dialog.chat_id
 
         async def after_commit() -> None:
-            announce_friendship_ended(chat_id, user_id, friend_id)
+            await announce_friendship_ended(chat_id, user_id, friend_id)
 
         return after_commit
 

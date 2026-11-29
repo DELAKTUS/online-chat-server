@@ -26,6 +26,7 @@ class PresenceTracker:
         self.published: dict[int, PresenceStatus] = {}
         self.last_topics: dict[int, set[str]] = {}
         self.pending_offline: dict[int, asyncio.TimerHandle] = {}
+        self.hidden: dict[int, set[str]] = {}
 
     def opened(self, connection: Connection) -> None:
         user_id = connection.user_id
@@ -97,7 +98,7 @@ class PresenceTracker:
 
     def _publish(self, user_id: int, status: PresenceStatus) -> None:
         self.hub.publish_union(
-            self.topics_of(user_id),
+            self.topics_of(user_id) - self.hidden.get(user_id, set()),
             PresenceChanged(presence=UserPresence(user_id=user_id, status=status)),
         )
 

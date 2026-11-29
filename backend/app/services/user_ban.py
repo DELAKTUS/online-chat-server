@@ -46,7 +46,7 @@ class UserBanService:
         async def after_commit() -> None:
             hub.publish(f"user:{banner_id}", event)
             if chat_id is not None:
-                announce_friendship_ended(chat_id, banner_id, banned_id)
+                await announce_friendship_ended(chat_id, banner_id, banned_id)
             if request_id is not None:
                 publish_request_deleted(request_id, banner_id, banned_id)
             for invitation_chat_id in invitation_chat_ids:

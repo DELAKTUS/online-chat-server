@@ -53,6 +53,10 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     return
                 for chat_id in await policy.readable_chat_ids(db, user_id=connection.user_id):
                     hub.subscribe(connection, f"chat:{chat_id}")
+                presence.hidden[connection.user_id] = {
+                    f"chat:{chat_id}"
+                    for chat_id in await policy.frozen_dialog_ids(db, user_id=connection.user_id)
+                }
         await websocket.accept()
         connection.writer = asyncio.create_task(connection.write_loop())
         presence.opened(connection)

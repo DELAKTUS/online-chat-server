@@ -13,9 +13,8 @@ from app.repositories.dm_pair import dm_pair_repository
 from app.repositories.friendship import friendship_repository
 from app.repositories.user_ban import user_ban_repository
 from tests.test_api.test_messages import MESSAGES_URL, payload
-from tests.test_api.test_presence import send_activity
 from tests.test_api.test_room_invitations import assert_nothing_pending
-from tests.test_api.test_room_membership import next_event, open_socket
+from tests.test_api.test_room_membership import next_event, open_socket, send_activity
 from tests.test_repositories.test_friendship import ordered
 
 REQUESTS_URL = "/api/v1/friend-requests/"

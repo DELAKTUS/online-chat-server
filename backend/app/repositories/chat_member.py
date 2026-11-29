@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from sqlalchemy import Row, and_, case, exists, func, literal, select, true, update
+from sqlalchemy import Row, and_, case, exists, func, literal, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, joinedload
 
@@ -49,6 +49,22 @@ class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
 
     async def chat_ids_for_user(self, db: AsyncSession, *, user_id: int) -> list[int]:
         stmt = select(ChatMember.chat_id).where(ChatMember.user_id == user_id)
+        return list(await db.scalars(stmt))
+
+    async def frozen_dialog_ids(self, db: AsyncSession, *, user_id: int) -> list[int]:
+        stmt = (
+            select(ChatMember.chat_id)
+            .join(Chat, Chat.id == ChatMember.chat_id)
+            .outerjoin(partner_lookup, true())
+            .where(
+                ChatMember.user_id == user_id,
+                Chat.kind == "dm",
+                or_(
+                    partner_lookup.c.user_id.is_(None),
+                    ~messaging_allowed_clause(ChatMember.user_id, partner_lookup.c.user_id),
+                ),
+            )
+        )
         return list(await db.scalars(stmt))
 
     async def list_chats_for_user(

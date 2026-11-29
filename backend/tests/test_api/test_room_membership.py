@@ -26,6 +26,10 @@ async def next_event(socket) -> dict:
     return json.loads((await socket.recv())["text"])
 
 
+async def send_activity(socket, idle_ms: int = 0) -> None:
+    await socket.send_text(json.dumps({"type": "activity", "activity": {"idle_ms": idle_ms}}))
+
+
 async def send(client, chat_id: int, text: str) -> None:
     response = await client.post(
         f"/api/v1/chats/{chat_id}/messages",

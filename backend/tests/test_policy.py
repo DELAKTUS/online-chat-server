@@ -358,3 +358,27 @@ async def test_post_refusal_makes_a_dialog_read_only_when_the_partner_row_is_gon
     await befriend(db, user, bob)
 
     assert await refusals(db, chat_id, user) == [(READ_ONLY, False)]
+
+
+async def test_frozen_dialog_ids_follow_friendship_and_bans_and_never_list_rooms(db, user, bob):
+    dialog_id = await make_dialog(db, user, bob)
+    await make_chat(db, user.id, bob.id)
+
+    assert await policy.frozen_dialog_ids(db, user_id=user.id) == [dialog_id]
+
+    await befriend(db, user, bob)
+
+    assert await policy.frozen_dialog_ids(db, user_id=user.id) == []
+    assert await policy.frozen_dialog_ids(db, user_id=bob.id) == []
+
+    await ban(db, bob, user)
+
+    assert await policy.frozen_dialog_ids(db, user_id=user.id) == [dialog_id]
+    assert await policy.frozen_dialog_ids(db, user_id=bob.id) == [dialog_id]
+
+
+async def test_frozen_dialog_ids_lists_a_dialog_whose_partner_row_is_gone(db, user, bob):
+    dialog_id = await make_dialog(db, user)
+    await befriend(db, user, bob)
+
+    assert await policy.frozen_dialog_ids(db, user_id=user.id) == [dialog_id]
