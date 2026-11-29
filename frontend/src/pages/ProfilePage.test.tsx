@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, renderAt } from "../test-utils";
 import ProfilePage from "./ProfilePage";
@@ -70,5 +70,91 @@ describe("ProfilePage", () => {
     await waitFor(() => expect(field("Current password").value).toBe(""));
     expect(field("New password").value).toBe("");
     expect(field("Confirm new password").value).toBe("");
+  });
+});
+
+describe("ProfilePage delete account", () => {
+  const respond = (rooms: unknown[], deleteResponse: () => Response) =>
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const { url, method } = input as Request;
+      if (url.endsWith("/api/v1/users/me/owned-rooms")) return jsonResponse(rooms, 200);
+      if (url.endsWith("/api/v1/users/me") && method === "DELETE") return deleteResponse();
+      throw new Error(`unexpected request ${method} ${url}`);
+    });
+
+  const openDialog = async () => {
+    renderAt(<ProfilePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    return await screen.findByRole("alertdialog", { name: "Delete your account?" });
+  };
+
+  it("shows a Delete account section below the change-password form", () => {
+    renderAt(<ProfilePage />);
+
+    expect(screen.getByRole("heading", { name: "Delete account" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete account" })).toBeTruthy();
+  });
+
+  it("opens a dialog with a password field and Cancel focused", async () => {
+    respond([], () => new Response(null, { status: 204 }));
+
+    const dialog = await openDialog();
+
+    expect(within(dialog).getByLabelText("Current password")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Delete account" })).toBeTruthy();
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
+  });
+
+  it("lists the owned rooms with their member counts", async () => {
+    respond(
+      [
+        { chat_id: 1, name: "aroom", member_count: 2 },
+        { chat_id: 2, name: "asolo", member_count: 1 },
+      ],
+      () => new Response(null, { status: 204 }),
+    );
+
+    const dialog = await openDialog();
+
+    expect(await within(dialog).findByText("#aroom — 2 members")).toBeTruthy();
+    expect(within(dialog).getByText("#asolo — 1 member")).toBeTruthy();
+    expect(within(dialog).getByText(/messages, files and images/)).toBeTruthy();
+    expect(within(dialog).getByText(/show as "deleted user"/)).toBeTruthy();
+  });
+
+  it("says so when the user owns no rooms", async () => {
+    respond([], () => new Response(null, { status: 204 }));
+
+    const dialog = await openDialog();
+
+    expect(await within(dialog).findByText("You own no rooms.")).toBeTruthy();
+  });
+
+  it("sends the password and loads the login page on 204", async () => {
+    respond([], () => new Response(null, { status: 204 }));
+    const dialog = await openDialog();
+
+    fireEvent.change(within(dialog).getByLabelText("Current password"), {
+      target: { value: "oldpassword" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete account" }));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/login?account=deleted"));
+    const request = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => input as Request)
+      .find((r) => r.method === "DELETE") as Request;
+    expect(await request.json()).toEqual({ current_password: "oldpassword" });
+  });
+
+  it("keeps the dialog open and shows the server message on 403", async () => {
+    respond([], () => jsonResponse({ detail: "Current password is incorrect" }, 403));
+    const dialog = await openDialog();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete account" }));
+
+    expect(await within(dialog).findByText("Current password is incorrect")).toBeTruthy();
+    expect(screen.getByRole("alertdialog", { name: "Delete your account?" })).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
   });
 });

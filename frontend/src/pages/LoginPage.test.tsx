@@ -99,6 +99,12 @@ describe("LoginPage", () => {
     expect(screen.getByText("Password changed. Sign in with your new password.")).toBeTruthy();
   });
 
+  it("shows the account-deleted notice from the URL", () => {
+    renderPage("/login?account=deleted");
+
+    expect(screen.getByText("Your account has been deleted.")).toBeTruthy();
+  });
+
   it("shows no ended-session notice on a plain visit", () => {
     renderPage();
 
