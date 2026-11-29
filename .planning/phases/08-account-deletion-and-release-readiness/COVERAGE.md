@@ -1,1 +1,1 @@
-No external API integration: Phase 8 builds account deletion, a demo seed, a capacity script, race tests, a README and a CI workflow inside this application; GitHub is reached only through the gh CLI in the user-approved publication checkpoints (plans 08-11 and 08-12), and no application code calls an external API.
+No external API integration: account deletion, demo seed, capacity script, race tests, README and CI stay inside the app; GitHub is reached only via the gh CLI in user-approved checkpoints.
