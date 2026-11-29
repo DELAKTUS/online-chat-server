@@ -1,5 +1,5 @@
 ---
-status: complete
+status: diagnosed
 phase: 03-message-actions-and-history
 source: [03-VERIFICATION.md]
 started: 2026-11-28T04:01:32.622Z
@@ -20,7 +20,7 @@ result: pass
 expected: Pages of 50 load as the top is approached, no visible jump or flicker, quotes render, the top row ends with 'Beginning of #long-history'.
 result: issue
 reported: "Automated Chrome run on a 10,500-message room: pages of 50 load (209 requests), quotes render and the top row reads 'Beginning of #long-history', but each time an older page lands a visible row shifts 42 px. It returns after 1 to 2 frames; in one run it was still shifted after 500 ms on 67 of 209 pages."
-severity: minor
+severity: major
 
 ### 3. Window A scrolled up in a room with many messages; delete a message that sits above A's visible rows from window B (own message).
 expected: A's visible rows stay at the same screen position; at the bottom A stays at the bottom.
@@ -61,7 +61,13 @@ blocked: 0
   truth: "Pages of 50 load as the top is approached, no visible jump or flicker, quotes render, the top row ends with 'Beginning of #long-history'."
   status: failed
   reason: "Observed in an automated Chrome run on a 10,500-message room: each time an older page lands a visible row shifts 42 px. It returns after 1 to 2 frames; in one run it was still shifted after 500 ms on 67 of 209 pages."
-  severity: minor
+  severity: major
   test: 2
-  artifacts: []
-  missing: []
+  root_cause: "react-virtuoso handles new row heights one animation frame late because MessageList.tsx does not set skipAnimationFrameInResizeObserver. The rows drawn when an older page lands are painted before the scroll correction (42 px in the seed, 282 px with an image on the last row of the page), and the correction is dropped when it arrives more than about 50 ms after the reader's last scroll, so the shift stays (4 to 42 percent of pages on a fast response)."
+  artifacts:
+    - path: "frontend/src/components/MessageList.tsx"
+      issue: "The Virtuoso element does not set skipAnimationFrameInResizeObserver, so the prepend scroll correction runs one frame late"
+  missing:
+    - "Set skipAnimationFrameInResizeObserver on the Virtuoso in MessageList.tsx; do not set defaultItemHeight (it made the shift stay on 4 of 4 pages)"
+    - "Repeat the per-frame measurement of UAT test 2 on the 10,500-message room: no shifted frame and no lasting shift"
+  debug_session: .planning/debug/history-prepend-row-shift.md
