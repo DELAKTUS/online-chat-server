@@ -2,6 +2,9 @@ define_macro:
   HOST: a.chat.test
   MUC_HOST: conference.a.chat.test
   AUTH_METHOD: external
+  LOCAL_FRIENDS_ONLY: true
+  ALLOW_LOCAL_STRANGERS: false
+  ROSTER_ACCESS: roster_edit
 
 hosts:
   - HOST
@@ -82,7 +85,7 @@ modules:
   mod_admin_extra: {}
   mod_block_strangers:
     access: stranger_exempt
-    allow_local_users: false
+    allow_local_users: ALLOW_LOCAL_STRANGERS
     drop: true
   mod_blocking: {}
   mod_caps: {}
@@ -92,6 +95,8 @@ modules:
   mod_http_api:
     default_version: 3
   mod_last: {}
+  mod_local_friends_only:
+    enabled: LOCAL_FRIENDS_ONLY
   mod_muc:
     host: MUC_HOST
     max_users: 1000
@@ -124,7 +129,7 @@ modules:
   mod_private: {}
   mod_roster:
     versioning: true
-    access: roster_edit
+    access: ROSTER_ACCESS
   mod_stream_mgmt:
     resend_on_timeout: if_offline
   mod_vcard: {}
