@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { client } from "../api/client";
+import { accountDeletion, client } from "../api/client";
 import type { components } from "../api/schema";
 import { type MessagesCache, messagesKey, rereadMessages, resyncMessages } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
@@ -14,6 +14,7 @@ let attempts = 0;
 
 function endSession() {
   stopSocket();
+  if (accountDeletion.pending) return;
   window.location.assign("/login?session=ended");
 }
 

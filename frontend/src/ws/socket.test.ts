@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { Message, MessagesCache } from "../chats/messages";
 import { accountDeletion } from "../api/client";
+import type { Message, MessagesCache } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
 import { usePresenceStore } from "../state/presenceStore";
 import { FakeWebSocket } from "../test-setup";
