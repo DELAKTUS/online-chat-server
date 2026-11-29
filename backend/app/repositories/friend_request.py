@@ -21,6 +21,13 @@ class FriendRequestRepository(BaseRepository[FriendRequest, BaseModel, BaseModel
         )
         return list(await db.scalars(stmt))
 
+    async def get_pair(self, db: AsyncSession, *, user_a: int, user_b: int) -> FriendRequest | None:
+        stmt = select(FriendRequest).where(
+            FriendRequest.user_low == min(user_a, user_b),
+            FriendRequest.user_high == max(user_a, user_b),
+        )
+        return await db.scalar(stmt)
+
     async def delete_for_participant(
         self, db: AsyncSession, *, request_id: int, user_id: int
     ) -> Row | None:

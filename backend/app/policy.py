@@ -2,7 +2,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.room import Room
 from app.repositories.chat_member import chat_member_repository
+from app.repositories.friendship import friendship_repository
 from app.repositories.room_ban import room_ban_repository
+from app.repositories.user_ban import user_ban_repository
 
 
 async def readable_chat_ids(db: AsyncSession, *, user_id: int) -> list[int]:
@@ -45,6 +47,18 @@ async def join_refusal(db: AsyncSession, *, room: Room, user_id: int) -> str | N
     if room.visibility == "private":
         return "This room can be joined only by invitation"
     return await room_ban_refusal(db, chat_id=room.chat_id, user_id=user_id)
+
+
+async def messaging_allowed(db: AsyncSession, *, user_a: int, user_b: int) -> bool:
+    return await friendship_repository.messaging_allowed(db, user_a=user_a, user_b=user_b)
+
+
+async def banned_either_way(db: AsyncSession, *, user_a: int, user_b: int) -> bool:
+    return await user_ban_repository.exists_between(db, user_a=user_a, user_b=user_b)
+
+
+async def has_banned(db: AsyncSession, *, banner_id: int, banned_id: int) -> bool:
+    return await user_ban_repository.get(db, (banner_id, banned_id)) is not None
 
 
 async def is_room_admin(db: AsyncSession, *, chat_id: int, user_id: int) -> bool:

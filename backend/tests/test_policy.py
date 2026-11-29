@@ -5,8 +5,11 @@ from app import policy
 from app.models.room import Room
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
+from app.repositories.friendship import friendship_repository
 from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
+from app.repositories.user_ban import user_ban_repository
+from tests.test_repositories.test_friendship import ordered
 
 
 async def make_chat(db, *member_ids: int, role: str = "member") -> int:
@@ -236,3 +239,51 @@ async def test_is_room_admin_is_false_in_a_dialog(db, user):
     await db.commit()
 
     assert not await policy.is_room_admin(db, chat_id=chat_id, user_id=user.id)
+
+
+async def befriend(db, a, b) -> None:
+    await friendship_repository.create(db, obj_in=ordered(a, b))
+    await db.commit()
+
+
+async def ban(db, banner, banned) -> None:
+    await user_ban_repository.create(db, obj_in={"banner_id": banner.id, "banned_id": banned.id})
+    await db.commit()
+
+
+async def test_messaging_is_not_allowed_without_a_friendship(db, user, bob):
+    assert not await policy.messaging_allowed(db, user_a=user.id, user_b=bob.id)
+
+
+async def test_messaging_is_allowed_between_friends_in_both_argument_orders(db, user, bob):
+    await befriend(db, user, bob)
+
+    assert await policy.messaging_allowed(db, user_a=user.id, user_b=bob.id)
+    assert await policy.messaging_allowed(db, user_a=bob.id, user_b=user.id)
+
+
+@pytest.mark.parametrize("banner_is_alice", [True, False])
+async def test_a_ban_in_either_direction_stops_messaging_between_friends(
+    db, user, bob, banner_is_alice
+):
+    await befriend(db, user, bob)
+    banner, banned = (user, bob) if banner_is_alice else (bob, user)
+    await ban(db, banner, banned)
+
+    assert not await policy.messaging_allowed(db, user_a=user.id, user_b=bob.id)
+    assert not await policy.messaging_allowed(db, user_a=bob.id, user_b=user.id)
+
+
+async def test_banned_either_way_reads_both_directions(db, user, bob, carol):
+    await ban(db, user, bob)
+
+    assert await policy.banned_either_way(db, user_a=user.id, user_b=bob.id)
+    assert await policy.banned_either_way(db, user_a=bob.id, user_b=user.id)
+    assert not await policy.banned_either_way(db, user_a=user.id, user_b=carol.id)
+
+
+async def test_has_banned_reads_the_directed_row_only(db, user, bob):
+    await ban(db, user, bob)
+
+    assert await policy.has_banned(db, banner_id=user.id, banned_id=bob.id)
+    assert not await policy.has_banned(db, banner_id=bob.id, banned_id=user.id)

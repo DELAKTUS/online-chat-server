@@ -3,10 +3,12 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import policy
 from app.models.friend_request import FriendRequest
 from app.models.user import User
 from app.realtime.hub import AfterCommit, hub, run_after_commit
 from app.repositories.friend_request import friend_request_repository
+from app.repositories.friendship import friendship_repository
 from app.schemas.events import FriendRequestCreated, FriendRequestDeleted
 from app.schemas.friend_request import FriendRequest as FriendRequestSchema
 from app.schemas.friend_request import FriendRequestCreate, FriendRequestRef
@@ -41,6 +43,22 @@ class FriendRequestService:
     ) -> FriendRequest:
         recipient = await user_service.get_by_username(db, username=obj_in.username)
         username = recipient.username
+        pair = {"user_a": sender.id, "user_b": recipient.id}
+        await friendship_repository.lock_pair(db, **pair)
+        if await policy.banned_either_way(db, **pair):
+            raise HTTPException(
+                status_code=403, detail="You cannot send a friend request to this user"
+            )
+        if await friendship_repository.exists_pair(db, **pair):
+            raise HTTPException(status_code=409, detail=f"You are already friends with {username}")
+        pending = await friend_request_repository.get_pair(db, **pair)
+        if pending is not None:
+            detail = (
+                f"A friend request to {username} is already pending"
+                if pending.sender_id == sender.id
+                else f"{username} has already sent you a friend request"
+            )
+            raise HTTPException(status_code=409, detail=detail)
         try:
             request, after_commit = await self.send_write_step(
                 db, sender=sender, recipient=recipient, text=obj_in.text

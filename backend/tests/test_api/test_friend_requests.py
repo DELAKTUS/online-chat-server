@@ -4,8 +4,11 @@ from sqlalchemy import func, select
 
 from app.models.friend_request import FriendRequest
 from app.realtime.hub import hub
+from app.repositories.friendship import friendship_repository
+from app.repositories.user_ban import user_ban_repository
 from tests.test_api.test_room_invitations import assert_nothing_pending
 from tests.test_api.test_room_membership import next_event, open_socket
+from tests.test_repositories.test_friendship import ordered
 
 REQUESTS_URL = "/api/v1/friend-requests/"
 
@@ -221,3 +224,81 @@ async def test_a_failing_publish_on_decline_is_logged_and_the_row_stays_deleted(
     assert response.status_code == 204
     assert "Post-commit step failed" in caplog.text
     assert await request_count(db) == 0
+
+
+async def test_a_send_to_someone_who_banned_you_answers_403(db, user, bob, signed_in_client):
+    await user_ban_repository.create(db, obj_in={"banner_id": bob.id, "banned_id": user.id})
+    await db.commit()
+
+    response = await signed_in_client.post(REQUESTS_URL, json={"username": "bob"})
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "You cannot send a friend request to this user"}
+    assert await request_count(db) == 0
+
+
+async def test_a_send_to_someone_you_banned_answers_the_same_403(db, user, bob, signed_in_client):
+    await user_ban_repository.create(db, obj_in={"banner_id": user.id, "banned_id": bob.id})
+    await db.commit()
+
+    response = await signed_in_client.post(REQUESTS_URL, json={"username": "bob"})
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "You cannot send a friend request to this user"}
+    assert await request_count(db) == 0
+
+
+async def test_a_send_to_a_friend_answers_409(db, user, bob, signed_in_client):
+    await friendship_repository.create(db, obj_in=ordered(user, bob))
+    await db.commit()
+
+    response = await signed_in_client.post(REQUESTS_URL, json={"username": "bob"})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "You are already friends with bob"}
+    assert await request_count(db) == 0
+
+
+async def test_a_crossing_request_is_refused_and_never_auto_accepts(
+    db, user, bob, signed_in_client, bob_client
+):
+    first = await signed_in_client.post(REQUESTS_URL, json={"username": "bob"})
+
+    again = await signed_in_client.post(REQUESTS_URL, json={"username": "bob"})
+    crossing = await bob_client.post(REQUESTS_URL, json={"username": "alice"})
+
+    assert again.status_code == 409
+    assert again.json() == {"detail": "A friend request to bob is already pending"}
+    assert crossing.status_code == 409
+    assert crossing.json() == {"detail": "alice has already sent you a friend request"}
+    assert (await signed_in_client.get(REQUESTS_URL)).json() == [first.json()]
+    assert await request_count(db) == 1
+    assert not await friendship_repository.exists_pair(db, user_a=user.id, user_b=bob.id)
+
+
+async def test_the_404_and_422_come_before_the_pair_refusals(db, user, bob, signed_in_client):
+    await user_ban_repository.create(db, obj_in={"banner_id": bob.id, "banned_id": user.id})
+    await db.commit()
+
+    unknown = await signed_in_client.post(REQUESTS_URL, json={"username": "nobody"})
+    yourself = await signed_in_client.post(REQUESTS_URL, json={"username": "alice"})
+
+    assert unknown.status_code == 404
+    assert yourself.status_code == 422
+
+
+async def test_a_send_takes_the_pair_lock_before_it_writes(
+    db, user, bob, signed_in_client, monkeypatch
+):
+    taken = []
+    lock_pair = friendship_repository.lock_pair
+
+    async def spy(db, *, user_a, user_b):
+        taken.append((user_a, user_b, await request_count(db)))
+        await lock_pair(db, user_a=user_a, user_b=user_b)
+
+    monkeypatch.setattr(friendship_repository, "lock_pair", spy)
+
+    await signed_in_client.post(REQUESTS_URL, json={"username": "bob"})
+
+    assert taken == [(user.id, bob.id, 0)]

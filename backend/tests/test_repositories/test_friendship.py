@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.models.dm_pair import DmPair
@@ -8,6 +8,7 @@ from app.models.friendship import Friendship
 from app.models.user_ban import UserBan
 from app.repositories.chat import chat_repository
 from app.repositories.friend_request import friend_request_repository
+from app.repositories.friendship import friendship_repository
 from app.repositories.user import user_repository
 
 
@@ -142,3 +143,19 @@ async def test_deleting_the_dialog_chat_removes_its_pair(db, user, bob):
     await db.commit()
 
     assert await count(db, DmPair) == 0
+
+
+@pytest.mark.parametrize("held_as_reversed", [False, True])
+async def test_lock_pair_holds_one_lock_per_pair_whatever_the_argument_order(
+    db, db_engine, user, bob, held_as_reversed
+):
+    low, high = sorted((user.id, bob.id))
+    first, second = (high, low) if held_as_reversed else (low, high)
+
+    await friendship_repository.lock_pair(db, user_a=first, user_b=second)
+
+    async with db_engine.connect() as other:
+        free = await other.scalar(
+            text("SELECT pg_try_advisory_xact_lock(:low, :high)"), {"low": low, "high": high}
+        )
+    assert free is False
