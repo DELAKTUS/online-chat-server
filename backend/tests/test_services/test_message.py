@@ -41,7 +41,9 @@ async def committed_chat(db_engine):
         yield ids
     finally:
         async with db_engine.begin() as connection:
-            await connection.execute(text("TRUNCATE users, chats RESTART IDENTITY CASCADE"))
+            await connection.execute(
+                text("TRUNCATE usernames, users, chats RESTART IDENTITY CASCADE")
+            )
 
 
 async def test_concurrent_sends_get_gapless_seqs(db_engine, committed_chat):

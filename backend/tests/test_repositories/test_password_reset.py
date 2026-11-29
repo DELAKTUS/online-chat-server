@@ -1,5 +1,6 @@
 import asyncio
 from datetime import timedelta
+from uuid import uuid4
 
 from sqlalchemy import delete, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +16,11 @@ async def test_concurrent_consume_lets_exactly_one_through(db_engine):
     async with AsyncSession(db_engine, expire_on_commit=False) as setup:
         owner = await user_repository.create(
             setup,
-            obj_in={"email": "race@example.com", "username": "racer", "password_hash": "x"},
+            obj_in={
+                "email": "race@example.com",
+                "username": f"racer-{uuid4().hex[:8]}",
+                "password_hash": "x",
+            },
         )
         await password_reset_repository.create(
             setup,
