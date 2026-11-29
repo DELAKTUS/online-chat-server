@@ -417,7 +417,7 @@ Plans:
   3. A Jabber client joins a public room as a multi-user chat
   4. A personal message sent from a Jabber client to a user who is not a friend, or who has banned the sender, is not delivered
   5. The Jabber server is an ejabberd container in the compose stack, and the Python XMPP code uses slixmpp
-**Plans:** 9/10 plans executed
+**Plans:** 10/10 plans executed
 
 Plans:
 **Wave 1**
@@ -446,7 +446,7 @@ Plans:
 - [x] 09-09-PLAN.md — Wave 8: Lifespan reconcile task repairs rosters, MUCs and outcasts from the web database
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 09-10-PLAN.md — Wave 9: README Jabber section; phase gate and real desktop client check
+- [x] 09-10-PLAN.md — Wave 9: README Jabber section; phase gate and real desktop client check
 
 ### Phase 10: Federation, Load Test, Admin Screens and Bridge
 **Goal**: Two Jabber servers federate under load, a site admin watches connections and federation traffic, and web-to-Jabber messaging is attempted within a time box
@@ -476,7 +476,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
 | 8. Account Deletion and Release Readiness | 12/12 | Complete    | 2026-11-29 |
-| 9. Jabber Client Access | 9/10 | In Progress | - |
+| 9. Jabber Client Access | 10/10 | In Progress | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
 
 ## Backlog
