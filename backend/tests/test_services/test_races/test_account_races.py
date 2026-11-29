@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,7 @@ from app.schemas.member import MembershipCause
 from app.schemas.room import RoomCreate, RoomVisibility
 from app.schemas.room_invitation import InvitationCreate
 from app.schemas.user import AccountDelete
+from app.services.auth import auth_service
 from app.services.room import room_service
 from app.services.room_invitation import room_invitation_service
 from app.services.user import user_service
@@ -288,3 +290,38 @@ async def test_a_deletion_aborted_by_a_cascade_deadlock_restarts_and_leaves_the_
         )
         == 1
     )
+
+
+async def assert_name_taken(registration: Awaitable[object]) -> None:
+    with pytest.raises(HTTPException) as refused:
+        await registration
+    assert (refused.value.status_code, refused.value.detail) == (409, "Username already taken")
+
+
+def register(session: AsyncSession, email: str) -> Awaitable[User]:
+    return auth_service.create_user(
+        session, email=email, username="alice", password="correct-horse-battery"
+    )
+
+
+async def test_registering_a_name_under_deletion_is_refused_at_once_and_stays_retired(
+    race_engine, make_user, wait_for_lock, hold_commit
+):
+    alice = await make_user("alice")
+    async with new_session(race_engine) as session_a, new_session(race_engine) as session_b:
+        reached, gate = hold_commit(session_a)
+        pid_b = await session_b.scalar(text("SELECT pg_backend_pid()"))
+        deleting = start(session_a, alice, delete_account)
+        try:
+            await asyncio.wait_for(reached.wait(), 5)
+            registering = asyncio.create_task(register(session_b, "new@example.com"))
+            assert not await wait_for_lock(pid_b, timeout=0.5)
+            await assert_name_taken(asyncio.wait_for(registering, 1))
+        finally:
+            gate.set()
+            await finish([deleting])
+
+    async with new_session(race_engine) as session:
+        await assert_name_taken(register(session, "again@example.com"))
+    assert await count(race_engine, "SELECT count(*) FROM usernames WHERE username = 'alice'") == 1
+    assert await count(race_engine, "SELECT count(*) FROM users") == 0
