@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 10
 current_phase_name: Federation, Load Test, Admin Screens and Bridge
 status: executing
-stopped_at: Completed 10-01-PLAN.md
-last_updated: "2026-11-29T20:17:42.825Z"
+stopped_at: Completed 10-02-PLAN.md
+last_updated: "2026-11-29T20:21:52.852Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 10 execution started
-state_head: 6f744e05a97c55275a122c6cab00812536d3c476
+state_head: 9ece39bd47f7a3ae3f618bfbbf036fa752053977
 progress:
   total_phases: 10
   completed_phases: 9
   total_plans: 129
-  completed_plans: 119
+  completed_plans: 120
   percent: 90
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 10 (Federation, Load Test, Admin Screens and Bridge) — EXECUTING
-Plan: 2 of 11
+Plan: 3 of 11
 Status: Ready to execute
 Last activity: 2026-11-30 — Phase 10 execution started
 
@@ -180,6 +180,7 @@ Progress: [█████████░] 90%
 | Phase 09 P09 | 7 min | 3 tasks | 7 files |
 | Phase 09 P10 | 11 min | 2 tasks | 1 files |
 | Phase 10 P01 | 11 min | 3 tasks | 4 files |
+| Phase 10 P02 | 4 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -341,6 +342,7 @@ Recent decisions affecting current work:
 - [Phase 09]: README XMPP-03 limit line cites the requirement id, not an unverified source-document section number
 - [Phase 10]: B register permission comes from an access-rule macro REGISTER_API (nobody on A, all on B) so one ejabberd.yml keeps A answering 403
 - [Phase 10]: B certificate is trusted by mounting ejabberd-b-data read-only into the smoke container; certificate and hostname verification stay on
+- [Phase 10]: A starts from archive.yml (include of ejabberd.yml with sql options and mod_mam via append_host_config); B keeps ejabberd.yml and gets no database credentials
 
 ### Pending Todos
 
@@ -379,6 +381,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T20:17:42.368Z
-Stopped at: Completed 10-01-PLAN.md
+Last session: 2026-11-29T20:21:52.383Z
+Stopped at: Completed 10-02-PLAN.md
 Resume file: None
