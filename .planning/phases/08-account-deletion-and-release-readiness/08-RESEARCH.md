@@ -709,14 +709,17 @@ No other locked decision was contradicted. Two placements are forced by evidence
 | A12 | websockets switched the default to the new asyncio implementation in version 14 | State of the Art | Cosmetic; the 17.4 signature was read directly. |
 | A13 | radix-ui AlertDialog is installed by Phase 2 | Standard Stack | Phase 8 would add it. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Repository name, owner account, publish scope, jam deadline (D-33).**
    - What we know: `gh` is authenticated on this machine; no remote exists; `main` lacks all phase work.
    - Unclear: everything D-33 lists as open.
    - Recommendation: plan a `checkpoint:decision` as the first task of the publication plan; keep publication in its own last plan.
+   - RESOLVED: plan 08-11 Task 1 is that `checkpoint:decision`. It asks for the repository name, the owning account, the publish scope, the leftover untracked files, the finished phase branches and the jam deadline before any remote exists, and the answers go into 08-11-SUMMARY.md. Publication stays in the last two plans: 08-11 creates the private repository, 08-12 makes it public after a second yes.
 2. **Whether the capacity run fits a reviewer-class laptop.** The probe hardware is a 10-CPU arm64 Docker VM with ~3.8 GiB memory (`docker info`: `10 cpus 4106346496 mem`). Argon2 at 64 MiB per hash x 4 parallel adds ~256 MiB during setup. Recommendation: record hardware in the verification report as D-20 requires; do not tune limits.
+   - RESOLVED: plan 08-07 Task 3 runs the check on the developer machine and records the full report and the hardware line in 08-07-SUMMARY.md (D-20). The README quotes that recorded run. Limiter, hashing and queue settings stay at their defaults (D-22); a failing run is read from its report, never fixed by tuning.
 3. **Where after-commit work runs for 4401 closes when the user has many sockets across tabs.** Depends on hub API (A4). Recommendation: one hub call per user, idempotent.
+   - RESOLVED: plan 08-01 adopts one call, `hub.close_user(user_id, 4401)`, as the first after-commit step in its own `run_after_commit`. It closes every socket of the user in every tab; a user with no open socket makes it a no-op. The session rows went with the users row in the same commit, so a reconnecting tab gets 401.
 
 ## Environment Availability
 

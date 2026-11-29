@@ -12,7 +12,7 @@ All analog paths verified git-tracked. Line numbers are from the working tree at
 |---|---|---|---|---|
 | `backend/app/models/username.py` | model | CRUD | `backend/app/models/user.py` | role-match |
 | `backend/app/models/user.py` (FK to usernames) | model | CRUD | itself | exact |
-| `backend/migrations/versions/0012_usernames_registry.py` | migration | batch | `backend/migrations/versions/0011_create_friendships_and_user_bans.py` | exact |
+| `backend/migrations/versions/0012_create_usernames.py` | migration | batch | `backend/migrations/versions/0011_create_friendships_and_user_bans.py` | exact |
 | `backend/app/services/user.py` (`delete_account`, shared `create_user`) | service | CRUD + event-driven | `backend/app/services/room.py` (`delete_write_step`/`delete_room`) + `user.py::change_password` | exact |
 | `backend/app/services/auth.py` (register, extract `issue_session`) | service | request-response | itself lines 64-132 | exact |
 | `backend/app/repositories/user.py` (`lock`, targets) | repository | CRUD | `backend/app/repositories/room.py` (`get_for_update`) | role-match |
