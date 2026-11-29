@@ -419,33 +419,33 @@ Plans:
 **Plans:** 10 plans
 
 Plans:
-- [ ] 09-01-PLAN.md — Wave 1: Tracer part 1: the backend answers ejabberd's extauth questions from the web password store, with a per-username Jabber failure limit
 **Wave 1**
-- [ ] 09-02-PLAN.md — Wave 2: Tracer part 2: ejabberd 26.09.1 in compose checks a web user's password through extauth; admin API, s2s and certificate stay inside the network
+- [ ] 09-01-PLAN.md — Wave 1: Tracer part 1: the backend answers ejabberd's extauth questions from the web password store, with a per-username Jabber failure limit
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 09-03-PLAN.md — Wave 3: slixmpp package and image (human package gate); smoke proves criterion 1 from a real XMPP client
+- [ ] 09-02-PLAN.md — Wave 2: Tracer part 2: ejabberd 26.09.1 in compose checks a web user's password through extauth; admin API, s2s and certificate stay inside the network
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 09-04-PLAN.md — Wave 4: mod_local_friends_only compiled into the image; no stranger stanza reaches a local user; XMPP_LOCAL_FRIENDS_ONLY switch
+- [ ] 09-03-PLAN.md — Wave 3: slixmpp package and image (human package gate); smoke proves criterion 1 from a real XMPP client
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 09-05-PLAN.md — Wave 5: ejabberd admin API client (human package gate for httpx); friend accept writes the roster pair; friends chat and see presence
+- [ ] 09-04-PLAN.md — Wave 4: mod_local_friends_only compiled into the image; no stranger stanza reaches a local user; XMPP_LOCAL_FRIENDS_ONLY switch
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 09-06-PLAN.md — Wave 6: Remove friend and ban delete the roster pair; nothing passes between a banned pair in either direction
+- [ ] 09-05-PLAN.md — Wave 5: ejabberd admin API client (human package gate for httpx); friend accept writes the roster pair; friends chat and see presence
 
 **Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 09-06-PLAN.md — Wave 6: Remove friend and ban delete the roster pair; nothing passes between a banned pair in either direction
 - [ ] 09-08-PLAN.md — Wave 6: Password reset ends Jabber sessions; account deletion unregisters and cleans other users' rosters
-- [ ] 09-07-PLAN.md — Wave 7: Public rooms mirrored as MUCs (create, rename, visibility, delete); room bans become outcasts; no mediated invitations
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 09-09-PLAN.md — Wave 8: Lifespan reconcile task repairs rosters, MUCs and outcasts from the web database
+- [ ] 09-07-PLAN.md — Wave 7: Public rooms mirrored as MUCs (create, rename, visibility, delete); room bans become outcasts; no mediated invitations
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 09-10-PLAN.md — Wave 9: README Jabber section; phase gate and real desktop client check
+- [ ] 09-09-PLAN.md — Wave 8: Lifespan reconcile task repairs rosters, MUCs and outcasts from the web database
 
 **Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 09-10-PLAN.md — Wave 9: README Jabber section; phase gate and real desktop client check
 
 ### Phase 10: Federation, Load Test, Admin Screens and Bridge
 **Goal**: Two Jabber servers federate under load, a site admin watches connections and federation traffic, and web-to-Jabber messaging is attempted within a time box
