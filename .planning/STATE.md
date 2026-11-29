@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Account Deletion and Release Readiness
 status: executing
-stopped_at: Completed 08-02-PLAN.md
-last_updated: "2026-11-29T09:03:21.524Z"
+stopped_at: Completed 08-03-PLAN.md
+last_updated: "2026-11-29T09:08:44.963Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 08 execution started
-state_head: d645feb0c1700856a86ee9dbea2ce7aa83393426
+state_head: 402cf303469b2b5eb3dcf9096fae7275e8b37007
 progress:
   total_phases: 10
   completed_phases: 5
   total_plans: 118
-  completed_plans: 97
+  completed_plans: 98
   percent: 50
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 08 (Account Deletion and Release Readiness) — EXECUTING
-Plan: 3 of 12
+Plan: 4 of 12
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 08 execution started
 
@@ -157,6 +157,7 @@ Progress: [█████░░░░░] 50%
 | Phase 07 P15 | 7 min | 2 tasks | 2 files |
 | Phase 08 P01 | 5 min | 2 tasks | 6 files |
 | Phase 08 P02 | 5 min | 2 tasks | 6 files |
+| Phase 08 P03 | 5 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -291,6 +292,8 @@ Recent decisions affecting current work:
 - [Phase 08]: Room race pair 4 ban half is tests-only: send and ban share no row lock, end state rests on the per-request download policy (D-27)
 - [Phase 08]: Upload foreign-key violations map to 404 by SQLSTATE class (ForeignKeyViolation), not by constraint name
 - [Phase 08]: send maps NoResultFound from next_seq to 404 Chat not found; next_seq keeps its int contract
+- [Phase 08]: D-11 outcome: retire; deleted usernames retired forever via usernames registry (pk_usernames), email freed at once
+- [Phase 08]: Registry insert in UserRepository.create; AuthService.create_user is the shared creation path below the rate limiter
 
 ### Pending Todos
 
@@ -326,6 +329,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T09:03:21.236Z
-Stopped at: Completed 08-02-PLAN.md
+Last session: 2026-11-29T09:08:44.683Z
+Stopped at: Completed 08-03-PLAN.md
 Resume file: None
