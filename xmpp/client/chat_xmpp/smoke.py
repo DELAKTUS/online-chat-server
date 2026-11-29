@@ -35,6 +35,7 @@ STRANGER_PASSWORD = "xmpp-pass-b1"
 PEER = f"x{RUN}p"
 PEER_PASSWORD = "xmpp-pass-p1"
 REFUSAL = "Messages from strangers are rejected"
+GATEWAY_DOMAIN = f"gw.{XMPP_DOMAIN}"
 
 Reply = tuple[int, email.message.Message, str]
 
@@ -672,6 +673,60 @@ async def federation() -> None:
     await peer.close()
 
 
+async def dialog_has(
+    web: Browser, chat_id: int, text: str, author_id: int, seconds: float
+) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        page = json.loads(web.call("GET", f"/api/v1/chats/{chat_id}/messages")[2])
+        if any(
+            m["text"] == text and m["author_id"] == author_id for m in page["items"]
+        ):
+            return True
+        await asyncio.sleep(0.25)
+    return False
+
+
+async def bridge(web: Browser) -> None:
+    b_web = sign_in(STRANGER, STRANGER_PASSWORD)
+    b_id = json.loads(
+        expect("bridge: b profile", b_web.call("GET", "/api/v1/users/me"), 200)[2]
+    )["id"]
+    expect(
+        "bridge: a lifts the ban",
+        web.call("DELETE", f"/api/v1/user-bans/{b_id}"),
+        204,
+    )
+    sent = expect(
+        "bridge: friend request sent",
+        web.call("POST", "/api/v1/friend-requests/", {"username": STRANGER}),
+        201,
+    )
+    expect(
+        "bridge: friend request accepted",
+        b_web.call(
+            "POST", f"/api/v1/friend-requests/{json.loads(sent[2])['id']}/accept"
+        ),
+        204,
+    )
+    chats = json.loads(
+        expect("bridge: a's chats", web.call("GET", "/api/v1/chats/"), 200)[2]
+    )
+    chat_id = next(chat["chat_id"] for chat in chats if chat["partner_id"] == b_id)
+
+    b = await accepted("bridge: b signs in", STRANGER, STRANGER_PASSWORD)
+    b.client.send_message(
+        mto=f"{USERNAME}@{GATEWAY_DOMAIN}", mbody="bridge-in", mtype="chat"
+    )
+    require(
+        "bridge: Jabber message appears in the web dialog",
+        await dialog_has(web, chat_id, "bridge-in", b_id, 5),
+        None,
+    )
+
+    await b.close()
+
+
 async def main() -> None:
     web = Browser()
     created = web.call(
@@ -733,6 +788,7 @@ async def main() -> None:
     await bans(web)
     await rooms(web)
     await federation()
+    await bridge(web)
 
     print("XMPP SMOKE OK")
 

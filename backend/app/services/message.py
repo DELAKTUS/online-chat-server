@@ -12,13 +12,13 @@ from app.repositories.attachment import attachment_repository
 from app.repositories.chat import chat_repository
 from app.repositories.message import message_repository
 from app.schemas.events import MessageCreated, MessageDeleted, MessageRef, MessageUpdated
+from app.schemas.message import BridgedMessageCreate, MessagePage, MessageUpdate
 from app.schemas.message import Message as MessageSchema
-from app.schemas.message import MessageCreate, MessagePage, MessageUpdate
 
 
 class MessageService:
     async def send(
-        self, db: AsyncSession, *, chat_id: int, obj_in: MessageCreate, user: User
+        self, db: AsyncSession, *, chat_id: int, obj_in: BridgedMessageCreate, user: User
     ) -> Message:
         if await chat_repository.get(db, chat_id) is None:
             raise HTTPException(status_code=404, detail="Chat not found")

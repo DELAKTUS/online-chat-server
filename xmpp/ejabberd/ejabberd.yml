@@ -7,6 +7,9 @@ define_macro:
   ROSTER_ACCESS: roster_edit
   PEER: b.chat.test
   REGISTER_API: nobody
+  GW: gw.a.chat.test
+  GW_SECRET: chat-xmpp-gateway-secret
+  GW_IP: "127.0.0.1"
 
 hosts:
   - HOST
@@ -27,6 +30,8 @@ s2s_access: s2s
 acl:
   peer:
     server: PEER
+  gateway:
+    server: GW
 
 listen:
   -
@@ -43,6 +48,11 @@ listen:
     module: ejabberd_s2s_in
     max_stanza_size: 524288
   -
+    port: 5347
+    ip: GW_IP
+    module: ejabberd_service
+    password: GW_SECRET
+  -
     port: 5281
     ip: "::"
     module: ejabberd_http
@@ -56,6 +66,7 @@ access_rules:
     deny: all
   stranger_exempt:
     - allow: peer
+    - allow: gateway
   s2s:
     allow: peer
   nobody:
