@@ -51,9 +51,7 @@ class RoomRepository(BaseRepository[Room, BaseModel, BaseModel]):
     async def owned_chat_ids(self, db: AsyncSession, *, owner_id: int) -> list[int]:
         return list(await db.scalars(select(Room.chat_id).where(Room.owner_id == owner_id)))
 
-    async def owned_summary(
-        self, db: AsyncSession, *, owner_id: int
-    ) -> list[Row[tuple[int, str, int]]]:
+    async def owned_summary(self, db: AsyncSession, *, owner_id: int) -> list[Row[int, str, int]]:
         member_count = (
             select(func.count())
             .where(ChatMember.chat_id == Room.chat_id)

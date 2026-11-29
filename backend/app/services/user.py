@@ -108,7 +108,7 @@ class UserService:
             await run_after_commit(work)
         await run_after_commit(cancel_invitations)
 
-    async def owned_rooms(self, db: AsyncSession, *, user: User) -> list[Row[tuple[int, str, int]]]:
+    async def owned_rooms(self, db: AsyncSession, *, user: User) -> list[Row[int, str, int]]:
         return await room_repository.owned_summary(db, owner_id=user.id)
 
 
