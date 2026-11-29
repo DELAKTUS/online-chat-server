@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -22,6 +23,7 @@ from app.repositories.chat import chat_repository
 from app.repositories.message import message_repository
 from app.repositories.user import user_repository
 from app.services.auth import auth_service
+from app.services.xmpp_client import xmpp_client
 
 
 @pytest.fixture(autouse=True)
@@ -56,6 +58,13 @@ def fresh_login_limiter(monkeypatch):
         "anonymous_limiter",
         RateLimiter(settings.ANONYMOUS_WRITE_LIMIT, settings.ANONYMOUS_WRITE_WINDOW_SECONDS),
     )
+
+
+@pytest.fixture(autouse=True)
+def xmpp_calls(monkeypatch):
+    mock = AsyncMock(return_value=0)
+    monkeypatch.setattr(xmpp_client, "call", mock)
+    return mock
 
 
 @pytest.fixture(autouse=True)

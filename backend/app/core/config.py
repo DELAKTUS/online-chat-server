@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     PASSWORD_HASH_CONCURRENCY: int = 4
     PASSWORD_HASH_QUEUE_LIMIT: int = 64
     XMPP_AUTH_SECRET: str = "chat-xmpp-extauth-secret"
+    XMPP_API_URL: str = "http://ejabberd:5281/api"
+    XMPP_API_TIMEOUT_SECONDS: float = 5.0
+    XMPP_DOMAIN: str = "a.chat.test"
+    XMPP_MUC_DOMAIN: str = "conference.a.chat.test"
+    XMPP_API_ENABLED: bool = True
     LOGIN_IP_LIMIT: int = 100
     TYPING_RELAY_INTERVAL_SECONDS: float = 2.0
     PRESENCE_IDLE_SECONDS: int = 60
