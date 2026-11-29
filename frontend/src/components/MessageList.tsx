@@ -171,6 +171,8 @@ export default function MessageList({
           return follow ? "auto" : false;
         }}
         alignToBottom
+        // Apply measured row heights before paint so a prepended page is corrected in the frame it lands.
+        skipAnimationFrameInResizeObserver
         computeItemKey={(_, { message }) =>
           "seq" in message ? message.seq : `pending-${message.client_msg_id}`
         }
