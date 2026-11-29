@@ -262,6 +262,33 @@ async def dave_client(db, dave):
         yield http
 
 
+@pytest_asyncio.fixture(loop_scope="session")
+async def signed_in_user(db):
+    clients: list[AsyncClient] = []
+
+    async def create(username: str):
+        created = await user_repository.create(
+            db,
+            obj_in={
+                "email": f"{username}@example.com",
+                "username": username,
+                "password_hash": password_hash.hash("correct-horse-battery"),
+            },
+        )
+        await db.commit()
+        http = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+        clients.append(http)
+        response = await http.post(
+            "/api/v1/auth/login", json={"email": created.email, "password": "correct-horse-battery"}
+        )
+        assert response.status_code == 200
+        return created, http
+
+    yield create
+    for http in clients:
+        await http.aclose()
+
+
 class AsgiSocket:
     def __init__(self, path: str, headers: dict[str, str]) -> None:
         self.inbox: asyncio.Queue[dict] = asyncio.Queue()
