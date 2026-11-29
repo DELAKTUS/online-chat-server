@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Friends, User Bans and Personal Dialogs
 status: executing
-stopped_at: Completed 07-11-PLAN.md
-last_updated: "2026-11-29T00:42:41.721Z"
+stopped_at: Completed 07-12-PLAN.md
+last_updated: "2026-11-29T00:46:38.248Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 07 execution started
-state_head: a9d030658d127cee25b74ca56f5ee7c26ab5170c
+state_head: 0c3b5ee33e64cc7ff749823e50c852b10a7ca096
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 95
-  completed_plans: 91
+  completed_plans: 92
   percent: 10
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 07 (Friends, User Bans and Personal Dialogs) — EXECUTING
-Plan: 12 of 15
+Plan: 13 of 15
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 07 execution started
 
@@ -147,6 +147,7 @@ Progress: [█░░░░░░░░░] 10%
 | Phase 07 P09 | 7 min | 2 tasks | 13 files |
 | Phase 07 P10 | 4 min | 2 tasks | 16 files |
 | Phase 07 P11 | 4 min | 2 tasks | 9 files |
+| Phase 07 P12 | 3 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -270,6 +271,7 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-10: crossing friend request found by sender.username in the cached requests; a successful Accept or Decline from the form resets the send mutation
 - [Phase 07]: Ban by username confirms with the same Ban bob? dialog as every other ban entry point (RESEARCH A16)
 - [Phase 07]: friendship.created stores the partner as {id, username} on the chat-list dialog row and sends its status to the presence store
+- [Phase 07]: Sidebar RoomLink and dialog rows share one ChatLink; contact menu reuses the deferred-action pattern of MessageActionsMenu
 
 ### Pending Todos
 
@@ -300,6 +302,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T00:42:41.400Z
-Stopped at: Completed 07-11-PLAN.md
+Last session: 2026-11-29T00:46:37.923Z
+Stopped at: Completed 07-12-PLAN.md
 Resume file: None
