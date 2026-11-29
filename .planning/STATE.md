@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 09
 current_phase_name: Jabber Client Access
 status: executing
-stopped_at: Completed 09-06-PLAN.md
-last_updated: "2026-11-29T12:23:38.481Z"
+stopped_at: Completed 09-08-PLAN.md
+last_updated: "2026-11-29T12:27:45.389Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 09 execution started
-state_head: df07477f0fae037d6744cdfeecabad7c15aac7f5
+state_head: 5ee45453cdee3486321c4c0cdb7bf75d5c25e3a0
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 118
-  completed_plans: 114
+  completed_plans: 115
   percent: 60
 ---
 
@@ -172,6 +172,7 @@ Progress: [██████░░░░] 60%
 | Phase 09 P04 | 9 min | 2 tasks | 7 files |
 | Phase 09 P05 | 8min | 3 tasks | 9 files |
 | Phase 09 P06 | 9 min | 2 tasks | 5 files |
+| Phase 09 P08 | 3 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -327,6 +328,7 @@ Recent decisions affecting current work:
 - [Phase 09]: 09-05: full ejabberd admin command set in one XmppClient; only the Phase 8 capacity run container sets XMPP_API_ENABLED=false
 - [Phase 09]: 09-05: smoke reads rosters from slixmpp client_roster, get_roster() answers an empty versioned result after login
 - [Phase 09]: Ban deletes the Jabber roster pair on every ban, friends or not; unban makes no ejabberd call
+- [Phase 09]: Account deletion calls unregister (only there) plus reverse roster delete_rosteritem; a reset uses kick_user; D-11 retire so T-09-36 applies
 
 ### Pending Todos
 
@@ -365,6 +367,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T12:23:38.036Z
-Stopped at: Completed 09-06-PLAN.md
+Last session: 2026-11-29T12:27:44.952Z
+Stopped at: Completed 09-08-PLAN.md
 Resume file: None

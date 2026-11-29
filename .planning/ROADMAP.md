@@ -417,7 +417,7 @@ Plans:
   3. A Jabber client joins a public room as a multi-user chat
   4. A personal message sent from a Jabber client to a user who is not a friend, or who has banned the sender, is not delivered
   5. The Jabber server is an ejabberd container in the compose stack, and the Python XMPP code uses slixmpp
-**Plans:** 6/10 plans executed
+**Plans:** 7/10 plans executed
 
 Plans:
 **Wave 1**
@@ -437,7 +437,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 09-06-PLAN.md — Wave 6: Remove friend and ban delete the roster pair; nothing passes between a banned pair in either direction
-- [ ] 09-08-PLAN.md — Wave 6: Password reset ends Jabber sessions; account deletion unregisters and cleans other users' rosters
+- [x] 09-08-PLAN.md — Wave 6: Password reset ends Jabber sessions; account deletion unregisters and cleans other users' rosters
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 09-07-PLAN.md — Wave 7: Public rooms mirrored as MUCs (create, rename, visibility, delete); room bans become outcasts; no mediated invitations
@@ -476,7 +476,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
 | 8. Account Deletion and Release Readiness | 10/12 | In Progress | - |
-| 9. Jabber Client Access | 6/10 | In Progress | - |
+| 9. Jabber Client Access | 7/10 | In Progress | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
 
 ## Backlog
