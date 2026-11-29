@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 09
 current_phase_name: Jabber Client Access
 status: executing
-stopped_at: Completed 09-03-PLAN.md
-last_updated: "2026-11-29T11:54:47.391Z"
+stopped_at: Completed 09-04-PLAN.md
+last_updated: "2026-11-29T12:04:35.261Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 09 execution started
-state_head: 904de5433d3f2d36546dc811d43b592390740375
+state_head: bd6fc678a7490198d7bea09e05413b1eed971298
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 118
-  completed_plans: 109
+  completed_plans: 110
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 09 (Jabber Client Access) — EXECUTING
-Plan: 4 of 10
+Plan: 5 of 10
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 09 execution started
 
@@ -169,6 +169,7 @@ Progress: [██████░░░░] 60%
 | Phase 09 P01 | 4 min | 2 tasks | 7 files |
 | Phase 09 P02 | 3 min | 2 tasks | 5 files |
 | Phase 09 P03 | 3 min | 3 tasks | 7 files |
+| Phase 09 P04 | 9 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -320,6 +321,7 @@ Recent decisions affecting current work:
 - [Phase 09]: Admin API on 5281 inside the compose network only, restricted by api_permissions to private ranges and an explicit command list without register
 - [Phase 09]: ejabberd conference host is the macro MUC_HOST so the certificate SAN and mod_muc read one value; s2s refused by s2s_access none with no s2s listener
 - [Phase 09]: Jabber mechanisms read from slixmpp feature_mechanisms.mech_list (set after STARTTLS); K020 proved the PLAIN-only and no-credential-cache checks by mutating ejabberd.yml
+- [Phase 09]: Plan 09-04: mod_local_friends_only asks only the ejabberd roster; XMPP_LOCAL_FRIENDS_ONLY switches roster lock, mod_block_strangers local rule and the filter together
 
 ### Pending Todos
 
@@ -358,6 +360,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T11:54:47.053Z
-Stopped at: Completed 09-03-PLAN.md
+Last session: 2026-11-29T12:04:34.907Z
+Stopped at: Completed 09-04-PLAN.md
 Resume file: None
