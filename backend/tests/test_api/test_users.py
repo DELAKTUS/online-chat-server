@@ -6,6 +6,7 @@ from sqlalchemy import event, func, select, update
 
 from app.models.user import User
 from app.models.user_session import UserSession
+from app.models.username import RegisteredUsername
 from app.realtime.hub import hub
 from app.repositories.room import room_repository
 from app.repositories.user import user_repository
@@ -32,6 +33,8 @@ async def test_me_returns_the_signed_in_user(signed_in_client):
 
 
 async def test_me_returns_a_reserved_username(signed_in_client, user, db):
+    db.add(RegisteredUsername(username="admin"))
+    await db.flush()
     user.username = "admin"
     await db.flush()
 

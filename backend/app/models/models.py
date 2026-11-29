@@ -12,3 +12,4 @@ from app.models.room_invitation import RoomInvitation
 from app.models.user import User
 from app.models.user_ban import UserBan
 from app.models.user_session import UserSession
+from app.models.username import RegisteredUsername
