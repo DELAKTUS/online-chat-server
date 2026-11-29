@@ -28,6 +28,7 @@ from app.schemas.presence import UserPresence
 from app.schemas.room import CatalogRoom, RoomCreate, RoomUpdate, RoomVisibility
 from app.schemas.room import Room as RoomSchema
 from app.schemas.room_invitation import InvitationRef
+from app.services.xmpp_client import xmpp_client
 
 logger = logging.getLogger(__name__)
 
@@ -58,11 +59,17 @@ class RoomService:
             role=MemberRole.owner,
             joined_at=membership.joined_at,
         )
+        public = obj_in.visibility is RoomVisibility.public
+        name, description = obj_in.name, obj_in.description
 
         async def after_commit() -> None:
             topic = f"chat:{chat_id}"
             hub.subscribe_user(member.user_id, topic)
             hub.publish(topic, MemberJoined(member=member))
+            if public:
+                await run_after_commit(
+                    lambda: xmpp_client.create_room(chat_id, title=name, description=description)
+                )
 
         return room, after_commit
 

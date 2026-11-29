@@ -405,6 +405,118 @@ async def bans(web: Browser) -> None:
     await b.close()
 
 
+def sign_in(username: str, password: str) -> Browser:
+    web = Browser()
+    expect(
+        f"web sign in {username}",
+        web.call(
+            "POST",
+            "/api/v1/auth/login",
+            {
+                "email": f"{username}@chat.local",
+                "password": password,
+                "keep_signed_in": False,
+            },
+        ),
+        200,
+    )
+    return web
+
+
+async def muc_rooms(session: Session) -> dict[str, str]:
+    reply = await session.client.plugin["xep_0030"].get_items(
+        jid=JID(XMPP_MUC_DOMAIN), local=False, timeout=5
+    )
+    return {str(jid): name or "" for jid, _, name in reply["disco_items"]["items"]}
+
+
+async def join(session: Session, room: str, nick: str) -> Presence | None:
+    session.client.plugin["xep_0045"].join_muc(JID(room), nick)
+    return await session.wait(
+        lambda s: (
+            isinstance(s, Presence)
+            and s["from"].full == f"{room}/{nick}"
+            and s["type"] != "error"
+        ),
+        5,
+    )
+
+
+async def rooms(web: Browser) -> None:
+    b_web = sign_in(STRANGER, STRANGER_PASSWORD)
+    name = f"x{RUN}"
+    created = expect(
+        "muc: a creates a public room",
+        web.call(
+            "POST",
+            "/api/v1/rooms/",
+            {"name": name, "description": "Jabber smoke", "visibility": "public"},
+        ),
+        201,
+    )
+    chat_id = json.loads(created[2])["chat_id"]
+    room = f"room-{chat_id}@{XMPP_MUC_DOMAIN}"
+
+    a = await accepted("muc: a signs in", USERNAME, PASSWORD)
+    b = await accepted("muc: b signs in", STRANGER, STRANGER_PASSWORD)
+    a_bare, b_bare = a.client.boundjid.bare, b.client.boundjid.bare
+
+    listing = await muc_rooms(a)
+    require(
+        "muc: disco lists the room under its web name",
+        listing.get(room, "").startswith(name),
+        listing,
+    )
+
+    require("muc: a joins the room", await join(a, room, USERNAME), None)
+    require("muc: b joins the room", await join(b, room, STRANGER), None)
+    for who, session, other_nick, other_bare in (
+        ("a", a, STRANGER, b_bare),
+        ("b", b, USERNAME, a_bare),
+    ):
+        seen = await session.wait(
+            lambda s: (
+                isinstance(s, Presence)
+                and s["from"].full == f"{room}/{other_nick}"
+                and s["muc"]["jid"].bare == other_bare
+            ),
+            5,
+        )
+        require(
+            f"muc: {who} sees the other occupant's real JID", seen is not None, None
+        )
+
+    catalog = expect(
+        "muc: catalog request",
+        b_web.call("GET", f"/api/v1/rooms/?q={name}"),
+        200,
+    )
+    entry = next(
+        item for item in json.loads(catalog[2])["items"] if item["chat_id"] == chat_id
+    )
+    require(
+        "muc: joining the MUC adds no web member",
+        entry["member_count"] == 1 and not entry["is_member"],
+        entry,
+    )
+
+    new_room = f"room-x{RUN}new@{XMPP_MUC_DOMAIN}"
+    b.client.plugin["xep_0045"].join_muc(JID(new_room), STRANGER)
+    refusal = await b.wait(
+        lambda s: (
+            isinstance(s, Presence)
+            and s["from"].bare == new_room
+            and s["type"] == "error"
+        ),
+        5,
+    )
+    require("muc: joining an unknown address is refused", refusal is not None, None)
+    require("muc: no room was created", new_room not in await muc_rooms(a), None)
+
+    await a.close()
+    await b.close()
+
+
 async def main() -> None:
     web = Browser()
     created = web.call(
@@ -464,6 +576,7 @@ async def main() -> None:
     await strangers()
     await friends(web)
     await bans(web)
+    await rooms(web)
 
     print("XMPP SMOKE OK")
 
