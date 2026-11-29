@@ -12,6 +12,18 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 ### Validated
 
+- ✓ Self-registration with email, password and a unique username; email is unique; username is immutable after registration; no email verification — Phase 1
+- ✓ Sign in with email and password; login persists across browser close/reopen — Phase 1
+- ✓ Sign out ends the current browser session only; other sessions stay valid — Phase 1
+- ✓ Password reset by emailed link, and password change for logged-in users; passwords stored hashed; no forced periodic change — Phase 1
+- ✓ Active sessions screen: list of sessions with browser/IP details; no automatic logout on inactivity — Phase 1
+- ✓ The project builds and runs with `docker compose up` in the repository root — Phase 1
+- ✓ Send images and arbitrary file types by upload button and by copy and paste (drag-and-drop as well) — Phase 5
+- ✓ The original file name is preserved; an optional comment can be added — Phase 5
+- ✓ Files and images in a room are downloadable only by its current members — Phase 5
+- ✓ A file stays stored after its uploader loses room access, but the uploader can no longer see, download or manage it — Phase 5
+- ✓ Files are stored on the local file system; maximum file size 20 MB, maximum image size 3 MB — Phase 5
+- ✓ The input area supports multiline text, emoji, file/image attachment and reply to a message — Phase 5
 - ✓ Private rooms are not in the catalog and are joined by invitation only; users can invite other users to private rooms — Phase 6
 - ✓ Deleting a room permanently deletes all its messages, files and images — Phase 6
 - ✓ One owner per room, always an admin and unable to lose admin rights — Phase 6
@@ -25,10 +37,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Accounts and authentication**
 
-- [ ] Self-registration with email, password and a unique username; email is unique; username is immutable after registration; no email verification
-- [ ] Sign in with email and password; login persists across browser close/reopen
-- [ ] Sign out ends the current browser session only; other sessions stay valid
-- [ ] Password reset by emailed link, and password change for logged-in users; passwords stored hashed; no forced periodic change
 - [ ] "Delete account": the account is removed, rooms owned by the user are deleted with all their messages, files and images permanently, and membership in other rooms is removed
 
 **Presence and sessions**
@@ -36,7 +44,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - [ ] Presence statuses online, AFK and offline, shown for contacts and room members
 - [ ] AFK only when all open tabs have had no interaction for more than 1 minute; online when active in at least one tab; offline only when all tabs are closed or offloaded by the browser
 - [ ] Correct behaviour when the same user has several tabs open
-- [ ] Active sessions screen: list of sessions with browser/IP details, log out selected sessions; no automatic logout on inactivity
+- [ ] Log out selected sessions from the active sessions screen (Phase 2)
 
 **Contacts / friends**
 
@@ -64,11 +72,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Attachments**
 
-- [ ] Send images and arbitrary file types by upload button and by copy and paste
-- [ ] The original file name is preserved; an optional comment can be added
-- [ ] Files and images are downloadable only by current room members or the participants of the personal chat
-- [ ] A file stays stored after its uploader loses room access, but the uploader can no longer see, download or manage it
-- [ ] Files are stored on the local file system; maximum file size 20 MB, maximum image size 3 MB
+- [ ] Files and images in a personal chat are downloadable only by its two participants (personal dialogs arrive in Phase 7)
 
 **Notifications**
 
@@ -88,7 +92,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - [ ] Typical web chat layout: top menu, message area in the centre, message input at the bottom, rooms and contacts list on the side
 - [ ] After entering a room the room list compacts accordion-style; room members are shown on the right with their online statuses
 - [ ] The chat window scrolls to new messages only when the user is already at the bottom, never forces a scroll while the user reads older messages, and loads older history by infinite scroll
-- [ ] The input area supports multiline text, emoji, file/image attachment and reply to a message
 - [ ] The look is a classic web chat, not a modern social network or collaboration suite
 
 **Jabber (XMPP) — advanced, built after the core**
@@ -102,7 +105,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 **Delivery**
 
 - [ ] The project lives in a public GitHub repository
-- [ ] The project builds and runs with `docker compose up` in the repository root
 
 ### Out of Scope
 
@@ -149,7 +151,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Core is finished and verified before Jabber; Jabber is built in the order client login, federation, load test, admin screens | Only a few days are available, and the source makes Jabber conditional on finishing the core | — Pending |
 | Backend in Python + FastAPI with PostgreSQL | User's choice | — Pending |
 | Frontend as a React + TypeScript single-page app | User's choice | — Pending |
-| Password reset mail through a mail catcher by default, real SMTP by environment variables | Reviewers run it with no mail account | — Pending |
+| Password reset mail through a mail catcher by default, real SMTP by environment variables | Reviewers run it with no mail account | ✓ Phase 1 |
 | "Done" is judged by reviewers running `docker compose up` and clicking through the requirements | The jam's submission rule | — Pending |
 | Jabber runs on ejabberd as a separate container, with the slixmpp Python library for the load test and bridge | Research found no usable XMPP server written in Python; the user accepted this reading of "use a Jabber library" | — Pending |
 | Jabber scope: client login, one-to-one messaging, public rooms as multi-user chats, federation, load test, admin screens, and a time-boxed web-to-Jabber bridge | User's choice; research rates the bridge as the largest scope risk, so it may be dropped with the level stated in the README | — Pending |
@@ -160,6 +162,12 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Demo data is created only by a documented command or flag | User's choice | — Pending |
 | Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | — Pending |
 | One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | — Pending |
+| Attachment files live on the named volume `uploads` under UUID names and are served only through a policy-checked download route: images inline, other files as attachments with `nosniff` | The source requires local file storage; serving through the policy keeps files to current members and stops an uploaded page from running as the site | ✓ Phase 5 |
+| An upload joins a message only when the message is sent; the uploader discards an unsent upload, and a startup sweep removes the rest | A deleted message's file can never be sent again, and no orphan files pile up | ✓ Phase 5 |
+| The emoji picker uses native emoji | No request leaves the site's origin | ✓ Phase 5 |
+| Sessions are server-side rows keyed by the SHA-256 digest of an opaque HttpOnly SameSite=Lax cookie; Keep me signed in (checked by default) gives the cookie a 30-day Max-Age, unchecked makes it end with the browser | The Sessions screen needs revocable sessions, and the database never holds a usable token | ✓ Phase 1 |
+| A password reset logs out every session and a password change keeps the others; the reset link works once, expires in 60 minutes and carries its token in the URL fragment | The source's session rules; a fragment never reaches the server in a request | ✓ Phase 1 |
+| nginx is the only published port and overwrites X-Forwarded-For with $remote_addr; the Mailpit inbox is served under /mailpit/ on the same origin | One origin for cookies, the API and the inbox; a client cannot spoof the address shown on the Sessions screen | ✓ Phase 1 |
 | Backend code follows `.claude/rules/fastapi-service-architecture.md` and the `building-fastapi-services` skill; where the layout or code samples in `.planning/research/` differ, the rule file wins | The rule file carries the house conventions and its templates were run on the pinned stack; the research sketches were not | — Pending |
 | Ban and Remove from room share one route and service; the cause travels only in the membership.revoked event and is never stored | Removal by an admin is a ban (MOD-05), so one path keeps the two identical | ✓ Good — Phase 6 |
 | The owner's admin role is pinned by a composite foreign key (fk_rooms_owner_admin), not only by service checks | MOD-01 must hold for every writer, including scripts and future paths | ✓ Good — Phase 6 |
@@ -183,4 +191,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-29 after Phase 6*
+*Last updated: 2026-11-29 after Phase 1*

@@ -12,11 +12,11 @@ The build starts from a stack that a reviewer brings up with `docker compose up`
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Runnable Stack and Accounts** - Fresh clone starts with `docker compose up`; users register, sign in, reset passwords and see their sessions
+- [x] **Phase 1: Runnable Stack and Accounts** - Fresh clone starts with `docker compose up`; users register, sign in, reset passwords and see their sessions (completed 2026-11-29)
 - [ ] **Phase 2: Realtime Room Chat** - Classic chat layout; create, find, join and leave public rooms; messages arrive live and persist
 - [ ] **Phase 3: Message Actions and History** - Reply, edit, delete, typing indicator, infinite history and scroll that never jumps
 - [ ] **Phase 4: Presence and Unread Indicators** - Online, AFK and offline across tabs; unread markers and tab-title count
-- [ ] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access
+- [x] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access (completed 2026-11-29)
 - [x] **Phase 6: Private Rooms and Moderation** - Invitations, room settings, admin roles, bans, room deletion and the Manage room dialog (completed 2026-11-29)
 - [ ] **Phase 7: Friends, User Bans and Personal Dialogs** - Friend requests, contacts with presence, one-to-one dialogs, user-to-user bans
 - [ ] **Phase 8: Account Deletion and Release Readiness** - Account deletion, public repo and README, demo data, capacity and consistency checks
@@ -35,7 +35,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User signs in with email and password; with "Keep me signed in" checked the login survives closing and reopening the browser, unchecked it ends when the browser closes; sign out ends only the current browser's session; a session is never logged out for inactivity; repeated wrong passwords are rate limited
   4. Forgot-password sends a link that the reviewer opens in the mail catcher inbox in the browser (real SMTP when its environment variables are set); the link sets a new password once, then expires, and signs out every session; repeated reset requests are rate limited; a signed-in user changes the password after entering the current one, and their other sessions stay signed in
   5. The Sessions screen lists the user's active sessions with browser and IP details, with the current session marked
-**Plans:** 15/15 plans executed
+**Plans:** 15/15 plans complete
 
 Plans:
 **Wave 1**
@@ -214,7 +214,7 @@ Plans:
   3. A file over 20 MB or an image over 3 MB is refused with a clear message
   4. Only current room members can view or download an attachment; after the uploader leaves the room, the file stays for the others but the uploader can no longer see, download or manage it; files survive a restart
   5. The message input offers multiline text, an emoji picker, file attaching and a "replying to" chip that can be cancelled
-**Plans:** 14/14 plans executed
+**Plans:** 14/14 plans complete
 
 Plans:
 **Wave 1**
@@ -412,11 +412,11 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Runnable Stack and Accounts | 15/15 | In Progress | - |
+| 1. Runnable Stack and Accounts | 15/15 | Complete    | 2026-11-29 |
 | 2. Realtime Room Chat | 18/18 | In Progress | - |
 | 3. Message Actions and History | 11/11 | In Progress | - |
 | 4. Presence and Unread Indicators | 9/9 | In Progress | - |
-| 5. Attachments | 14/14 | In Progress | - |
+| 5. Attachments | 14/14 | Complete    | 2026-11-29 |
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | In Progress | - |
 | 8. Account Deletion and Release Readiness | 0/TBD | Not started | - |

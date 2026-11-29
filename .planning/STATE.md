@@ -10,10 +10,10 @@ last_activity_desc: Phase 07 execution started
 state_head: 4cee816ed95ac076dc96a11add978872365f8148
 progress:
   total_phases: 10
-  completed_phases: 1
+  completed_phases: 3
   total_plans: 95
   completed_plans: 95
-  percent: 10
+  percent: 30
 ---
 
 # Project State
@@ -32,12 +32,12 @@ Plan: 15 of 15
 Status: Phase complete — ready for verification
 Last activity: 2026-11-29 — Phase 07 execution started
 
-Progress: [█░░░░░░░░░] 10%
+Progress: [███░░░░░░░] 30%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13
+- Total plans completed: 42
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -45,6 +45,8 @@ Progress: [█░░░░░░░░░] 10%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
+| 01 | 15 | - | - |
+| 05 | 14 | - | - |
 | 06 | 13 | - | - |
 
 **Recent Trend:**
@@ -288,7 +290,10 @@ None yet.
 ### Blockers/Concerns
 
 - Phase 2: "Message queues on server" from the source is still open; research reads it as a bounded outbound queue per connection with no external broker. Settle it in phase discussion.
-- Phases 2, 5, 6: build the membership, ban, owner and file-access constraints in the phase that adds them; Phase 8 (PERF-05) only proves them under concurrency.
+- Phases 2, 6: build the membership, ban, owner and file-access constraints in the phase that adds them; Phase 8 (PERF-05) only proves them under concurrency.
+- [Phase 5] `scripts/explain_plans.py` has open code-review findings WR-02..WR-05 and IN-01..IN-03: the gate re-runs mutating statements before EXPLAIN and some checks are weak; harden it in a follow-up.
+- [Phase 1] Ten Info code-review findings (IN-01..IN-10 in `01-REVIEW.md`) are still untriaged in `01-REVIEW-DISPOSITION.md`; none touches a success criterion.
+- [Phase 1] `01-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
 - Phase 9: spike needed. Open points are the ejabberd external-auth protocol, Python in the derived image, behaviour under login bursts, and whether Jabber starts with a plain `docker compose up` or behind a profile.
 - Phase 10: spike needed. Open points are Docker DNS, dialback and self-signed s2s trust. Federation traffic statistics have no verified source, and the dashboard must not show fixed numbers.
 - Phase 8: prove the Phase 6 races with two connections: a join or accept racing a ban or unban, and a send or join racing a room delete (deferred by the Phase 6 verification).
@@ -305,7 +310,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 | Phase | State | Resume |
 |-------|-------|--------|
-| 1 | verification_deferred_human | /gsd-verify-work 1 |
 | 2 | verification_deferred_human | /gsd-verify-work 2 |
 
 ## Session Continuity
