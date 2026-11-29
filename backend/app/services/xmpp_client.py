@@ -65,6 +65,9 @@ class XmppClient:
     async def unregister(self, username: str) -> None:
         await self.call("unregister", {"user": username, "host": self.domain})
 
+    async def remove_mam_for_user(self, username: str) -> None:
+        await self.call("remove_mam_for_user", {"user": username, "host": self.domain})
+
     async def create_room(self, chat_id: int, *, title: str, description: str) -> None:
         try:
             await self.call(

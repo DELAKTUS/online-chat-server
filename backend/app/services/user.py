@@ -110,6 +110,7 @@ class UserService:
             await run_after_commit(work)
         await run_after_commit(cancel_invitations)
         await run_after_commit(lambda: xmpp_client.unregister(username))
+        await run_after_commit(lambda: xmpp_client.remove_mam_for_user(username))
 
         async def drop_roster_items_pointing_here() -> None:
             suffix = f"@{xmpp_client.domain}"

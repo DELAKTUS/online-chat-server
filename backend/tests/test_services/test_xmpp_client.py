@@ -94,6 +94,11 @@ COMMANDS = [
     (lambda c: c.kick("alice"), "kick_user", {"user": "alice", "host": "a.chat.test"}),
     (lambda c: c.unregister("alice"), "unregister", {"user": "alice", "host": "a.chat.test"}),
     (
+        lambda c: c.remove_mam_for_user("alice"),
+        "remove_mam_for_user",
+        {"user": "alice", "host": "a.chat.test"},
+    ),
+    (
         lambda c: c.create_room(7, title="General", description="Talk"),
         "create_room_with_opts",
         {

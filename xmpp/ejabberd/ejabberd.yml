@@ -82,6 +82,7 @@ api_permissions:
       - process_rosteritems
       - kick_user
       - unregister
+      - remove_mam_for_user
       - create_room_with_opts
       - destroy_room
       - change_room_option

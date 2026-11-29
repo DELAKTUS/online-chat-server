@@ -72,6 +72,10 @@ def unregister_call(username: str):
     return call("unregister", {"user": username, "host": "a.chat.test"})
 
 
+def remove_mam_call(username: str):
+    return call("remove_mam_for_user", {"user": username, "host": "a.chat.test"})
+
+
 def list_call(contact: str):
     return call(
         "process_rosteritems",
@@ -100,6 +104,7 @@ async def test_deleting_the_account_unregisters_and_drops_other_users_roster_ite
     assert response.status_code == 204
     assert xmpp_calls.await_args_list == [
         unregister_call("alice"),
+        remove_mam_call("alice"),
         list_call("alice@a.chat.test"),
         delete_call("bob", "alice"),
     ]
@@ -112,7 +117,7 @@ async def test_roster_items_owned_on_other_domains_are_left_alone(signed_in_clie
 
     await delete_account(signed_in_client)
 
-    assert xmpp_calls.await_args_list[2:] == [delete_call("bob", "alice")]
+    assert xmpp_calls.await_args_list[3:] == [delete_call("bob", "alice")]
 
 
 async def test_a_failed_unregister_does_not_skip_the_roster_cleanup(signed_in_client, xmpp_calls):
@@ -122,6 +127,21 @@ async def test_a_failed_unregister_does_not_skip_the_roster_cleanup(signed_in_cl
 
     assert response.status_code == 204
     assert xmpp_calls.await_args_list[1:] == [
+        remove_mam_call("alice"),
+        list_call("alice@a.chat.test"),
+        delete_call("bob", "alice"),
+    ]
+
+
+async def test_a_failed_archive_removal_does_not_fail_the_deletion_or_skip_the_roster_cleanup(
+    signed_in_client, xmpp_calls
+):
+    xmpp_calls.side_effect = roster_answers(["bob@a.chat.test"], fail="remove_mam_for_user")
+
+    response = await delete_account(signed_in_client)
+
+    assert response.status_code == 204
+    assert xmpp_calls.await_args_list[2:] == [
         list_call("alice@a.chat.test"),
         delete_call("bob", "alice"),
     ]
