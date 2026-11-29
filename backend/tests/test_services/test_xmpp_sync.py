@@ -3,10 +3,15 @@ from unittest.mock import call
 import pytest
 
 from app import policy
+from app.repositories.chat import chat_repository
+from app.repositories.chat_member import chat_member_repository
+from app.repositories.room import room_repository
+from app.repositories.room_ban import room_ban_repository
 from app.services.friend_request import friend_request_service
 from app.services.xmpp_client import XmppUnavailable
 from app.services.xmpp_sync import xmpp_sync
 from tests.test_policy import ban
+from tests.test_services.test_room import create_room_call, room_call
 
 DOMAIN = "a.chat.test"
 
@@ -45,8 +50,11 @@ def roster(xmpp_calls):
     return answers
 
 
+READS = {"process_rosteritems", "muc_online_rooms", "get_room_options", "get_room_affiliations"}
+
+
 def write_calls(xmpp_calls) -> list:
-    return [c for c in xmpp_calls.await_args_list if c.args[0] != "process_rosteritems"]
+    return [c for c in xmpp_calls.await_args_list if c.args[0] not in READS]
 
 
 async def befriend(db, sender, recipient) -> None:
@@ -106,3 +114,204 @@ async def test_an_unreachable_ejabberd_propagates_out_of_the_roster_pass(db, xmp
 
     with pytest.raises(XmppUnavailable):
         await xmpp_sync.reconcile_rosters(db)
+
+
+LIVE_ROOM_OPTIONS = {
+    "allow_change_subj": "false",
+    "allow_private_messages_from_visitors": "nobody",
+    "allow_query_users": "false",
+    "allow_subscription": "false",
+    "allow_user_invites": "false",
+    "allow_visitor_nickchange": "true",
+    "allow_visitor_status": "true",
+    "allow_voice_requests": "false",
+    "allowpm": "none",
+    "anonymous": "false",
+    "captcha_protected": "false",
+    "captcha_whitelist": "{0,nil}",
+    "description": "hi",
+    "enable_hats": "true",
+    "lang": "en",
+    "logging": "false",
+    "mam": "false",
+    "max_users": "1000",
+    "members_by_default": "true",
+    "members_only": "false",
+    "moderated": "false",
+    "password": "",
+    "password_protected": "false",
+    "persistent": "true",
+    "presence_broadcast": "[moderator,participant,visitor]",
+    "public": "true",
+    "public_list": "true",
+    "pubsub": "",
+    "title": "lobby",
+    "vcard": "",
+    "vcard_xupdate": "undefined",
+    "voice_request_min_interval": "1800",
+}
+
+
+def room_options(title: str, description: str) -> dict[str, str]:
+    return {**LIVE_ROOM_OPTIONS, "title": title, "description": description}
+
+
+def outcast_entry(name: str, domain: str = DOMAIN, affiliation: str = "outcast") -> dict[str, str]:
+    return {"affiliation": affiliation, "jid": jid(name, domain), "reason": ""}
+
+
+def muc_jid(chat_id: int | str) -> str:
+    return f"room-{chat_id}@conference.a.chat.test"
+
+
+@pytest.fixture
+def muc(xmpp_calls):
+    state: dict = {"rooms": [], "options": {}, "affiliations": {}}
+
+    async def answer(command: str, args: dict[str, object]):
+        match command:
+            case "muc_online_rooms":
+                return state["rooms"]
+            case "get_room_options":
+                return state["options"][args["room"]]
+            case "get_room_affiliations":
+                return state["affiliations"].get(args["room"], [])
+        return 0
+
+    xmpp_calls.side_effect = answer
+    return state
+
+
+async def make_room(db, owner, name: str, description: str = "", visibility: str = "public") -> int:
+    chat = await chat_repository.create(db, obj_in={"kind": "room"})
+    chat_id = chat.id
+    await chat_member_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": owner.id, "role": "admin"}
+    )
+    await room_repository.create(
+        db,
+        obj_in={
+            "chat_id": chat_id,
+            "name": name,
+            "description": description,
+            "visibility": visibility,
+            "owner_id": owner.id,
+        },
+    )
+    await db.commit()
+    return chat_id
+
+
+async def ban_from_room(db, chat_id: int, banned, banner) -> None:
+    await room_ban_repository.create(
+        db, obj_in={"chat_id": chat_id, "user_id": banned.id, "banned_by": banner.id}
+    )
+    await db.commit()
+
+
+def set_affiliation_call(chat_id: int, username: str, affiliation: str):
+    return room_call(
+        "set_room_affiliation", chat_id, user=username, host=DOMAIN, affiliation=affiliation
+    )
+
+
+async def test_rooms_are_created_for_public_rooms_and_destroyed_when_none_is_left(
+    db, user, xmpp_calls, muc
+):
+    lobby = await make_room(db, user, "lobby", "hi")
+    hall = await make_room(db, user, "hall")
+    private = await make_room(db, user, "secret", visibility="private")
+    muc["rooms"] = [muc_jid(hall), muc_jid(9), "lounge@conference.a.chat.test"]
+    muc["options"][f"room-{hall}"] = room_options("hall", "")
+
+    await xmpp_sync.reconcile_rooms(db)
+
+    writes = write_calls(xmpp_calls)
+    assert len(writes) == 2
+    assert create_room_call(lobby, "lobby", "hi") in writes
+    assert room_call("destroy_room", 9) in writes
+    assert all(f"room-{private}" not in str(c) and "lounge" not in str(c) for c in writes)
+
+
+async def test_a_differing_title_or_description_is_set_and_matching_options_make_no_call(
+    db, user, xmpp_calls, muc
+):
+    hall = await make_room(db, user, "hall", "big")
+    muc["rooms"] = [muc_jid(hall)]
+    muc["options"][f"room-{hall}"] = room_options("old", "big")
+
+    await xmpp_sync.reconcile_rooms(db)
+
+    assert write_calls(xmpp_calls) == [
+        room_call("change_room_option", hall, option="title", value="hall")
+    ]
+
+    xmpp_calls.reset_mock()
+    muc["options"][f"room-{hall}"] = room_options("hall", "")
+
+    await xmpp_sync.reconcile_rooms(db)
+
+    assert write_calls(xmpp_calls) == [
+        room_call("change_room_option", hall, option="description", value="big")
+    ]
+
+    xmpp_calls.reset_mock()
+    muc["options"][f"room-{hall}"] = room_options("hall", "big")
+
+    await xmpp_sync.reconcile_rooms(db)
+
+    assert write_calls(xmpp_calls) == []
+
+
+async def test_outcasts_become_exactly_the_banned_users_of_the_local_domain(
+    db, user, bob, carol, xmpp_calls, muc
+):
+    hall = await make_room(db, user, "hall")
+    await ban_from_room(db, hall, bob, user)
+    muc["rooms"] = [muc_jid(hall)]
+    muc["options"][f"room-{hall}"] = room_options("hall", "")
+    muc["affiliations"][f"room-{hall}"] = [
+        outcast_entry(carol.username),
+        outcast_entry("dave", "b.chat.test"),
+        outcast_entry("erin", affiliation="member"),
+    ]
+
+    await xmpp_sync.reconcile_rooms(db)
+
+    writes = write_calls(xmpp_calls)
+    assert len(writes) == 2
+    assert set_affiliation_call(hall, bob.username, "outcast") in writes
+    assert set_affiliation_call(hall, carol.username, "none") in writes
+
+
+async def test_a_created_room_gets_its_banned_users_as_outcasts_after_the_create(
+    db, user, dave, xmpp_calls, muc
+):
+    lobby = await make_room(db, user, "lobby", "hi")
+    await ban_from_room(db, lobby, dave, user)
+
+    await xmpp_sync.reconcile_rooms(db)
+
+    assert write_calls(xmpp_calls) == [
+        create_room_call(lobby, "lobby", "hi"),
+        set_affiliation_call(lobby, dave.username, "outcast"),
+    ]
+
+
+async def test_reconcile_runs_the_roster_pass_and_the_room_pass(db, user, bob, xmpp_calls, muc):
+    await befriend(db, user, bob)
+    lobby = await make_room(db, user, "lobby", "hi")
+    muc_calls = xmpp_calls.side_effect
+
+    async def answer(command: str, args: dict[str, object]):
+        if command == "process_rosteritems":
+            return []
+        return await muc_calls(command, args)
+
+    xmpp_calls.side_effect = answer
+
+    await xmpp_sync.reconcile(db)
+
+    writes = write_calls(xmpp_calls)
+    assert add_call(user.username, bob.username) in writes
+    assert create_room_call(lobby, "lobby", "hi") in writes
