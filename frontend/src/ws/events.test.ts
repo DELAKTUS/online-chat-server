@@ -741,4 +741,100 @@ describe("handleServerEvent", () => {
     expect(queryClient.getQueryData(["messages", 7])).toBeUndefined();
     expect(queryClient.getQueryData(["members", 7])).toBeUndefined();
   });
+
+  describe("user.deleted", () => {
+    const gone = { type: "user.deleted" as const, user: { id: 9 } };
+    const carol = { id: 9, username: "carol" };
+    const byCarol = (seq: number, chatId = 7): Message => ({
+      ...message(seq),
+      chat_id: chatId,
+      author_id: 9,
+      author: carol,
+    });
+    const dialogRow = (chatId: number, partnerId: number, username: string) => ({
+      chat_id: chatId,
+      kind: "dm" as const,
+      room: null,
+      partner_id: partnerId,
+      partner: { id: partnerId, username },
+      can_post: true,
+      last_read_seq: 0,
+      unread_count: 0,
+    });
+
+    it("anonymises their messages and the quotes of them in every cached chat", () => {
+      const bobs = message(2);
+      const quoting: Message = {
+        ...message(3),
+        reply_to_seq: 1,
+        reply_to: { seq: 1, author_id: 9, author: carol, snippet: "m1" },
+      };
+      queryClient.setQueryData<MessagesCache>(["messages", 7], {
+        items: [byCarol(1), bobs, quoting],
+        hasOlder: true,
+      });
+      queryClient.setQueryData<MessagesCache>(["messages", 8], {
+        items: [byCarol(1, 8)],
+        hasOlder: false,
+      });
+
+      handleServerEvent(queryClient, gone, ME);
+
+      const first = queryClient.getQueryData<MessagesCache>(["messages", 7]);
+      expect(first?.hasOlder).toBe(true);
+      expect(first?.items.map((m) => [m.seq, m.author_id, m.author])).toEqual([
+        [1, null, null],
+        [2, 2, { id: 2, username: "bob" }],
+        [3, 2, { id: 2, username: "bob" }],
+      ]);
+      expect(first?.items[1]).toBe(bobs);
+      expect(first?.items[2].reply_to).toEqual({
+        seq: 1,
+        author_id: null,
+        author: null,
+        snippet: "m1",
+      });
+      expect(
+        queryClient
+          .getQueryData<MessagesCache>(["messages", 8])
+          ?.items.map((m) => [m.author_id, m.author]),
+      ).toEqual([[null, null]]);
+    });
+
+    it("drops them from every member list", () => {
+      queryClient.setQueryData(["members", 7], [member(2, "bob"), member(9, "carol")]);
+      queryClient.setQueryData(["members", 8], [member(9, "carol")]);
+
+      handleServerEvent(queryClient, gone, ME);
+
+      expect(queryClient.getQueryData<Member[]>(["members", 7])?.map((m) => m.user_id)).toEqual([
+        2,
+      ]);
+      expect(queryClient.getQueryData(["members", 8])).toEqual([]);
+    });
+
+    it("freezes the dialog with them and leaves every other chat row as it was", () => {
+      const room = chat(7, "core-team");
+      const withBob = dialogRow(30, 2, "bob");
+      queryClient.setQueryData(["chat-list"], [room, dialogRow(31, 9, "carol"), withBob]);
+
+      handleServerEvent(queryClient, gone, ME);
+
+      const rows = queryClient.getQueryData<unknown[]>(["chat-list"]);
+      expect(rows?.[0]).toBe(room);
+      expect(rows?.[1]).toEqual({
+        ...dialogRow(31, 9, "carol"),
+        partner_id: null,
+        partner: null,
+        can_post: false,
+      });
+      expect(rows?.[2]).toBe(withBob);
+    });
+
+    it("changes nothing when no cache mentions them", () => {
+      handleServerEvent(queryClient, gone, ME);
+
+      expect(queryClient.getQueryCache().getAll()).toEqual([]);
+    });
+  });
 });

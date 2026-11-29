@@ -219,6 +219,21 @@ describe("ChatPage", () => {
     expect((await timeOf("[09:05]")).getAttribute("title")).toContain("27 Nov 2026");
   });
 
+  it("relabels a message author as deleted user the moment user.deleted arrives", async () => {
+    const queryClient = renderChat((query) =>
+      query.has("after_seq")
+        ? quiet
+        : { items: [message(1, "hi", at("09:07"))], has_more: false },
+    );
+    expect((await timeOf("[09:07]")).parentElement?.textContent).toBe("[09:07] bob: hi");
+
+    await act(async () =>
+      handleServerEvent(queryClient, { type: "user.deleted", user: { id: 2 } }, 1),
+    );
+
+    expect((await timeOf("[09:07]")).parentElement?.textContent).toBe("[09:07] deleted user: hi");
+  });
+
   it("shows a file box with a download link and an image with its file name as alt", async () => {
     renderChat(() => ({
       items: [
@@ -1741,6 +1756,22 @@ describe("ChatPage dialog", () => {
     expect((input() as HTMLTextAreaElement).value).toBe("");
     expect(screen.queryByText("Editing message")).toBeNull();
     expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+
+  it("freezes an open dialog with a deleted partner and names them deleted user", async () => {
+    const queryClient = renderChat(conversation, [DIALOG]);
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("○ @bob (offline)");
+    await rowOf(/bob: hello/);
+
+    await act(async () =>
+      handleServerEvent(queryClient, { type: "user.deleted", user: { id: 2 } }, 1),
+    );
+
+    expect(await screen.findByText(NOTICE)).toBeTruthy();
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "deleted user (read-only)",
+    );
+    expect(input()).toBeNull();
   });
 
   it("shows Not sent with the server text when the post is refused", async () => {
