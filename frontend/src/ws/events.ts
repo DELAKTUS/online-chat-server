@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "../api/schema";
-import { mergeIntoCache, patchMessage, removeMessage } from "../chats/messages";
+import { type MessagesCache, mergeIntoCache, patchMessage, removeMessage } from "../chats/messages";
 import { applyReadState, countUnreadArrival, countUnreadRemoval } from "../chats/unread";
 import { dropChat } from "../chats/useChats";
 import { useChatStore } from "../state/chatStore";
@@ -162,5 +162,38 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
         ),
       );
       break;
+    case "user.deleted": {
+      const { id } = event.user;
+      queryClient.setQueriesData<MessagesCache>({ queryKey: ["messages"] }, (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          items: old.items.map((message) => {
+            const authored = message.author_id === id;
+            const quoted = message.reply_to?.author_id === id;
+            if (!authored && !quoted) return message;
+            return {
+              ...message,
+              ...(authored && { author_id: null, author: null }),
+              ...(quoted &&
+                message.reply_to && {
+                  reply_to: { ...message.reply_to, author_id: null, author: null },
+                }),
+            };
+          }),
+        };
+      });
+      queryClient.setQueriesData<Member[]>({ queryKey: ["members"] }, (old) =>
+        old?.filter((member) => member.user_id !== id),
+      );
+      queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
+        old?.map((chat) =>
+          chat.partner_id === id
+            ? { ...chat, partner_id: null, partner: null, can_post: false }
+            : chat,
+        ),
+      );
+      break;
+    }
   }
 }

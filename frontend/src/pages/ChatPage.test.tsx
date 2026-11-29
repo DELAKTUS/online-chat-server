@@ -221,9 +221,7 @@ describe("ChatPage", () => {
 
   it("relabels a message author as deleted user the moment user.deleted arrives", async () => {
     const queryClient = renderChat((query) =>
-      query.has("after_seq")
-        ? quiet
-        : { items: [message(1, "hi", at("09:07"))], has_more: false },
+      query.has("after_seq") ? quiet : { items: [message(1, "hi", at("09:07"))], has_more: false },
     );
     expect((await timeOf("[09:07]")).parentElement?.textContent).toBe("[09:07] bob: hi");
 
