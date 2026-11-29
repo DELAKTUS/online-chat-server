@@ -12,4 +12,9 @@ if [ ! -s "$tls/server.pem" ]; then
   chmod 600 "$tls/server.pem"
   chmod 644 "$tls/server.crt"
 fi
+case "${XMPP_LOCAL_FRIENDS_ONLY:-true}" in
+  true) ;;
+  false) export EJABBERD_MACRO_LOCAL_FRIENDS_ONLY=false EJABBERD_MACRO_ALLOW_LOCAL_STRANGERS=true EJABBERD_MACRO_ROSTER_ACCESS=all ;;
+  *) echo "XMPP_LOCAL_FRIENDS_ONLY must be true or false" >&2; exit 1 ;;
+esac
 exec ejabberdctl "$@"

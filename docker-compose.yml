@@ -58,6 +58,7 @@ services:
       EJABBERD_MACRO_AUTH_METHOD: external
       XMPP_AUTH_URL: http://backend:8000/internal/xmpp/auth
       XMPP_AUTH_SECRET: ${XMPP_AUTH_SECRET:-chat-xmpp-extauth-secret}
+      XMPP_LOCAL_FRIENDS_ONLY: ${XMPP_LOCAL_FRIENDS_ONLY:-true}
     volumes:
       - ejabberd-data:/opt/ejabberd/database
     depends_on:
