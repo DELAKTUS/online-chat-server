@@ -61,6 +61,7 @@ function mockApi(
     if (pathname === "/api/v1/invitations/") return jsonResponse([], 200);
     if (pathname === "/api/v1/friend-requests/") return jsonResponse([], 200);
     if (pathname === "/api/v1/rooms/7/invitations") return jsonResponse({}, 201);
+    if (pathname === "/api/v1/user-bans/") return jsonResponse({}, 201);
     if (pathname === "/api/v1/chats/") return jsonResponse([chat ?? chatOf(visibility)], 200);
     if (pathname === "/api/v1/chats/7/members") {
       return left
@@ -438,5 +439,68 @@ describe("RightPanel dialog", () => {
 
     expect(await screen.findByText("Members (2)")).toBeTruthy();
     expect(await rowsOf()).toEqual(["○ alice (offline)", "deleted user"]);
+  });
+});
+
+describe("RightPanel member menu", () => {
+  const PEOPLE = [member(1, "alice", "owner"), member(2, "bob", "member"), member(3, "carol", "member")];
+  const rowButton = async (name: RegExp) =>
+    within(await screen.findByTestId("members-list")).findByRole("button", { name });
+
+  it("makes every other member's row a button and leaves the viewer's row plain", async () => {
+    renderPanel(PEOPLE);
+    await screen.findByText("Members (3)");
+
+    expect(await rowButton(/bob/)).toBeTruthy();
+    expect(await rowButton(/carol/)).toBeTruthy();
+    expect(within(screen.getByTestId("members-list")).queryByRole("button", { name: /alice/ })).toBeNull();
+    expect(within(screen.getByTestId("members-list")).getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("offers only the two user-level actions", async () => {
+    renderPanel(PEOPLE);
+
+    fireEvent.keyDown(await rowButton(/bob/), { key: "Enter" });
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Send friend request",
+      "Ban user",
+    ]);
+  });
+
+  it("confirms and bans the chosen member", async () => {
+    renderPanel(PEOPLE);
+
+    fireEvent.keyDown(await rowButton(/bob/), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Ban user" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Ban bob?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ban user" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const [ban] = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => input as Request)
+      .filter((call) => call.url.endsWith("/api/v1/user-bans/"));
+    expect(ban.method).toBe("POST");
+    expect(await ban.json()).toEqual({ username: "bob" });
+  });
+
+  it("gives a dialog chat's panel no member menu", async () => {
+    renderPanel([member(1, "alice", "member"), member(2, "bob", "member")], "public", {
+      chat: {
+        chat_id: 7,
+        kind: "dm",
+        room: null,
+        partner_id: 2,
+        partner: { id: 2, username: "bob" },
+        can_post: true,
+        last_read_seq: 0,
+        unread_count: 0,
+      },
+    });
+    await screen.findByText("Members (2)");
+
+    expect(within(screen.getByRole("list", { name: "Members" })).queryAllByRole("button")).toEqual([]);
   });
 });
