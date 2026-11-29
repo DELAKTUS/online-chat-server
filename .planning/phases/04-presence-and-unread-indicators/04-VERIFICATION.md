@@ -1,7 +1,7 @@
 ---
 phase: 04-presence-and-unread-indicators
-verified: 2026-11-28T14:35:00Z
-status: human_needed
+verified: 2026-11-29T08:02:00Z
+status: passed
 score: 4/4 must-haves verified
 covered_files:
   - .planning/phases/04-presence-and-unread-indicators/04-01-PLAN.md
@@ -40,33 +40,23 @@ covered_files:
   - frontend/src/ws/activity.ts
   - frontend/src/ws/events.ts
   - frontend/src/ws/socket.ts
-covered_digest: "v4:sha256:3d8c4e6e0ef234aa1f1305e5679a49876c199c53957e5ebae751e3c26bc22954"
+covered_digest: "v4:sha256:c5c643285151cbfa5f0e7d530fc742e0d9fe5b92032f71093c11f4d75420e7e3"
 behavior_unverified: 0
 overrides_applied: 0
-human_verification:
-  - test: "Two tabs of user a and a watcher b on the compose stack (plan 04-06 human check 1): move the mouse in a's tab 1; leave both tabs untouched for more than 61 s; move the mouse in tab 2; close tab 1, then tab 2; reopen and reload a's tab"
-    expected: "b sees online within 2 s; AFK never before 60 s and within 2 s after 61 s idle; online again within 2 s on tab 2 activity; still online after tab 1 closes; offline within 2 s after tab 2 closes; no offline flicker on reload"
-    why_human: "Real browser timers, tab visibility and two live sockets; unit and ws tests use fake clocks and a Starlette client, so the 2 s bound across a real browser and nginx is only measured by the smoke script, not by a user"
-  - test: "Right panel in a room with online, AFK and offline members (plan 04-06 human check 2)"
-    expected: "Room info, Public or Private room, Owner with marker, Admins, Members (N) ordered online, AFK, offline then by name; a status change re-sorts at once; no colour needed to read any status"
-    why_human: "Layout and live re-sorting of the virtualised list in a real browser"
-  - test: "Visibility vs unread (plan 04-08 human check): tab 1 shown and scrolled up while b posts 3 messages; switch to tab 2 and b posts 2; minimise window, b posts 1, restore and switch back to tab 1"
-    expected: "No count and title Chat for the visible open chat; tab 2 shows general (2) and (2) Chat; after restore general (3); showing tab 1 clears count and title in both tabs together"
-    why_human: "Page Visibility and window minimise behave differently in real browsers than in jsdom"
-  - test: "Sidebar and title across two tabs (plan 04-09 human check): a has two tabs on room other; b posts 3 messages in general (joined, not opened); a opens general in tab 1; a leaves general"
-    expected: "Both tabs show general (3), also with the Public Rooms group collapsed, and title (3) Chat; opening in tab 1 clears both together; after leaving the room is gone and the title is Chat"
-    why_human: "Cross-tab title and sidebar behaviour on the live stack with real sockets"
-  - test: "Prohibition (judgment tier): no presence state or activity time is written to the database or session row"
-    expected: "Reviewer confirms; verifier grep of backend/app/models and backend/migrations for presence, last_activity, last_seen found nothing and the tracker holds state only in process memory, but this is a non-authoritative LLM-judge verdict: unverified-prohibition, human review recommended"
-    why_human: "Judgment-tier prohibition is never a silent pass"
+re_verification:
+  previous_status: human_needed
+  previous_score: 4/4
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
 ---
 
 # Phase 4: Presence and Unread Indicators Verification Report
 
 **Phase Goal:** Users see who is online, AFK or offline, correctly across several tabs, and which rooms hold unread messages
-**Verified:** 2026-11-28T14:35:00Z
-**Status:** human_needed
-**Re-verification:** No, initial verification
+**Verified:** 2026-11-29T08:02:00Z
+**Status:** passed
+**Re-verification:** Yes. The previous report (human_needed, 2026-11-28) went stale because Phases 5, 6 and 7 edited covered files. The must-haves were re-checked against the current code, and the five human items were closed by UAT.
 
 ## Goal Achievement
 
@@ -74,60 +64,62 @@ human_verification:
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | SC1: right panel shows visibility, owner, admins and members, each marked online, AFK or offline | VERIFIED | `frontend/src/components/RightPanel.tsx` renders "Public room"/"Private room", "Owner: " + PresenceMarker, Admins list (role != member, owner included), Members (N) Virtuoso; every row uses PresenceMarker with status from usePresenceStore, default offline; sort status rank then case-insensitive name then user_id. RightPanel.test.tsx passes. Layout check is human item 2 |
-| 2 | SC2: online while either tab is in use, AFK only after more than 60 s idle in every tab, offline only after all tabs close | VERIFIED | `backend/app/realtime/presence.py`: status() is online if any counted tab last_activity within PRESENCE_IDLE_SECONDS (60), afk if counted tabs all older, offline only from _settle_offline 1 s after the last socket closed; reopen inside grace cancels the timer. idle_ms clamped 0..61000, last activity never moves backward, unreported tab counts idle after 5 s. 105 backend tests passed incl. test_presence.py fake-clock cases, test_activity.py ws cases, test_lifespan.py. Client: `frontend/src/ws/activity.ts` listeners and 5 s leading+trailing throttle, tests pass. Real two-browser run is human item 1 |
-| 3 | SC3: another user sees each presence change within 2 s | VERIFIED | Online is published synchronously on the activity frame via Hub.publish_union (non-droppable); offline after 1 s grace; AFK at first 1 s sweep after threshold. lifespan runs the presence-sweep task, cancelled on shutdown (test_lifespan passes). 04-04 SUMMARY records ws_smoke through nginx online 0.001 s and offline 1.015 s (not re-run by verifier; stack is up and GET /api/v1/presence/ answers 401 unauthenticated through nginx). Sweep failure gap is WR-03 below |
-| 4 | SC4: room with unread shows indicator next to its name, clears on open; browser tab title shows unread number | VERIFIED | Backend: advance_read_cursor (forward-only, least(seq, last_seq)), count_unread as a separate statement after UPDATE (K023), shared capped LATERAL, chat list returns last_read_seq and unread_count, read_state.updated published after commit to user:{id} (all tabs). Client: unread.ts patchers (own messages and open-visible chat not counted, cap 100, stale cursor ignored), events.ts wires message.created/deleted and read_state.updated, ChatPage effect sends read when visible and socket open and clears cache at once, Sidebar RoomLink shows (N)/(99+) also for rooms of collapsed groups, AppLayout sets document.title "(N) Chat" from summed counts. 171 frontend tests and 105 backend tests pass; tsc, biome, ruff clean. Browser visibility behaviour is human items 3 and 4 |
+| 1 | SC1: right panel shows visibility, owner, admins and members, each marked online, AFK or offline | VERIFIED | `frontend/src/components/RightPanel.tsx` still renders "Public room"/"Private room", "Owner:" with PresenceMarker, an Admins list (role != member), and Members (N) in a Virtuoso list. Every row uses PresenceMarker with status from `usePresenceStore`, defaulting to offline. Sort is status rank, then username, then user_id. `PresenceMarker.tsx` shows a glyph plus a text suffix (online is sr-only, AFK and offline are visible text), so no colour is needed. Phase 6 and 7 additions (Manage room, MemberMenu, dialog branch with "Members (2)") sit beside this and do not change it. RightPanel tests pass. UAT 2 passed in Chrome. |
+| 2 | SC2: online while either tab is in use, AFK only after more than 60 s idle in every tab, offline only after all tabs close | VERIFIED | `backend/app/realtime/presence.py` is unchanged in logic. `status()` is online if any counted tab has activity within `PRESENCE_IDLE_SECONDS` (60), afk if all counted tabs are older, and offline only from `_settle_offline`, which runs after `PRESENCE_OFFLINE_GRACE_SECONDS` (1 s) once the last socket closed. A reopen inside the grace cancels the timer. `idle_ms` is clamped to 0..61000. `ws.py` still calls `presence.opened` after accept, `presence.activity` on Activity frames, and `presence.closed` in `finally` before `hub.unregister`. Phase 7 added `presence.hidden` (frozen dialogs), which only removes frozen-dialog topics from a publish and does not touch the status rules. Client `ws/activity.ts` keeps its listeners, 5 s leading and trailing throttle, and 61 s cap, and is started and stopped from `socket.ts`. UAT 1 passed in Chrome: AFK 60,967 ms after the last input, offline 1,012 ms after the last tab closed, no offline flicker on reload. |
+| 3 | SC3: another user sees each presence change within 2 s | VERIFIED | `_emit_if_changed` publishes synchronously on the activity frame through `Hub.publish_union` (non-droppable). Offline settles after 1 s. AFK is caught by the 1 s sweep. `run_sweeps` now wraps `sweep()` in try/except with `logger.exception` (WR-03 fix, commit 5741887), so one failed sweep no longer stops the task. `docker-compose.yml` still has `--ws-ping-interval 20 --ws-ping-timeout 20`, and there is no app-level heartbeat or timer in the ws code. UAT 1 measured the bounds above on a fresh compose build of HEAD. |
+| 4 | SC4: room with unread shows an indicator by its name that clears on open; the browser tab title shows the unread number | VERIFIED | Backend: `advance_read_cursor` is a forward-only UPDATE with `least(seq, last_seq)`. `count_unread` is a separate statement after it (K023). `ChatService.mark_read` checks `policy.can_read_chat`, commits, then publishes `ReadStateUpdated` to `user:{id}` after commit, so every tab of the reader gets it. The chat list carries `last_read_seq` and `unread_count` from one capped LATERAL (cap 100). Client: `chats/unread.ts` patchers (own messages and visible open chat not counted, cap with "99+", stale cursor ignored). `events.ts` wires message.created, message.deleted and read_state.updated. The `ChatPage.tsx` effect sends a read frame and clears the cache when the chat is visible, the socket is open and the newest seq is past the cursor. `Sidebar.tsx` ChatLink shows "(N)", and rooms of collapsed groups with unread are still listed. `AppLayout.tsx` sets `document.title` to "(N) Chat" from the summed counts and resets to "Chat". UAT 3 and 4 passed, covering shown, hidden and minimised tabs and two tabs of one user. |
 
 **Score:** 4/4 truths verified (0 present, behavior-unverified)
 
-Plan truths spot-checked in code: --ws-ping-interval 20 --ws-ping-timeout 20 still in docker-compose.yml backend command; no JS or server heartbeat message in ws code (grep); presence.published map read by the REST snapshot through policy.can_see_presence (single predicate); joiner status published after member.joined (04-03, tests pass).
+Behavior-dependent truths each have a named passing test in the focused runs below (grace cancel on reopen, sweep recovery, stopActivity cancels the trailing send, publish after commit, count after cursor move) and a matching UAT result.
+
+### Prohibition (judgment tier)
+
+No presence state or activity time is written to the database or session row: VERIFIED by judgment, now also human-confirmed. A grep for `presence|last_activity|last_seen|idle` over `backend/app/models` and `backend/migrations` finds nothing. `PresenceTracker` keeps `tabs`, `published`, `last_topics`, `pending_offline` and `hidden` in process memory only. UAT 5 (database diff, no presence writes) passed, which resolves the unverified-prohibition flag.
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `backend/app/realtime/presence.py` | PresenceTracker + singleton | VERIFIED | 115 lines, real state machine, wired from ws.py (opened/activity/closed) and lifespan (run_sweeps) |
-| `backend/app/services/presence.py`, `api/v1/endpoints/presence.py` | snapshot endpoint | VERIFIED | reads presence.published filtered by policy.can_see_presence; route live (401 without cookie) |
-| `backend/app/repositories/chat_member.py`, `services/chat.py` | cursor, count, mark_read | VERIFIED | forward-only UPDATE, separate count, publish after commit |
+| `backend/app/realtime/presence.py` | tracker, singleton, sweeps | VERIFIED | real state machine; wired from ws.py and the lifespan sweep task |
+| `backend/app/services/presence.py`, `api/v1/endpoints/presence.py` | snapshot endpoint | VERIFIED | reads `presence.published`, filters through `policy.can_see_presence`, drops frozen dialogs (Phase 7); route answers 401 without a cookie on the live stack |
+| `backend/app/repositories/chat_member.py`, `services/chat.py` | cursor, count, mark_read | VERIFIED | forward-only update, separate count, publish after commit |
 | `backend/app/realtime/hub.py` | publish_union | VERIFIED | one frame per socket across topics, non-droppable |
-| `frontend/src/ws/activity.ts` | listeners and throttle | VERIFIED | wired from socket.ts (start, onopen report, stop) |
-| `frontend/src/state/presenceStore.ts` | map, snapshot with buffered replay | VERIFIED | fed by events.ts presence.changed and refreshPresence on open and own joins |
-| `frontend/src/chats/unread.ts` | patchers, formatCount | VERIFIED | wired from events.ts, ChatPage, Sidebar, AppLayout |
+| `backend/app/policy.py` | can_see_presence | VERIFIED | single predicate used by the snapshot |
+| `frontend/src/ws/activity.ts`, `state/presenceStore.ts`, `chats/unread.ts` | client logic | VERIFIED | wired from socket.ts, events.ts, ChatPage, Sidebar, AppLayout |
 | `frontend/src/components/RightPanel.tsx`, `PresenceMarker.tsx` | panel with markers | VERIFIED | mounted by AppLayout for /chats/:chatId |
-| `scripts/ws_smoke.py`, `scripts/explain_plans.py` | smoke and plan checks | VERIFIED (exist) | not re-run; see WR-04 on plan-check coverage |
+| `scripts/ws_smoke.py`, `scripts/explain_plans.py` | smoke and plan checks | VERIFIED (exist) | not re-run here; the smoke script targets the in-network host `web` |
 
 ### Key Link Verification
 
 | From | To | Via | Status |
 |------|----|-----|--------|
-| ws.py | presence.py | presence.opened / activity / closed (closed before hub.unregister) | WIRED |
+| ws.py | presence.py | opened / activity / closed (closed before hub.unregister) | WIRED |
 | presence.py | hub.py | hub.publish_union | WIRED |
-| lifespan.py | presence.py | create_task(run_sweeps, name="presence-sweep") | WIRED |
-| ws.py | services/chat.py | Read frame to mark_read | WIRED |
+| ws.py | services/chat.py | Read frame to mark_read, with one retry on SQLAlchemyError | WIRED |
 | endpoints/presence.py | services/presence.py | presence_service.snapshot | WIRED |
-| socket.ts | activity.ts, presenceStore.ts | startActivity, reportActivity in onopen, refreshPresence | WIRED |
+| socket.ts | activity.ts, presenceStore.ts | startActivity, reportActivity and refreshPresence in onopen | WIRED |
 | events.ts | presenceStore.ts, unread.ts | presence.changed, countUnreadArrival/Removal, applyReadState | WIRED |
-| RightPanel.tsx | presenceStore.ts | usePresenceStore(byUser) | WIRED |
-| AppLayout.tsx / Sidebar.tsx | unread.ts | formatCount on summed and per-room counts | WIRED |
+| RightPanel.tsx, Sidebar.tsx | presenceStore.ts | usePresenceStore(byUser) | WIRED |
+| AppLayout.tsx, Sidebar.tsx | unread.ts | formatCount on summed and per-chat counts | WIRED |
 
 ### Data-Flow Trace (Level 4)
 
 | Artifact | Data | Source | Real data | Status |
 |----------|------|--------|-----------|--------|
-| RightPanel markers | byUser | presence.changed stream + GET /api/v1/presence/ from tracker.published | yes | FLOWING |
-| Sidebar "(N)" / title | chat.unread_count | GET /api/v1/chats/ LATERAL count + read_state.updated + message events | yes | FLOWING |
+| RightPanel markers | byUser | presence.changed stream plus GET /api/v1/presence/ from tracker.published | yes | FLOWING |
+| Sidebar "(N)" and title | chat.unread_count | GET /api/v1/chats/ LATERAL count plus read_state.updated and message events | yes | FLOWING |
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Backend presence, activity, read, snapshot, lifespan, policy, chats | `.venv/bin/python -m pytest tests/test_realtime tests/test_api/test_presence.py tests/test_services/test_chat.py tests/test_repositories/test_chat_member.py tests/test_core/test_lifespan.py tests/test_policy.py tests/test_api/test_chats.py` | 105 passed | PASS |
-| Frontend ws, state, chats, RightPanel, Sidebar, AppLayout, ChatPage | `npx vitest run ...` | 11 files, 171 tests passed | PASS |
-| Types and lint | tsc --noEmit, biome check src, ruff check app | clean | PASS |
-| Snapshot route live through nginx | curl localhost:8080/api/v1/presence/ | 401 | PASS |
+| Backend presence, ws, chat service, chat_member repo, lifespan, policy | `backend/.venv/bin/python -m pytest backend/tests/test_realtime backend/tests/test_api/test_presence.py backend/tests/test_services/test_chat.py backend/tests/test_repositories/test_chat_member.py backend/tests/test_core/test_lifespan.py backend/tests/test_policy.py` | 155 passed | PASS |
+| Frontend ws, state, chats, RightPanel, Sidebar, AppLayout, ChatPage | `vitest run --root frontend` over those paths | 12 files, 274 tests passed | PASS |
+| Snapshot route on live stack | `curl http://localhost:8084/api/v1/presence/` | 401 | PASS |
+| Full suites on HEAD (reported by the orchestrator) | pytest, vitest, ruff, mypy, biome, build | 821 and 510 passed, lint and build exit 0 | PASS (not re-run) |
 
-Behavior-dependent truths (grace cancel on reopen, sweep task cancelled on shutdown, stopActivity cancels trailing send, publish after commit, count after cursor move) each have a named passing test.
+Note: a first vitest run with relative path filters also matched `.claude/worktrees/phase-05` copies and failed there (jsdom not set up). That is a filter artifact; the rerun with absolute paths is clean.
 
 ### Probe Execution
 
@@ -137,40 +129,39 @@ Step 7c: SKIPPED (no probe scripts declared by the phase).
 
 | Requirement | Source Plan | Status | Evidence |
 |-------------|-------------|--------|----------|
-| PRES-01 | 04-03, 04-05, 04-06 | SATISFIED (room-member half; contacts half is Phase 7 per roadmap scope note) | snapshot + stream + marked member rows |
-| PRES-02 | 04-01, 04-05, 04-06 | SATISFIED | any counted recent tab = online |
-| PRES-03 | 04-01, 04-06 | SATISFIED | AFK only when all counted tabs idle more than 60 s |
-| PRES-04 | 04-01, 04-06 | SATISFIED | offline only via grace after last socket closes |
-| PRES-05 | 04-01, 04-03, 04-04, 04-05 | SATISFIED | sync publish, 1 s grace, 1 s sweep, join publish |
+| PRES-01 | 04-03, 04-05, 04-06 | SATISFIED (room-member half; contacts half delivered by Phase 7 per the roadmap scope note) | snapshot, stream and marked member rows; Phase 7 reuses the same tracker for contacts |
+| PRES-02 | 04-01, 04-05, 04-06 | SATISFIED | any counted recent tab means online |
+| PRES-03 | 04-01, 04-06 | SATISFIED | AFK only when all counted tabs are idle more than 60 s |
+| PRES-04 | 04-01, 04-06 | SATISFIED | offline only through the grace after the last socket closes |
+| PRES-05 | 04-01, 04-03, 04-04, 04-05 | SATISFIED | synchronous publish, 1 s grace, 1 s sweep, join publish; UAT latencies within 2 s |
 | UI-04 | 04-05, 04-06 | SATISFIED | right panel structure and markers |
 | NOTF-01 | 04-02, 04-04, 04-07, 04-09 | SATISFIED | sidebar (N) from live counts |
-| NOTF-03 | 04-02, 04-04, 04-07, 04-08 | SATISFIED | read on open, arrival, visible, reconnect |
+| NOTF-03 | 04-02, 04-04, 04-07, 04-08 | SATISFIED | read on open, arrival, visibility and reconnect |
 | NOTF-04 | 04-02, 04-07, 04-09 | SATISFIED | title "(N) Chat" |
 
-All 9 phase IDs appear in plan frontmatter and are Complete in REQUIREMENTS.md. No orphans: NOTF-02 is mapped to Phase 7 and PRES-01 split is documented.
+All 9 phase IDs appear in plan frontmatter and are marked Complete in REQUIREMENTS.md. No orphans: NOTF-02 and the contacts half of PRES-01 map to Phase 7.
 
 ### Anti-Patterns Found
 
-TBD, FIXME, XXX scan over phase files: none. No stubs or hollow props found.
+TBD, FIXME and XXX scan over the covered implementation files: none. No stubs or hollow props.
 
 | File | Pattern | Severity | Impact |
 |------|---------|----------|--------|
-| `backend/app/realtime/presence.py:87-90` (WR-03, open in 04-REVIEW) | run_sweeps has no try/except; one sweep exception ends the task, test_a_crashed_sweep_is_logged pins "log and stay dead" | Warning | After one failure no user turns AFK or leaves the unreported state until restart; no known trigger |
-| `backend/app/realtime/ws.py:69-78` (WR-01, WR-02) | read frames unthrottled; DB error in mark_read ends the socket | Warning | robustness only; client sends reads only when newest seq grows |
-| `scripts/explain_plans.py` (WR-04) | EXPLAIN runs after the cursor was moved to 10400, worst case (cursor 0) not planned | Warning | K029 plan evidence is weaker than claimed |
-| `frontend/src/state/presenceStore.ts` (IN-01) | failed snapshot after reconnect keeps stale statuses | Info | self-heals on next event or reconnect |
+| `backend/app/realtime/ws.py` (WR-01) | read frames are not rate limited; each opens a DB session | Warning, disposition skipped | robustness only; the client sends a read only when the newest seq grows; DB errors are now retried once and then close the socket with 1011 (WR-02 fixed) |
+| `frontend/src/state/presenceStore.ts` (IN-01) | a failed snapshot after reconnect keeps stale statuses | Info, open | self-heals on the next event or reconnect |
+| IN-02 to IN-05 | unread badge accessible name, duplicated constants, duplicated publish and test helpers, sleep-based sync in tests | Info, open | no goal impact |
 
-04-REVIEW-DISPOSITION.md records all 9 review findings as open (not triaged).
+04-REVIEW-DISPOSITION.md: WR-02, WR-03 and WR-04 fixed; WR-01 skipped; IN-01 to IN-05 open. The code review was not repeated, since no Phase 4 task commits landed after it.
 
 ### Human Verification Required
 
-See the five items in the frontmatter. Automated checks pass; the phase's own VALIDATION.md still lists these four manual checks as pending.
+None open. 04-UAT.md is complete with 5 of 5 passed and 0 issues, run in Chrome on a fresh compose build of HEAD.
 
 ### Gaps Summary
 
-No blocking gaps. Every roadmap success criterion and requirement is backed by code, wiring and passing tests. The phase is held at human_needed for the planned real-browser checks (multi-tab timing, visibility, layout) and the judgment-tier prohibition. Open review warnings WR-01 to WR-04 are robustness items worth triaging before release.
+No gaps. All four roadmap success criteria and all nine requirement IDs are backed by current code, wiring, passing tests and a passing UAT. The Phase 5, 6 and 7 edits to the covered files add features (frozen-dialog presence filtering, dialog right panel, contacts) without changing the Phase 4 behaviour.
 
 ---
 
-_Verified: 2026-11-28T14:35:00Z_
+_Verified: 2026-11-29T08:02:00Z_
 _Verifier: Claude (gsd-verifier)_
