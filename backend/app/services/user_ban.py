@@ -10,6 +10,7 @@ from app.repositories.dm_pair import dm_pair_repository
 from app.repositories.friend_request import friend_request_repository
 from app.repositories.friendship import friendship_repository
 from app.repositories.room_invitation import room_invitation_repository
+from app.repositories.user import user_repository
 from app.repositories.user_ban import user_ban_repository
 from app.schemas.events import UserBanCreated, UserBanDeleted
 from app.schemas.user_ban import UserBan as UserBanSchema
@@ -18,13 +19,17 @@ from app.services.friend_request import publish_request_deleted
 from app.services.friendship import announce_friendship_ended
 from app.services.room_invitation import publish_deleted
 from app.services.user import user_service
+from app.services.xmpp_client import xmpp_client
 
 
 class UserBanService:
     async def ban_write_step(
         self, db: AsyncSession, *, banner_id: int, banned: User
     ) -> tuple[UserBan, AfterCommit]:
-        banned_id = banned.id
+        banned_id, banned_name = banned.id, banned.username
+        banner = await user_repository.get(db, banner_id)
+        assert banner is not None
+        banner_name = banner.username
         ban = await user_ban_repository.create(
             db, obj_in={"banner_id": banner_id, "banned": banned}
         )
@@ -51,6 +56,8 @@ class UserBanService:
                 publish_request_deleted(request_id, banner_id, banned_id)
             for invitation_chat_id in invitation_chat_ids:
                 publish_deleted(banner_id, invitation_chat_id)
+            await run_after_commit(lambda: xmpp_client.delete_roster_item(banner_name, banned_name))
+            await run_after_commit(lambda: xmpp_client.delete_roster_item(banned_name, banner_name))
 
         return ban, after_commit
 

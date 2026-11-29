@@ -199,8 +199,9 @@ async def strangers() -> None:
         roster_error is not None and "not-allowed" in str(roster_error.iq["error"]),
         roster_error,
     )
-    roster = await a.client.get_roster()
-    listed = {str(jid) for jid in roster["roster"]["items"]}
+    await a.close()
+    a = await accepted("recipient signs in for the roster check", USERNAME, PASSWORD)
+    listed = await roster_subscriptions(a)
     require("stranger j: roster unchanged", b_bare not in listed, listed)
 
     await a.close()
@@ -328,6 +329,82 @@ async def friends(web: Browser) -> None:
     await b.close()
 
 
+def drain(session: Session) -> None:
+    session.messages.clear()
+    session.presences.clear()
+    session.iqs.clear()
+
+
+async def traffic_blocked(label: str, sender: Session, recipient: Session) -> None:
+    sender_bare, recipient_bare = (
+        sender.client.boundjid.bare,
+        recipient.client.boundjid.bare,
+    )
+    sender.client.send_message(mto=recipient_bare, mbody=f"{label}-text", mtype="chat")
+    await silent(f"{label}: message not delivered", recipient, sender_bare)
+    typing = sender.client.make_message(mto=recipient_bare, mtype="chat")
+    typing["chat_state"] = "composing"
+    typing.send()
+    await silent(f"{label}: typing not delivered", recipient, sender_bare)
+    sender.client.send_presence(pto=recipient_bare)
+    await silent(f"{label}: directed presence not delivered", recipient, sender_bare)
+    sender.client.send_presence(pto=recipient_bare, ptype="subscribe")
+    await silent(f"{label}: subscribe not delivered", recipient, sender_bare)
+    drain(sender)
+
+
+async def bans(web: Browser) -> None:
+    a = await accepted("ban: a signs in", USERNAME, PASSWORD)
+    b = await accepted("ban: b signs in", STRANGER, STRANGER_PASSWORD)
+    a_bare, b_bare, a_full = (
+        a.client.boundjid.bare,
+        b.client.boundjid.bare,
+        a.client.boundjid.full,
+    )
+    learned = await b.wait(
+        lambda s: isinstance(s, Presence) and s["from"].full == a_full, 5
+    )
+    require("ban: b learned a's full address while friends", learned is not None, None)
+
+    expect(
+        "ban: a bans b",
+        web.call("POST", "/api/v1/user-bans/", {"username": STRANGER}),
+        201,
+    )
+    await asyncio.sleep(1)
+    drain(a)
+    drain(b)
+
+    await traffic_blocked("ban b to a", b, a)
+    await traffic_blocked("ban a to b", a, b)
+
+    forged_presence = b.client.make_presence(pto=a_bare, ptype="error")
+    forged_presence["error"]["condition"] = "forbidden"
+    forged_presence["error"]["text"] = "forged ban presence error"
+    forged_presence.send()
+    await silent("ban: forged error presence not delivered", a, b_bare)
+    forged_message = b.client.make_message(mto=a_full, mtype="error")
+    forged_message["error"]["condition"] = "forbidden"
+    forged_message["error"]["text"] = "forged ban message error"
+    forged_message.send()
+    await silent("ban: forged error message not delivered", a, b_bare)
+
+    await a.close()
+    await b.close()
+    a = await accepted("ban: a signs in again", USERNAME, PASSWORD)
+    b = await accepted("ban: b signs in again", STRANGER, STRANGER_PASSWORD)
+    for name, session, contact in (("a", a, b_bare), ("b", b, a_bare)):
+        listed = await roster_subscriptions(session)
+        require(
+            f"ban: {name} roster no longer lists the other",
+            contact not in listed,
+            listed,
+        )
+
+    await a.close()
+    await b.close()
+
+
 async def main() -> None:
     web = Browser()
     created = web.call(
@@ -386,6 +463,7 @@ async def main() -> None:
 
     await strangers()
     await friends(web)
+    await bans(web)
 
     print("XMPP SMOKE OK")
 
