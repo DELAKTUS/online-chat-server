@@ -2,10 +2,13 @@ import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { client } from "../api/client";
 import { errorMessage } from "../api/errors";
+import { useFriendRequests, useRequestActions } from "./friendRequests";
 
 export default function FriendRequestForm({ username }: { username?: string }) {
   const [name, setName] = useState("");
   const [text, setText] = useState("");
+  const { data: requests } = useFriendRequests();
+  const { accept, remove } = useRequestActions();
 
   const send = useMutation({
     mutationFn: async (body: { username: string; text: string | null }) => {
@@ -18,6 +21,11 @@ export default function FriendRequestForm({ username }: { username?: string }) {
       setText("");
     },
   });
+
+  const crossing = send.isError
+    ? requests?.find((request) => request.sender.username === send.variables.username)
+    : undefined;
+  const refusal = [accept, remove].find((action) => action.isError);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -49,6 +57,23 @@ export default function FriendRequestForm({ username }: { username?: string }) {
         />
       </label>
       {send.isError && <p className="text-red-600">{errorMessage(send.error)}</p>}
+      {crossing && (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => accept.mutate(crossing.id, { onSuccess: send.reset })}
+          >
+            Accept
+          </button>
+          <button
+            type="button"
+            onClick={() => remove.mutate(crossing.id, { onSuccess: send.reset })}
+          >
+            Decline
+          </button>
+        </div>
+      )}
+      {crossing && refusal && <p className="text-red-600">{errorMessage(refusal.error)}</p>}
       {send.isSuccess && <p>Friend request sent to {send.data}</p>}
       <button
         type="submit"

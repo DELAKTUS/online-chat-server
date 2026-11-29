@@ -9,6 +9,7 @@ export default function ContactsPage() {
   const { accept, remove } = useRequestActions();
 
   const incoming = requests?.filter((request) => request.recipient_id === me?.id);
+  const outgoing = requests?.filter((request) => request.sender_id === me?.id);
   const busy = accept.isPending || remove.isPending;
   const refusalFor = (requestId: number) =>
     [accept, remove].find((action) => action.isError && action.variables === requestId);
@@ -40,6 +41,28 @@ export default function ContactsPage() {
                     Decline
                   </button>
                 </div>
+              </div>
+              {refusal && <p className="text-red-600">{errorMessage(refusal.error)}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      <h2 className="mb-2 font-semibold">Outgoing requests</h2>
+      {outgoing?.length === 0 && <p>No outgoing requests</p>}
+      <ul>
+        {outgoing?.map((request) => {
+          const refusal = refusalFor(request.id);
+          return (
+            <li key={request.id} className="border-b border-gray-200 py-2">
+              <div className="flex items-center justify-between gap-4">
+                <p className="min-w-0 break-words">
+                  {request.text
+                    ? `${request.recipient.username}: ${request.text}`
+                    : request.recipient.username}
+                </p>
+                <button type="button" disabled={busy} onClick={() => remove.mutate(request.id)}>
+                  Cancel request
+                </button>
               </div>
               {refusal && <p className="text-red-600">{errorMessage(refusal.error)}</p>}
             </li>

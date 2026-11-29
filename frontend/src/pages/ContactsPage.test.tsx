@@ -101,7 +101,7 @@ describe("ContactsPage request form", () => {
 });
 
 describe("ContactsPage incoming requests", () => {
-  it("lists the sender and the text with Accept and Decline, and leaves outgoing out", async () => {
+  it("lists the sender and the text with Accept and Decline, and none on outgoing ones", async () => {
     renderPage({
       requests: [
         friendRequest(1, "bob", "alice", "let's chat"),
@@ -114,7 +114,7 @@ describe("ContactsPage incoming requests", () => {
     const item = incoming.closest("li") as HTMLElement;
     expect(within(item).getByRole("button", { name: "Accept" })).toBeTruthy();
     expect(within(item).getByRole("button", { name: "Decline" })).toBeTruthy();
-    expect(screen.queryByText("carol", { exact: false })).toBeNull();
+    expect(within(row("carol")).queryByRole("button", { name: "Accept" })).toBeNull();
     expect(screen.queryByText("No incoming requests")).toBeNull();
   });
 
