@@ -4,16 +4,16 @@ current_phase: 08
 current_phase_name: Account Deletion and Release Readiness
 status: executing
 stopped_at: Completed 08-06-PLAN.md
-last_updated: "2026-11-29T09:30:30.879Z"
+last_updated: "2026-11-29T09:41:07.199Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 08 execution started
-state_head: ef60e62f8ef4a1e98f43e4936cfc9ac143b6278a
+state_head: f16622273893a607174b54e613bc2d84ef346567
 progress:
   total_phases: 10
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 118
   completed_plans: 102
-  percent: 50
+  percent: 60
 ---
 
 # Project State
@@ -32,12 +32,12 @@ Plan: 7 of 12
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 08 execution started
 
-Progress: [█████░░░░░] 50%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 66
+- Total plans completed: 78
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -50,6 +50,7 @@ Progress: [█████░░░░░] 50%
 | 06 | 13 | - | - |
 | 07 | 15 | - | - |
 | 04 | 9 | - | - |
+| 03 | 12 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -316,6 +317,9 @@ None yet.
 - [Phase 5] `scripts/explain_plans.py` has open code-review findings WR-02..WR-05 and IN-01..IN-03: the gate re-runs mutating statements before EXPLAIN and some checks are weak; harden it in a follow-up.
 - [Phase 1] Ten Info code-review findings (IN-01..IN-10 in `01-REVIEW.md`) are still untriaged in `01-REVIEW-DISPOSITION.md`; none touches a success criterion.
 - [Phase 1] `01-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
+- [Phase 3] After plan 03-12 a row still stays shifted 42 px on about 1 in 80 wheel-scrolled older pages under host load; the user accepted it on 2026-11-29 and the follow-up is ROADMAP backlog 999.1.
+- [Phase 3] Info code-review findings IN-01..IN-03 stay open in `03-REVIEW-DISPOSITION.md`.
+- [Phase 3] `03-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
 - [Phase 4] Code-review warning WR-01 (read frames are not rate limited) and Info findings IN-01..IN-05 stay open in `04-REVIEW-DISPOSITION.md`.
 - [Phase 4] `04-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
 - [Phase 7] `07-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).

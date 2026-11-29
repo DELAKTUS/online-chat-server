@@ -18,6 +18,11 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - ✓ Password reset by emailed link, and password change for logged-in users; passwords stored hashed; no forced periodic change — Phase 1
 - ✓ Active sessions screen: list of sessions with browser/IP details; no automatic logout on inactivity — Phase 1
 - ✓ The project builds and runs with `docker compose up` in the repository root — Phase 1
+- ✓ A reply shows the replied-to message quoted or outlined — Phase 3
+- ✓ Users edit their own messages; an edited message shows a gray "edited" indicator — Phase 3
+- ✓ Messages are deleted by their author, or by room admins in room chats; deleted messages need not be recoverable — Phases 3 and 6
+- ✓ The chat window scrolls to new messages only when the user is already at the bottom, never forces a scroll while the user reads older messages, and loads older history by infinite scroll — Phase 3
+- ✓ Infinite scroll into old history — Phase 3
 - ✓ Presence statuses online, AFK and offline, shown for contacts and room members — Phases 4 and 7
 - ✓ AFK only when all open tabs have had no interaction for more than 1 minute; online when active in at least one tab; offline only when all tabs are closed or offloaded by the browser — Phase 4
 - ✓ Correct behaviour when the same user has several tabs open — Phase 4
@@ -64,10 +69,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 **Messaging**
 
 - [ ] Messages carry plain text, multiline text, emoji, attachments and a reply/reference to another message; text is UTF-8 and at most 3 KB
-- [ ] A reply shows the replied-to message quoted or outlined
-- [ ] Users edit their own messages; an edited message shows a gray "edited" indicator
-- [ ] Messages are deleted by their author, or by room admins in room chats; deleted messages need not be recoverable
-- [ ] Messages are stored persistently and shown in chronological order, with infinite scroll into old history
+- [ ] Messages are stored persistently and shown in chronological order (Phase 2)
 - [ ] Messages sent to an offline user are persisted and shown when they next open the application
 
 **Capacity, performance, reliability**
@@ -82,7 +84,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 - [ ] Typical web chat layout: top menu, message area in the centre, message input at the bottom, rooms and contacts list on the side
 - [ ] After entering a room the room list compacts accordion-style; room members are shown on the right with their online statuses
-- [ ] The chat window scrolls to new messages only when the user is already at the bottom, never forces a scroll while the user reads older messages, and loads older history by infinite scroll
 - [ ] The look is a classic web chat, not a modern social network or collaboration suite
 
 **Jabber (XMPP) — advanced, built after the core**
@@ -153,6 +154,9 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Demo data is created only by a documented command or flag | User's choice | — Pending |
 | Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | — Pending |
 | One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | — Pending |
+| A quote is read live from the original message and never copied; when the original is deleted the reply shows "message deleted" | A deleted message's text must not survive in replies | ✓ Good — Phase 3 |
+| Typing signals are relayed and never stored: the client sends at most one every 3 s and receivers drop a name 6 s after its last signal | No stop message and no history are needed | ✓ Good — Phase 3 |
+| Older history pages keep the rows on screen in place through react-virtuoso with `skipAnimationFrameInResizeObserver`; a shift of 42 px that stays on about 1 in 80 wheel-scrolled pages under host load is accepted | The remaining correction depends on a 50 ms scroll-direction window inside the library; a fix that does not is ROADMAP backlog 999.1 | ⚠️ Revisit — Phase 3 |
 | Presence lives only in process memory: nothing about status or activity time is written to the database or the session row; offline comes only from a 1 s grace timer after the last socket closes | A reload must not flicker offline, and presence needs no history | ✓ Good — Phase 4 |
 | A read frame is sent from the newest message in the cache, only while the page is visible and the socket is open; scroll position never changes read state | A hidden or minimised tab must keep its unread count | ✓ Good — Phase 4 |
 | Attachment files live on the named volume `uploads` under UUID names and are served only through a policy-checked download route: images inline, other files as attachments with `nosniff` | The source requires local file storage; serving through the policy keeps files to current members and stops an uploaded page from running as the site | ✓ Phase 5 |
@@ -187,4 +191,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-29 after Phase 4*
+*Last updated: 2026-11-29 after Phase 3*
