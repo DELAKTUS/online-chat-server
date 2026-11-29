@@ -672,6 +672,50 @@ describe("handleServerEvent", () => {
     });
   });
 
+  describe("user bans", () => {
+    const userBan = (bannedId: number, createdAt = "2026-11-27T09:00:00") => ({
+      banned_id: bannedId,
+      banned: { id: bannedId, username: `user${bannedId}` },
+      created_at: createdAt,
+    });
+    const cached = () =>
+      queryClient
+        .getQueryData<ReturnType<typeof userBan>[]>(["user-bans"])
+        ?.map((ban) => [ban.banned_id, ban.created_at]);
+
+    it("adds a ban and keeps one row per banned id", () => {
+      queryClient.setQueryData(["user-bans"], [userBan(2)]);
+
+      handleServerEvent(queryClient, { type: "user_ban.created", user_ban: userBan(3) }, ME);
+      handleServerEvent(
+        queryClient,
+        { type: "user_ban.created", user_ban: userBan(3, "2026-11-27T10:00:00") },
+        ME,
+      );
+
+      expect(cached()).toEqual([
+        [2, "2026-11-27T09:00:00"],
+        [3, "2026-11-27T10:00:00"],
+      ]);
+    });
+
+    it("removes a ban by banned id on user_ban.deleted", () => {
+      queryClient.setQueryData(["user-bans"], [userBan(2), userBan(3)]);
+
+      handleServerEvent(queryClient, { type: "user_ban.deleted", user_ban: { banned_id: 2 } }, ME);
+      handleServerEvent(queryClient, { type: "user_ban.deleted", user_ban: { banned_id: 9 } }, ME);
+
+      expect(cached()).toEqual([[3, "2026-11-27T09:00:00"]]);
+    });
+
+    it("leaves an unloaded bans cache unset", () => {
+      handleServerEvent(queryClient, { type: "user_ban.created", user_ban: userBan(2) }, ME);
+      handleServerEvent(queryClient, { type: "user_ban.deleted", user_ban: { banned_id: 2 } }, ME);
+
+      expect(queryClient.getQueryData(["user-bans"])).toBeUndefined();
+    });
+  });
+
   it("leaves an uncached chat list alone on room.updated", () => {
     handleServerEvent(queryClient, { type: "room.updated", room: chat(7, "core-team").room }, ME);
 

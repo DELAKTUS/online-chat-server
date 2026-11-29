@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DATE_TIME } from "../dates";
 import { usePresenceStore } from "../state/presenceStore";
 import { jsonResponse, renderAt, sentRequest } from "../test-utils";
 import ContactsPage from "./ContactsPage";
@@ -328,7 +329,7 @@ describe("ContactsPage friends", () => {
   const friendsOf = async () =>
     (await screen.findByRole("heading", { name: "Friends" })).nextElementSibling as HTMLElement;
 
-  it("orders the blocks as the form, Friends, Incoming and Outgoing", async () => {
+  it("orders the blocks as the form, Friends, Incoming, Outgoing and Banned users", async () => {
     renderPage();
 
     await screen.findByText("No friends yet");
@@ -336,6 +337,7 @@ describe("ContactsPage friends", () => {
       "Friends",
       "Incoming requests",
       "Outgoing requests",
+      "Banned users",
     ]);
   });
 
@@ -483,5 +485,88 @@ describe("ContactsPage ban user", () => {
     fireEvent.click(within(row("bob")).getByRole("button", { name: "Ban user" }));
     const reopened = within(await screen.findByRole("alertdialog"));
     expect(reopened.queryByText("You have already banned bob")).toBeNull();
+  });
+});
+
+describe("ContactsPage banned users", () => {
+  const formOf = async () =>
+    (await screen.findByLabelText("Ban by username")).closest("form") as HTMLElement;
+  const typeName = async (name: string) =>
+    fireEvent.change(await screen.findByLabelText("Ban by username"), { target: { value: name } });
+
+  it("lists the username, the ban time and Unban, and says so when empty", async () => {
+    renderPage({ bans: [userBan("bob", "2026-11-27T09:05:00")] });
+
+    await screen.findByText("bob", { exact: false });
+    const item = row("bob");
+    expect(item.textContent).toContain(DATE_TIME.format(new Date("2026-11-27T09:05:00")));
+    expect(within(item).getByRole("button", { name: "Unban" })).toBeTruthy();
+    expect(screen.queryByText("No banned users")).toBeNull();
+  });
+
+  it("says so when nobody is banned", async () => {
+    renderPage();
+
+    await screen.findByText("No banned users");
+  });
+
+  it("unbans at once without a confirmation and drops the row", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    renderPage({ bans: [userBan("bob"), userBan("carol")] });
+    await screen.findByText("bob", { exact: false });
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Unban" }));
+
+    await waitFor(() => expect(screen.queryByText("bob", { exact: false })).toBeNull());
+    expect(screen.getByText("carol", { exact: false })).toBeTruthy();
+    expect(calls()).toContain("DELETE /api/v1/user-bans/2");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("keeps the row and shows the refusal when unbanning fails", async () => {
+    renderPage({
+      bans: [userBan("bob")],
+      unban: () => jsonResponse({ detail: "No ban found" }, 404),
+    });
+    await screen.findByText("bob", { exact: false });
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Unban" }));
+
+    await screen.findByText("No ban found");
+    expect(row("bob")).toBeTruthy();
+  });
+
+  it("confirms Ban by username with the lowercased name and posts it", async () => {
+    renderPage();
+    await typeName("Bob");
+    expect((screen.getByLabelText("Ban by username") as HTMLInputElement).value).toBe("bob");
+
+    fireEvent.click(within(await formOf()).getByRole("button", { name: "Ban user" }));
+
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(confirm.getByText("Ban bob?")).toBeTruthy();
+    expect(calls()).not.toContain("POST /api/v1/user-bans/");
+    fireEvent.click(confirm.getByRole("button", { name: "Ban user" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const post = calls().indexOf("POST /api/v1/user-bans/");
+    expect((await sentRequest(post)).body).toEqual({ username: "bob" });
+  });
+
+  it.each([
+    [422, "You cannot ban yourself", "alice"],
+    [404, 'No user named "nobody"', "nobody"],
+    [409, "You have already banned bob", "bob"],
+  ])("shows %s %s in the open dialog", async (status, detail, name) => {
+    renderPage({ ban: () => jsonResponse({ detail }, status) });
+    await typeName(name);
+
+    fireEvent.click(within(await formOf()).getByRole("button", { name: "Ban user" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Ban user" }),
+    );
+
+    await within(await screen.findByRole("alertdialog")).findByText(detail);
   });
 });
