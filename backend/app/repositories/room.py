@@ -54,12 +54,13 @@ class RoomRepository(BaseRepository[Room, BaseModel, BaseModel]):
     async def owned_summary(
         self, db: AsyncSession, *, owner_id: int
     ) -> list[Row[tuple[int, str, int]]]:
-        stmt = (
-            select(Room.chat_id, Room.name, func.count(ChatMember.user_id).label("member_count"))
-            .join(ChatMember, ChatMember.chat_id == Room.chat_id)
-            .where(Room.owner_id == owner_id)
-            .group_by(Room.chat_id, Room.name)
+        member_count = (
+            select(func.count())
+            .where(ChatMember.chat_id == Room.chat_id)
+            .scalar_subquery()
+            .label("member_count")
         )
+        stmt = select(Room.chat_id, Room.name, member_count).where(Room.owner_id == owner_id)
         return list(await db.execute(stmt))
 
     async def list_public(self, db: AsyncSession, *, q: str, skip: int, limit: int) -> list[Room]:

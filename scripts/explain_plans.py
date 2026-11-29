@@ -23,6 +23,7 @@ RING_KINDS = ["friend"] * 16 + ["ban", "request", "request", "none"]
 PROBE_KINDS = ["friend"] * 40 + ["ban"] * 2 + ["request"] * 4 + ["none"] * 4
 UNSENT, KEYS, SECONDARY_MESSAGES = 200, 1000, 3
 TOUCHED = (
+    "usernames",
     "users",
     "chats",
     "chat_members",
@@ -50,6 +51,12 @@ DIALOG_ROWS = (
 
 
 async def seed(db) -> tuple[int, list[int], list[int], int]:
+    await db.execute(
+        text(
+            "INSERT INTO usernames (username) SELECT 'xplan' || n FROM generate_series(1, :n) AS n"
+        ),
+        {"n": USERS},
+    )
     user_ids = sorted(
         await db.scalars(
             text(
@@ -331,6 +338,43 @@ def violations(node: dict[str, Any], path: str = "", truncated: bool = False) ->
     return found
 
 
+async def unindexed_foreign_keys(db) -> list[str]:
+    rows = await db.execute(
+        text(
+            "SELECT c.conrelid::regclass::text, c.conname, a.attname "
+            "FROM pg_constraint c "
+            "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] "
+            "WHERE c.contype = 'f' AND c.confrelid IN ('users'::regclass, 'chats'::regclass) "
+            "AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid "
+            "AND i.indkey[0] = c.conkey[1] AND i.indpred IS NULL) "
+            "ORDER BY 1, 2"
+        )
+    )
+    return [f"{table}.{column} ({name})" for table, name, column in rows]
+
+
+async def explain_user_delete(db, probe: int, big: int) -> None:
+    await db.execute(
+        text("UPDATE messages SET author_id = :probe WHERE chat_id = :chat_id AND seq % 10 = 3"),
+        {"probe": probe, "chat_id": big},
+    )
+    await db.execute(
+        text(
+            "UPDATE attachments SET uploader_id = :probe "
+            "WHERE chat_id = :chat_id AND message_seq % 10 = 3"
+        ),
+        {"probe": probe, "chat_id": big},
+    )
+    await db.execute(text(ANALYZE))
+    connection = await db.connection()
+    plan = await connection.exec_driver_sql(
+        "EXPLAIN (ANALYZE, BUFFERS) DELETE FROM users WHERE id = %(id)s", {"id": probe}
+    )
+    print("=== DELETE of a user who authored messages and uploaded attachments")
+    print("\n".join(line for (line,) in plan))
+    print()
+
+
 async def run(workload: str, mixed: bool) -> bool:
     captured: list[tuple[str, str, Any]] = []
     current: list[str] = []
@@ -421,6 +465,9 @@ async def run(workload: str, mixed: bool) -> bool:
                 "pending invitations of a user": lambda: (
                     room_invitation_repository.list_for_invitee(db, invitee_id=probe)
                 ),
+                "owned rooms summary of the big room's owner": lambda: (
+                    room_repository.owned_summary(db, owner_id=user_ids[0])
+                ),
                 "member ids of the 1,000-member room": lambda: chat_member_repository.user_ids(
                     db, chat_id=big
                 ),
@@ -476,6 +523,11 @@ async def run(workload: str, mixed: bool) -> bool:
             current.clear()
             event.remove(engine.sync_engine, "before_cursor_execute", capture)
 
+            missing = await unindexed_foreign_keys(db)
+            for foreign_key in missing:
+                failed = True
+                print(f"FAIL {workload} / foreign key without an index: {foreign_key}")
+            print(f"{workload}: {len(missing)} foreign keys into users and chats without an index")
             await db.execute(
                 text(
                     "UPDATE chat_members SET last_read_seq = 0 "
@@ -499,6 +551,7 @@ async def run(workload: str, mixed: bool) -> bool:
                     print(f"FAIL {workload} / {label}: {problem}")
                 print()
             print(f"{workload}: {len(captured)} statements explained")
+            await explain_user_delete(db, probe, big)
         finally:
             await db.rollback()
     return not failed
