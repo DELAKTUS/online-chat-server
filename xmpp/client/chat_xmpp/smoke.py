@@ -513,6 +513,23 @@ async def rooms(web: Browser) -> None:
     require("muc: joining an unknown address is refused", refusal is not None, None)
     require("muc: no room was created", new_room not in await muc_rooms(a), None)
 
+    renamed = f"x{RUN}r"
+    expect(
+        "muc: a renames the room",
+        web.call(
+            "PUT",
+            f"/api/v1/rooms/{chat_id}",
+            {"name": renamed, "description": "Jabber smoke", "visibility": "public"},
+        ),
+        200,
+    )
+    listing = await muc_rooms(a)
+    require(
+        "muc: disco shows the new web name",
+        listing.get(room, "").startswith(renamed),
+        listing,
+    )
+
     await a.close()
     await b.close()
 

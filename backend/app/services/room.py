@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from functools import partial
 
 import psycopg
 from fastapi import HTTPException
@@ -16,6 +17,7 @@ from app.repositories.attachment import attachment_repository
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.room import room_repository
+from app.repositories.room_ban import room_ban_repository
 from app.repositories.room_invitation import room_invitation_repository
 from app.schemas.events import (
     InvitationDeleted,
@@ -165,7 +167,11 @@ class RoomService:
             raise HTTPException(status_code=404, detail="Room not found")
         if not policy.can_manage_room(room=room, user_id=user.id):
             raise HTTPException(status_code=403, detail="Only the owner can change room settings")
-        to_public = room.visibility == "private" and obj_in.visibility is RoomVisibility.public
+        was_public = room.visibility == "public"
+        now_public = obj_in.visibility is RoomVisibility.public
+        to_public = not was_public and now_public
+        name_changed = obj_in.name != room.name
+        description_changed = obj_in.description != room.description
         try:
             await room_repository.update(
                 db,
@@ -180,6 +186,11 @@ class RoomService:
                 await room_invitation_repository.delete_for_room(db, chat_id=chat_id)
                 if to_public
                 else []
+            )
+            banned = (
+                await room_ban_repository.banned_usernames_by_room(db, chat_ids=[chat_id])
+                if to_public
+                else {}
             )
             room_out = RoomSchema.model_validate(room)
             await db.commit()
@@ -199,6 +210,32 @@ class RoomService:
                     f"user:{invitee_id}",
                     InvitationDeleted(invitation=InvitationRef(chat_id=chat_id)),
                 )
+            if was_public and not now_public:
+                await run_after_commit(partial(xmpp_client.destroy_room, chat_id))
+            if to_public:
+                await run_after_commit(
+                    partial(
+                        xmpp_client.create_room,
+                        chat_id,
+                        title=obj_in.name,
+                        description=obj_in.description,
+                    )
+                )
+                for username in banned.get(chat_id, ()):
+                    await run_after_commit(
+                        partial(xmpp_client.set_affiliation, chat_id, username, "outcast")
+                    )
+            if was_public and now_public:
+                if name_changed:
+                    await run_after_commit(
+                        partial(xmpp_client.set_room_option, chat_id, "title", obj_in.name)
+                    )
+                if description_changed:
+                    await run_after_commit(
+                        partial(
+                            xmpp_client.set_room_option, chat_id, "description", obj_in.description
+                        )
+                    )
 
         await run_after_commit(after_commit)
         return room
@@ -207,6 +244,9 @@ class RoomService:
         member_ids = await chat_member_repository.user_ids(db, chat_id=chat_id)
         blob_keys = await attachment_repository.storage_keys_by_chat(db, chat_id=chat_id)
         invitee_ids = await room_invitation_repository.delete_for_room(db, chat_id=chat_id)
+        room = await room_repository.get(db, chat_id)
+        assert room is not None
+        public = room.visibility == "public"
         await chat_repository.delete_chat(db, chat_id=chat_id)
 
         async def after_commit() -> None:
@@ -224,6 +264,8 @@ class RoomService:
                     )
                 except OSError:
                     logger.warning("Could not remove blob %s after room delete", key, exc_info=True)
+            if public:
+                await run_after_commit(partial(xmpp_client.destroy_room, chat_id))
 
         return after_commit
 

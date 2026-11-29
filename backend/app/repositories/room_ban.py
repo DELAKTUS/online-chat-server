@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.room_ban import RoomBan
+from app.models.user import User
 from app.repositories.base import BaseRepository
 
 
@@ -18,6 +19,19 @@ class RoomBanRepository(BaseRepository[RoomBan, BaseModel, BaseModel]):
             RoomBan.user_id == user_id, RoomBan.chat_id.in_(chat_ids)
         )
         return set(await db.scalars(stmt))
+
+    async def banned_usernames_by_room(
+        self, db: AsyncSession, *, chat_ids: list[int]
+    ) -> dict[int, set[str]]:
+        stmt = (
+            select(RoomBan.chat_id, User.username)
+            .join(User, User.id == RoomBan.user_id)
+            .where(RoomBan.chat_id.in_(chat_ids))
+        )
+        banned: dict[int, set[str]] = {}
+        for chat_id, username in await db.execute(stmt):
+            banned.setdefault(chat_id, set()).add(username)
+        return banned
 
     async def list_by_room(
         self, db: AsyncSession, *, chat_id: int, skip: int, limit: int
