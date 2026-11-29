@@ -46,7 +46,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [ ] **FRND-05**: User can remove a friend from their friend list
 - [ ] **FRND-06**: User can ban another user; the ban ends their friendship, and the banned user can no longer send them personal messages, friend requests or room invitations
 - [ ] **FRND-07**: After a user-to-user ban, the existing personal message history stays visible to both users and is read-only
-- [ ] **FRND-08**: User can lift a ban they placed
+- [x] **FRND-08**: User can lift a ban they placed
 - [ ] **FRND-09**: Two users can exchange personal messages only while they are friends and neither has banned the other
 
 ### Chat Rooms
@@ -228,7 +228,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FRND-05 | Phase 7 | Pending |
 | FRND-06 | Phase 7 | Pending |
 | FRND-07 | Phase 7 | Pending |
-| FRND-08 | Phase 7 | Pending |
+| FRND-08 | Phase 7 | Complete |
 | FRND-09 | Phase 7 | Pending |
 | ROOM-01 | Phase 2 | Complete |
 | ROOM-02 | Phase 2 | Complete |

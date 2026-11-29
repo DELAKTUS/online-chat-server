@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Friends, User Bans and Personal Dialogs
 status: executing
-stopped_at: Completed 07-10-PLAN.md
-last_updated: "2026-11-29T00:38:37.577Z"
+stopped_at: Completed 07-11-PLAN.md
+last_updated: "2026-11-29T00:42:41.721Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 07 execution started
-state_head: 43509ee16b4189d87d0c30def195aac2835fa03e
+state_head: a9d030658d127cee25b74ca56f5ee7c26ab5170c
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 95
-  completed_plans: 90
+  completed_plans: 91
   percent: 10
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 07 (Friends, User Bans and Personal Dialogs) — EXECUTING
-Plan: 11 of 15
+Plan: 12 of 15
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 07 execution started
 
@@ -146,6 +146,7 @@ Progress: [█░░░░░░░░░] 10%
 | Phase 07 P08 | 4 min | 2 tasks | 8 files |
 | Phase 07 P09 | 7 min | 2 tasks | 13 files |
 | Phase 07 P10 | 4 min | 2 tasks | 16 files |
+| Phase 07 P11 | 4 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -267,6 +268,8 @@ Recent decisions affecting current work:
 - [Phase 07]: Unbanning a user who is not banned answers 404 'This user is not banned'; unban takes no pair lock and sends no event to the formerly banned user
 - [Phase 07]: 07-09: presence exclusion is an in-memory hidden-topic set per user, rebuilt at each handshake and updated after commit under hub.user_locks; snapshot reads the database (D-31)
 - [Phase 07]: 07-10: crossing friend request found by sender.username in the cached requests; a successful Accept or Decline from the form resets the send mutation
+- [Phase 07]: Ban by username confirms with the same Ban bob? dialog as every other ban entry point (RESEARCH A16)
+- [Phase 07]: friendship.created stores the partner as {id, username} on the chat-list dialog row and sends its status to the presence store
 
 ### Pending Todos
 
@@ -297,6 +300,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T00:38:37.259Z
-Stopped at: Completed 07-10-PLAN.md
+Last session: 2026-11-29T00:42:41.400Z
+Stopped at: Completed 07-11-PLAN.md
 Resume file: None
