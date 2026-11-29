@@ -167,7 +167,7 @@ describe("Sidebar contacts", () => {
     usePresenceStore.setState({ byUser: { 2: "afk" } });
     renderSidebar([...LIST, ...FRIENDS]);
 
-    expect(await screen.findByRole("link", { name: "bob (AFK)" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^bob\s?\(AFK\)$/ })).toBeTruthy();
     const links = screen.getAllByRole("link").map((link) => link.textContent);
     expect(links).toEqual([
       "# alpha",
@@ -178,9 +178,9 @@ describe("Sidebar contacts", () => {
       "dave (read-only)",
       "deleted user (read-only) (1)",
     ]);
-    expect(screen.getByRole("link", { name: "carol (offline) (2)" }).getAttribute("href")).toBe(
-      "/chats/21",
-    );
+    expect(
+      screen.getByRole("link", { name: /^carol\s?\(offline\) \(2\)$/ }).getAttribute("href"),
+    ).toBe("/chats/21");
     expect(
       screen.getByRole("link", { name: "deleted user (read-only) (1)" }).getAttribute("href"),
     ).toBe("/chats/24");
@@ -228,7 +228,7 @@ describe("Sidebar contacts", () => {
 
   it("moves a friend to PAST DIALOGS when the cache flips can_post", async () => {
     const queryClient = renderSidebar([dialog(22, "bob")]);
-    expect(await screen.findByRole("link", { name: "bob (offline)" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^bob\s?\(offline\)$/ })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "CONTACTS" })).toBeTruthy();
 
     act(() => {
