@@ -1,10 +1,10 @@
 ---
 phase: 08-account-deletion-and-release-readiness
-fixed_at: 2026-11-29T10:13:02.555Z
+fixed_at: 2026-11-29T10:15:48.042Z
 review_path: /Users/razmik.zakharyan/Desktop/Chat/.planning/phases/08-account-deletion-and-release-readiness/08-REVIEW.md
-iteration: 1
-findings_in_scope: 3
-fixed: 3
+iteration: 2
+findings_in_scope: 4
+fixed: 4
 skipped: 0
 status: all_fixed
 ---
@@ -48,8 +48,34 @@ Gates ran in the isolated worktree, not the main checkout: backend `pytest` on `
 
 WR-01 is a logic change; the 429 behavior is test-covered but worth a human glance at the shared limit (5 failures per 300 s per user across both endpoints).
 
+
 ---
 
-_Fixed: 2026-11-29T10:13:02.555Z_
+# Iteration 2
+
+**Fixed at:** 2026-11-29T10:15:48.042Z
+**Source review:** /Users/razmik.zakharyan/Desktop/Chat/.planning/phases/08-account-deletion-and-release-readiness/08-REVIEW.md
+**Iteration:** 2
+
+**Summary:**
+- Findings in scope: 1 (WR-04; WR-01 to WR-03 fixed in iteration 1)
+- Fixed: 1
+- Skipped: 0
+
+## Fixed Issues
+
+### WR-04: Confirm re-enables on cached owned-rooms data, so the destruction warning can list stale rooms
+
+**Files modified:** `frontend/src/pages/ProfilePage.tsx`, `frontend/src/pages/ProfilePage.test.tsx`
+**Commit:** a878d27
+**Applied fix:** Confirm is now also disabled while `ownedRooms.isFetching`, so a reopened dialog cannot be confirmed against the cached list while the background refetch is in flight. Test: open, cancel, reopen with a never-resolving refetch, assert confirm stays disabled. Proven: with the `isFetching` term removed the new test fails (1 failed, 14 passed); with it, 15 passed.
+
+## Verification
+
+Gates ran in an isolated worktree (own `npm ci`), not the main checkout: frontend `ProfilePage.test.tsx` (15 passed), `biome check .` (clean), `npm run build` (tsc + vite build ok; only the pre-existing chunk-size warning). Full suites not run. Branch fast-forwarded cleanly; worktree, temp branch and sentinel removed.
+
+---
+
+_Fixed: 2026-11-29T10:15:48.042Z_
 _Fixer: Claude (gsd-code-fixer)_
-_Iteration: 1_
+_Iteration: 2_
