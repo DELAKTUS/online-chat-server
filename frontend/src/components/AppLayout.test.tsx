@@ -5,7 +5,7 @@ import { jsonResponse, renderAt } from "../test-utils";
 import { stopSocket } from "../ws/socket";
 import AppLayout from "./AppLayout";
 
-const ME = { id: 1, email: "a@x.com", username: "alice" };
+const ME = { id: 1, email: "a@x.com", username: "alice", is_admin: false };
 
 const chat = (chatId: number, unreadCount: number) => ({
   chat_id: chatId,
@@ -43,10 +43,11 @@ function renderLayout(
   counts: number[],
   invitations: unknown[] = [],
   friendRequests: unknown[] = [],
+  me = ME,
 ) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { pathname } = new URL((input as Request).url);
-    if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
+    if (pathname === "/api/v1/users/me") return jsonResponse(me, 200);
     if (pathname === "/api/v1/chats/") {
       return jsonResponse(
         counts.map((count, index) => chat(index + 1, count)),
@@ -157,6 +158,23 @@ describe("AppLayout Contacts link", () => {
       queryClient.setQueryData(["friend-requests"], [friendRequest(2, 1, 3)]);
     });
     await screen.findByRole("link", { name: "Contacts" });
+  });
+});
+
+describe("AppLayout Admin link", () => {
+  it("links the site admin to /admin", async () => {
+    renderLayout([0], [], [], { ...ME, is_admin: true });
+
+    const link = await screen.findByRole("link", { name: "Admin" });
+    expect(link.getAttribute("href")).toBe("/admin");
+  });
+
+  it("shows no Admin link to other users", async () => {
+    renderLayout([0]);
+
+    await screen.findByText("sessions page");
+    await waitFor(() => expect(screen.getByRole("link", { name: "Sessions" })).toBeTruthy());
+    expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
   });
 });
 
