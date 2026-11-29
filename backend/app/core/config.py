@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     XMPP_DOMAIN: str = "a.chat.test"
     XMPP_MUC_DOMAIN: str = "conference.a.chat.test"
     XMPP_API_ENABLED: bool = True
+    XMPP_RECONCILE_SECONDS: float = 300.0
+    XMPP_RECONCILE_RETRY_SECONDS: float = 10.0
     LOGIN_IP_LIMIT: int = 100
     TYPING_RELAY_INTERVAL_SECONDS: float = 2.0
     PRESENCE_IDLE_SECONDS: int = 60

@@ -8,13 +8,14 @@ from fastapi import FastAPI
 from app.db.base import SessionLocal
 from app.realtime.presence import presence
 from app.services.attachment import attachment_service
+from app.services.xmpp_sync import xmpp_sync
 
 logger = logging.getLogger(__name__)
 
 
-def log_sweep_exit(task: asyncio.Task[None]) -> None:
+def log_worker_exit(task: asyncio.Task[None]) -> None:
     if not task.cancelled() and (error := task.exception()):
-        logger.error("Presence sweep stopped", exc_info=error)
+        logger.error("Worker %s stopped", task.get_name(), exc_info=error)
 
 
 @asynccontextmanager
@@ -22,7 +23,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     async with SessionLocal() as db:
         await attachment_service.sweep(db)
     sweep = asyncio.create_task(presence.run_sweeps(), name="presence-sweep")
-    sweep.add_done_callback(log_sweep_exit)
+    sweep.add_done_callback(log_worker_exit)
+    reconcile = asyncio.create_task(xmpp_sync.run(), name="xmpp-reconcile")
+    reconcile.add_done_callback(log_worker_exit)
     yield
     sweep.cancel()
-    await asyncio.gather(sweep, return_exceptions=True)
+    reconcile.cancel()
+    await asyncio.gather(sweep, reconcile, return_exceptions=True)

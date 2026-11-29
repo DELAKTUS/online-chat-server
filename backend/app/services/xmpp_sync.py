@@ -1,12 +1,18 @@
+import asyncio
+import logging
 import re
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import policy
+from app.core.config import settings
+from app.db.base import SessionLocal
 from app.models.room import Room
 from app.repositories.room import room_repository
 from app.repositories.room_ban import room_ban_repository
-from app.services.xmpp_client import xmpp_client
+from app.services.xmpp_client import XmppUnavailable, xmpp_client
+
+logger = logging.getLogger(__name__)
 
 ROOM_PAGE_SIZE = 500
 
@@ -75,6 +81,20 @@ class XmppSyncService:
     async def reconcile(self, db: AsyncSession) -> None:
         await self.reconcile_rosters(db)
         await self.reconcile_rooms(db)
+
+    async def run(self) -> None:
+        while True:
+            delay = settings.XMPP_RECONCILE_SECONDS
+            try:
+                async with SessionLocal() as db:
+                    await self.reconcile(db)
+            except XmppUnavailable:
+                logger.warning("Jabber reconcile could not reach ejabberd", exc_info=True)
+                delay = settings.XMPP_RECONCILE_RETRY_SECONDS
+            except Exception:
+                logger.exception("Jabber reconcile failed")
+                delay = settings.XMPP_RECONCILE_RETRY_SECONDS
+            await asyncio.sleep(delay)
 
 
 xmpp_sync = XmppSyncService()
