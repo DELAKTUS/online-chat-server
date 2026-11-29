@@ -1,7 +1,7 @@
 ---
 phase: 08-account-deletion-and-release-readiness
 fixed_at: 2026-11-29T10:15:48.042Z
-review_path: /Users/razmik.zakharyan/Desktop/Chat/.planning/phases/08-account-deletion-and-release-readiness/08-REVIEW.md
+review_path: .planning/phases/08-account-deletion-and-release-readiness/08-REVIEW.md
 iteration: 2
 findings_in_scope: 4
 fixed: 4
@@ -12,7 +12,7 @@ status: all_fixed
 # Phase 8: Code Review Fix Report
 
 **Fixed at:** 2026-11-29T10:13:02.555Z
-**Source review:** /Users/razmik.zakharyan/Desktop/Chat/.planning/phases/08-account-deletion-and-release-readiness/08-REVIEW.md
+**Source review:** .planning/phases/08-account-deletion-and-release-readiness/08-REVIEW.md
 **Iteration:** 1
 
 **Summary:**
@@ -54,7 +54,7 @@ WR-01 is a logic change; the 429 behavior is test-covered but worth a human glan
 # Iteration 2
 
 **Fixed at:** 2026-11-29T10:15:48.042Z
-**Source review:** /Users/razmik.zakharyan/Desktop/Chat/.planning/phases/08-account-deletion-and-release-readiness/08-REVIEW.md
+**Source review:** .planning/phases/08-account-deletion-and-release-readiness/08-REVIEW.md
 **Iteration:** 2
 
 **Summary:**
