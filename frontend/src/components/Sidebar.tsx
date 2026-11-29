@@ -1,8 +1,10 @@
-import { Accordion } from "radix-ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { Accordion, DropdownMenu } from "radix-ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { NavLink, useMatch } from "react-router";
 import { formatCount } from "../chats/unread";
 import { type RoomChat, sortedDialogs, sortedRooms, useChats } from "../chats/useChats";
+import BanUserDialog from "../contacts/BanUserDialog";
+import RemoveFriendDialog from "../contacts/RemoveFriendDialog";
 import { usePresenceStore } from "../state/presenceStore";
 import CreateRoomDialog from "./CreateRoomDialog";
 import PresenceMarker from "./PresenceMarker";
@@ -40,10 +42,56 @@ function RoomLink({ chat }: { chat: RoomChat }) {
   );
 }
 
+const MENU_ITEM = "cursor-pointer px-3 py-1 outline-none data-highlighted:bg-panel";
+
+function ContactActionsMenu({ onRemove, onBan }: { onRemove: () => void; onBan: () => void }) {
+  const chosen = useRef<(() => void) | null>(null);
+
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger type="button" aria-label="Contact actions" className="px-1">
+        ⋯
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="start"
+          className="min-w-40 border border-line bg-white py-1"
+          onCloseAutoFocus={(event) => {
+            const action = chosen.current;
+            chosen.current = null;
+            if (!action) return;
+            event.preventDefault();
+            action();
+          }}
+        >
+          {(
+            [
+              ["Remove friend", onRemove],
+              ["Ban user", onBan],
+            ] as const
+          ).map(([label, action]) => (
+            <DropdownMenu.Item
+              key={label}
+              className={MENU_ITEM}
+              onSelect={() => {
+                chosen.current = action;
+              }}
+            >
+              {label}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
 export default function Sidebar() {
   const { data: chats = [] } = useChats();
   const presence = usePresenceStore((state) => state.byUser);
   const [query, setQuery] = useState("");
+  const [banTarget, setBanTarget] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{ id: number; username: string } | null>(null);
   const [open, setOpen] = useState<string[]>(["public", "private"]);
   const activeId = useMatch("/chats/:chatId")?.params.chatId;
   const activeGroup = chats.find((chat) => chat.chat_id === Number(activeId))?.room?.visibility;
@@ -105,13 +153,19 @@ export default function Sidebar() {
       <h2 className="text-sm font-semibold">CONTACTS</h2>
       {friends.length === 0 && <p className="text-sm">No contacts yet</p>}
       {friends.map(({ chat, partner }) => (
-        <ChatLink key={chat.chat_id} chat={chat}>
-          <PresenceMarker
-            name={partner.username}
-            status={presence[partner.id] ?? "offline"}
-            hideSuffix
+        <div key={chat.chat_id} className="flex items-center justify-between">
+          <ChatLink chat={chat}>
+            <PresenceMarker
+              name={partner.username}
+              status={presence[partner.id] ?? "offline"}
+              hideSuffix
+            />
+          </ChatLink>
+          <ContactActionsMenu
+            onRemove={() => setRemoveTarget(partner)}
+            onBan={() => setBanTarget(partner.username)}
           />
-        </ChatLink>
+        </div>
       ))}
       {pastDialogs.length > 0 && <h2 className="text-sm font-semibold">PAST DIALOGS</h2>}
       {pastDialogs.map((chat) => (
@@ -120,6 +174,8 @@ export default function Sidebar() {
         </ChatLink>
       ))}
       <CreateRoomDialog />
+      <BanUserDialog username={banTarget} onClose={() => setBanTarget(null)} />
+      <RemoveFriendDialog friend={removeTarget} onClose={() => setRemoveTarget(null)} />
     </nav>
   );
 }
