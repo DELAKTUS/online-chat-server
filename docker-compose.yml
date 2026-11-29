@@ -80,6 +80,17 @@ services:
       mailpit:
         condition: service_healthy
 
+  xmpp-smoke:
+    build: ./xmpp/client
+    profiles: [tools]
+    volumes:
+      - ejabberd-data:/xmpp-data:ro
+    depends_on:
+      ejabberd:
+        condition: service_healthy
+      web:
+        condition: service_started
+
 volumes:
   db-data:
   uploads:

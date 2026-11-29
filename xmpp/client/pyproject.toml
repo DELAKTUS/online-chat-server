@@ -1,0 +1,7 @@
+[project]
+name = "chat-xmpp-client"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = [
+    "slixmpp==1.17.0",
+]
