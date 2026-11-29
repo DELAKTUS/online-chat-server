@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, TypeAdapter
 
 from app.schemas.friend_request import FriendRequest, FriendRequestRef
-from app.schemas.friendship import Friendship
+from app.schemas.friendship import Friendship, FriendshipRef
 from app.schemas.member import Member, MembershipCause
 from app.schemas.message import MAX_SEQ, Message
 from app.schemas.presence import UserPresence
@@ -114,6 +114,11 @@ class FriendshipCreated(BaseModel):
     friendship: Friendship
 
 
+class FriendshipDeleted(BaseModel):
+    type: Literal["friendship.deleted"] = "friendship.deleted"
+    friendship: FriendshipRef
+
+
 class RoomUpdated(BaseModel):
     type: Literal["room.updated"] = "room.updated"
     room: Room
@@ -135,6 +140,7 @@ ServerEvent = Annotated[
     | FriendRequestCreated
     | FriendRequestDeleted
     | FriendshipCreated
+    | FriendshipDeleted
     | RoomUpdated,
     Field(discriminator="type"),
 ]

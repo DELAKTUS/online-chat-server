@@ -5,6 +5,7 @@ from app.api.v1.endpoints import (
     auth,
     chats,
     friend_requests,
+    friends,
     invitations,
     messages,
     presence,
@@ -20,6 +21,7 @@ api_router.include_router(chats.router, prefix="/chats", tags=["chats"])
 api_router.include_router(
     friend_requests.router, prefix="/friend-requests", tags=["friend-requests"]
 )
+api_router.include_router(friends.router, prefix="/friends", tags=["friends"])
 api_router.include_router(invitations.router, prefix="/invitations", tags=["invitations"])
 api_router.include_router(messages.router, prefix="/chats", tags=["messages"])
 api_router.include_router(presence.router, prefix="/presence", tags=["presence"])

@@ -24,6 +24,7 @@ def test_server_event_union_published():
         "FriendRequestCreated",
         "FriendRequestDeleted",
         "FriendshipCreated",
+        "FriendshipDeleted",
         "RoomUpdated",
     }
 

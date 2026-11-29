@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, and_, exists, func, literal, or_, select, text
+from sqlalchemy import ColumnElement, and_, delete, exists, func, literal, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -43,6 +43,17 @@ class FriendshipRepository(BaseRepository[Friendship, BaseModel, BaseModel]):
             )
         )
         return bool(await db.scalar(stmt))
+
+    async def delete_pair(self, db: AsyncSession, *, user_a: int, user_b: int) -> bool:
+        stmt = (
+            delete(Friendship)
+            .where(
+                Friendship.user_low == min(user_a, user_b),
+                Friendship.user_high == max(user_a, user_b),
+            )
+            .returning(Friendship.user_low)
+        )
+        return (await db.execute(stmt)).first() is not None
 
     async def messaging_allowed(self, db: AsyncSession, *, user_a: int, user_b: int) -> bool:
         stmt = select(messaging_allowed_clause(literal(user_a), literal(user_b)))

@@ -11,3 +11,8 @@ class FriendshipPartner(UserRef):
 class Friendship(BaseModel):
     chat_id: int
     partner: FriendshipPartner
+
+
+class FriendshipRef(BaseModel):
+    chat_id: int
+    partner_id: int
