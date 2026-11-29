@@ -91,6 +91,7 @@ Existing infrastructure covers the backend (pytest, testcontainers, conftest fix
 |----------|-------------|------------|-------------------|
 | A real desktop Jabber client logs in with web credentials, is refused with a wrong password, chats with a friend and joins a public room | XMPP-01, XMPP-02, XMPP-03 | D-34 keeps one manual login with a real client as UAT; client certificate prompts differ per client (RESEARCH A11) | Plan 10 task 2 human-check steps 1-4, following the README Jabber section in Gajim or Profanity |
 | The user confirms that XMPP-03 is met by joining the mirrored MUC without web history inside it | XMPP-03 | D-25 is a reading the user confirms at phase verification | Plan 10 task 2 human-check step 5 |
+| The six Jabber lines under Interpretations and known limits state the decided meaning, polarity included (D-04, D-12, D-13, D-14, D-16, D-17, D-25, D-30, D-31) | XMPP-01, XMPP-02, XMPP-03, XMPP-04 | A label grep cannot tell a reversed statement; a person reads each line | Plan 10 task 2 human-check step 6 |
 | Package identity of slixmpp 1.17.0 and httpx 0.29.0 | XMPP-10, XMPP-02 | Package legitimacy gate: SUS verdicts need a human (RESEARCH audit) | Plan 03 task 1 and plan 05 task 1 checkpoints |
 
 ---
