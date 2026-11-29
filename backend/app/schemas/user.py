@@ -103,7 +103,7 @@ class UserInDBBase(UserBase):
 
 
 class User(UserInDBBase):
-    pass
+    is_admin: bool
 
 
 class UserRef(BaseModel):

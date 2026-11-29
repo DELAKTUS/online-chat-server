@@ -36,3 +36,18 @@ async def test_issue_session_flushes_a_resolvable_session_without_committing(
     assert session.user_id == user.id
     assert session.client_label == "Unknown browser"
     assert abs(session.expires_at - now - lifetime) < timedelta(seconds=5)
+
+
+async def test_me_reports_a_regular_user_as_not_admin(signed_in_client):
+    response = await signed_in_client.get("/api/v1/users/me")
+
+    assert response.json()["is_admin"] is False
+
+
+async def test_me_reports_an_admin_user_as_admin(signed_in_client, user, db):
+    user.is_admin = True
+    await db.flush()
+
+    response = await signed_in_client.get("/api/v1/users/me")
+
+    assert response.json()["is_admin"] is True
