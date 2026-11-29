@@ -122,8 +122,14 @@ export default function ProfilePage() {
         title="Delete your account?"
         action="Delete account"
         onConfirm={() => remove.mutate()}
-        pending={remove.isPending}
-        error={remove.isError ? errorMessage(remove.error) : null}
+        pending={remove.isPending || !ownedRooms.isSuccess}
+        error={
+          remove.isError
+            ? errorMessage(remove.error)
+            : ownedRooms.isError
+              ? "Could not load your rooms. Close and try again."
+              : null
+        }
         trigger={
           <button type="button" className="rounded border border-red-600 px-3 py-2 text-red-600">
             Delete account

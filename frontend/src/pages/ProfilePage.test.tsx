@@ -93,7 +93,14 @@ describe("ProfilePage delete account", () => {
   const openDialog = async () => {
     renderAt(<ProfilePage />);
     fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
-    return await screen.findByRole("alertdialog", { name: "Delete your account?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete your account?" });
+    await waitFor(() =>
+      expect(
+        (within(dialog).getByRole("button", { name: "Delete account" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    return dialog;
   };
 
   it("shows a Delete account section below the change-password form", () => {
@@ -153,6 +160,31 @@ describe("ProfilePage delete account", () => {
       .mock.calls.map(([input]) => input as Request)
       .find((r) => r.method === "DELETE") as Request;
     expect(await request.json()).toEqual({ current_password: "oldpassword" });
+  });
+
+  it("keeps confirm disabled and says so when the owned rooms fail to load", async () => {
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse({ detail: "boom" }, 500));
+    renderAt(<ProfilePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete your account?" });
+
+    expect(await within(dialog).findByText(/Could not load your rooms/)).toBeTruthy();
+    expect(
+      (within(dialog).getByRole("button", { name: "Delete account" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it("keeps confirm disabled while the owned rooms are loading", async () => {
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+    renderAt(<ProfilePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete your account?" });
+
+    expect(
+      (within(dialog).getByRole("button", { name: "Delete account" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 
   it("keeps the dialog open and shows the server message on 403", async () => {
