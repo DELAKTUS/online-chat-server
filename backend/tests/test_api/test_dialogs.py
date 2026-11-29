@@ -1,8 +1,11 @@
 import pytest
 from sqlalchemy import delete, func, select
 
+from app.models.chat_member import ChatMember
 from app.models.friendship import Friendship
 from app.models.message import Message
+from app.models.room_ban import RoomBan
+from app.models.room_invitation import RoomInvitation
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.user_ban import user_ban_repository
 from tests.test_api.test_friend_requests import befriend
@@ -206,3 +209,40 @@ async def test_a_room_keeps_the_not_a_member_text_on_every_message_route(
     deleted = await carol_client.delete(MESSAGE_URL.format(chat_id=chat_id, seq=1))
 
     assert [(r.status_code, r.json()) for r in (sent, edited, deleted)] == [(403, expected)] * 3
+
+
+ROOM_ONLY_ROUTES = [
+    ("PUT", "/api/v1/rooms/{c}", {"name": "renamed", "description": "", "visibility": "public"}),
+    ("DELETE", "/api/v1/rooms/{c}", None),
+    ("POST", "/api/v1/rooms/{c}/join", None),
+    ("POST", "/api/v1/rooms/{c}/leave", None),
+    ("DELETE", "/api/v1/rooms/{c}/members/{bob}?cause=removed", None),
+    ("DELETE", "/api/v1/rooms/{c}/members/{bob}?cause=banned", None),
+    ("PATCH", "/api/v1/rooms/{c}/members/{bob}", {"role": "admin"}),
+    ("GET", "/api/v1/rooms/{c}/bans", None),
+    ("DELETE", "/api/v1/rooms/{c}/bans/{bob}", None),
+    ("POST", "/api/v1/rooms/{c}/invitations", {"username": "carol"}),
+    ("POST", "/api/v1/invitations/{c}/accept", None),
+]
+
+
+@pytest.mark.parametrize(("method", "url", "body"), ROOM_ONLY_ROUTES)
+async def test_a_room_only_route_answers_404_on_a_dialog_and_changes_nothing(
+    method, url, body, db, user, bob, carol, signed_in_client, bob_client
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+
+    response = await signed_in_client.request(method, url.format(c=chat_id, bob=bob.id), json=body)
+
+    assert response.status_code == 404
+    members = await db.execute(
+        select(ChatMember.user_id, ChatMember.role).where(ChatMember.chat_id == chat_id)
+    )
+    assert sorted(tuple(row) for row in members) == sorted(
+        [(user.id, "member"), (bob.id, "member")]
+    )
+    for model in (RoomBan, RoomInvitation):
+        count = await db.scalar(
+            select(func.count()).select_from(model).where(model.chat_id == chat_id)
+        )
+        assert count == 0

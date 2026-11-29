@@ -9,6 +9,8 @@ from app.core.config import settings
 from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
+from tests.test_api.test_dialogs import unfriend
+from tests.test_api.test_friend_requests import befriend
 
 
 async def room_with(db, *members) -> int:
@@ -166,5 +168,37 @@ async def test_typing_database_failure_keeps_the_socket_open(
 
     assert json.loads((await bob_socket.recv())["text"]) == started(chat_id, user)
     assert "Typing eligibility check failed" in caplog.text
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
+async def test_typing_in_a_friends_dialog_reaches_the_partner(
+    db, user, bob, bob_client, signed_in_client, ws_connect
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    await send_typing(bob_socket, chat_id)
+
+    assert json.loads((await alice_socket.recv())["text"]) == started(chat_id, bob)
+    await alice_socket.disconnect()
+    await bob_socket.disconnect()
+
+
+async def test_typing_in_a_read_only_dialog_is_dropped_and_the_socket_stays_open(
+    db, user, bob, bob_client, signed_in_client, ws_connect
+):
+    chat_id = await befriend(db, signed_in_client, bob_client, user, bob)
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    await unfriend(db, user, bob)
+
+    await send_typing(bob_socket, chat_id)
+
+    for socket, member in ((alice_socket, user), (bob_socket, bob)):
+        for connection in hub.topics[f"user:{member.id}"]:
+            connection.queue.put_nowait('{"probe": 1}')
+        assert (await socket.recv())["text"] == '{"probe": 1}'
     await alice_socket.disconnect()
     await bob_socket.disconnect()
