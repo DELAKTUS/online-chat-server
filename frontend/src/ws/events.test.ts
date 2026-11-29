@@ -8,6 +8,7 @@ import {
   resyncMessages,
 } from "../chats/messages";
 import { useChatStore } from "../state/chatStore";
+import { usePresenceStore } from "../state/presenceStore";
 import { jsonResponse } from "../test-utils";
 import { handleServerEvent } from "./events";
 
@@ -597,6 +598,77 @@ describe("handleServerEvent", () => {
       );
 
       expect(queryClient.getQueryData(["friend-requests"])).toBeUndefined();
+    });
+  });
+
+  describe("friendships", () => {
+    const dialogRow = (canPost: boolean) => ({
+      chat_id: 30,
+      kind: "dm" as const,
+      room: null,
+      partner_id: 2,
+      partner: { id: 2, username: "bob" },
+      can_post: canPost,
+      last_read_seq: 4,
+      unread_count: 1,
+    });
+    const created = {
+      type: "friendship.created" as const,
+      friendship: { chat_id: 30, partner: { id: 2, username: "bob", status: "online" as const } },
+    };
+    const deleted = {
+      type: "friendship.deleted" as const,
+      friendship: { chat_id: 30, partner_id: 2 },
+    };
+
+    beforeEach(() => usePresenceStore.setState({ byUser: {} }));
+
+    it("adds a postable dialog row and seeds the partner's presence", () => {
+      queryClient.setQueryData(["chat-list"], [chat(7, "core-team")]);
+
+      handleServerEvent(queryClient, created, ME);
+
+      expect(queryClient.getQueryData(["chat-list"])).toEqual([
+        chat(7, "core-team"),
+        {
+          chat_id: 30,
+          kind: "dm",
+          room: null,
+          partner_id: 2,
+          partner: { id: 2, username: "bob" },
+          can_post: true,
+          last_read_seq: 0,
+          unread_count: 0,
+        },
+      ]);
+      expect(usePresenceStore.getState().byUser[2]).toBe("online");
+    });
+
+    it("makes an existing read-only row postable and keeps its read state", () => {
+      queryClient.setQueryData(["chat-list"], [dialogRow(false)]);
+
+      handleServerEvent(queryClient, created, ME);
+
+      expect(queryClient.getQueryData(["chat-list"])).toEqual([dialogRow(true)]);
+    });
+
+    it("makes the row read-only on friendship.deleted and keeps it", () => {
+      queryClient.setQueryData(["chat-list"], [dialogRow(true), chat(7, "core-team")]);
+
+      handleServerEvent(queryClient, deleted, ME);
+      handleServerEvent(queryClient, deleted, ME);
+
+      expect(queryClient.getQueryData(["chat-list"])).toEqual([
+        dialogRow(false),
+        chat(7, "core-team"),
+      ]);
+    });
+
+    it("leaves an unloaded chat list unset", () => {
+      handleServerEvent(queryClient, created, ME);
+      handleServerEvent(queryClient, deleted, ME);
+
+      expect(queryClient.getQueryData(["chat-list"])).toBeUndefined();
     });
   });
 

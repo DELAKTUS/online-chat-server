@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { usePresenceStore } from "../state/presenceStore";
 import { jsonResponse, renderAt, sentRequest } from "../test-utils";
 import ContactsPage from "./ContactsPage";
 
@@ -22,23 +24,61 @@ const friendRequest = (
   };
 };
 
+const USER_IDS: Record<string, number> = { bob: 2, carol: 3, dave: 4 };
+
+const dialog = (chatId: number, name: string, canPost = true) => ({
+  chat_id: chatId,
+  kind: "dm",
+  room: null,
+  partner_id: USER_IDS[name],
+  partner: { id: USER_IDS[name], username: name },
+  can_post: canPost,
+  last_read_seq: 0,
+  unread_count: 0,
+});
+
+const userBan = (name: string, createdAt = "2026-11-27T09:05:00") => ({
+  banned_id: USER_IDS[name],
+  banned: { id: USER_IDS[name], username: name },
+  created_at: createdAt,
+});
+
 type Answers = {
   requests?: unknown[];
+  chats?: unknown[];
+  bans?: unknown[];
   send?: () => Response;
   accept?: () => Response;
   remove?: () => Response;
+  unfriend?: () => Response;
+  ban?: () => Response;
+  unban?: () => Response;
 };
+
+function Location() {
+  return <output>{useLocation().pathname}</output>;
+}
 
 function renderPage({
   requests = [],
+  chats = [],
+  bans = [],
   send = () => jsonResponse(friendRequest(7, "alice", "bob"), 201),
   accept = () => new Response(null, { status: 204 }),
   remove = () => new Response(null, { status: 204 }),
+  unfriend = () => new Response(null, { status: 204 }),
+  ban = () => jsonResponse(userBan("bob"), 201),
+  unban = () => new Response(null, { status: 204 }),
 }: Answers = {}) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { url, method } = input as Request;
     const { pathname } = new URL(url);
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
+    if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
+    if (pathname === "/api/v1/user-bans/" && method === "GET") return jsonResponse(bans, 200);
+    if (pathname === "/api/v1/user-bans/" && method === "POST") return ban();
+    if (pathname.startsWith("/api/v1/user-bans/") && method === "DELETE") return unban();
+    if (pathname.startsWith("/api/v1/friends/") && method === "DELETE") return unfriend();
     if (pathname === "/api/v1/friend-requests/" && method === "GET")
       return jsonResponse(requests, 200);
     if (pathname === "/api/v1/friend-requests/" && method === "POST") return send();
@@ -46,7 +86,12 @@ function renderPage({
     if (pathname.startsWith("/api/v1/friend-requests/") && method === "DELETE") return remove();
     throw new Error(`unexpected request ${method} ${url}`);
   });
-  return renderAt(<ContactsPage />);
+  return renderAt(
+    <>
+      <ContactsPage />
+      <Location />
+    </>,
+  );
 }
 
 const calls = () =>
@@ -58,7 +103,10 @@ const calls = () =>
 const row = (text: string) =>
   screen.getAllByRole("listitem").find((item) => item.textContent?.includes(text)) as HTMLElement;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  usePresenceStore.setState({ byUser: {} });
+});
 
 describe("ContactsPage request form", () => {
   it("sends the lowercased username and the message and confirms", async () => {
@@ -178,10 +226,6 @@ describe("ContactsPage outgoing requests", () => {
     const item = outgoing.closest("li") as HTMLElement;
     expect(within(item).getByRole("button", { name: "Cancel request" })).toBeTruthy();
     expect(screen.queryByText("bob", { exact: false })).toBeTruthy();
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Incoming requests",
-      "Outgoing requests",
-    ]);
     expect(screen.queryByText("No outgoing requests")).toBeNull();
   });
 
@@ -277,5 +321,168 @@ describe("ContactsPage crossing request", () => {
 
     const form = await formOf(detail);
     expect(within(form).queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+});
+
+describe("ContactsPage friends", () => {
+  const friendsOf = async () =>
+    (await screen.findByRole("heading", { name: "Friends" })).nextElementSibling as HTMLElement;
+
+  it("orders the blocks as the form, Friends, Incoming, Outgoing and Banned users", async () => {
+    renderPage();
+
+    await screen.findByText("No friends yet");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Friends",
+      "Incoming requests",
+      "Outgoing requests",
+      "Banned users",
+    ]);
+  });
+
+  it("lists can_post dialogs by username with presence and the suffix", async () => {
+    usePresenceStore.setState({ byUser: { 2: "online" } });
+    renderPage({ chats: [dialog(12, "carol"), dialog(11, "bob"), dialog(13, "dave", false)] });
+
+    await screen.findByText("bob", { exact: false });
+    const rows = within(await friendsOf()).getAllByRole("listitem");
+    expect(rows.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("● bob"),
+      expect.stringContaining("○ carol (offline)"),
+    ]);
+    expect(screen.queryByText("dave", { exact: false })).toBeNull();
+    expect(screen.queryByText("No friends yet")).toBeNull();
+  });
+
+  it("shows the AFK suffix", async () => {
+    usePresenceStore.setState({ byUser: { 2: "afk" } });
+    renderPage({ chats: [dialog(11, "bob")] });
+
+    await screen.findByText("bob", { exact: false });
+    expect(row("bob").textContent).toContain("◐ bob (AFK)");
+  });
+
+  it("says so when there are no friends", async () => {
+    renderPage({ chats: [dialog(13, "dave", false)] });
+
+    await screen.findByText("No friends yet");
+  });
+
+  it("opens the dialog from Message", async () => {
+    renderPage({ chats: [dialog(11, "bob")] });
+    await screen.findByText("bob", { exact: false });
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Message" }));
+
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("/chats/11"));
+  });
+
+  it("confirms Remove friend with the decided text and deletes the friendship", async () => {
+    renderPage({ chats: [dialog(11, "bob")] });
+    await screen.findByText("bob", { exact: false });
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Remove friend" }));
+
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(confirm.getByText("Remove bob from friends?")).toBeTruthy();
+    expect(
+      confirm.getByText(
+        "Your conversation with bob becomes read-only. You can send a new friend request later.",
+      ),
+    ).toBeTruthy();
+    expect(calls()).not.toContain("DELETE /api/v1/friends/2");
+    fireEvent.click(confirm.getByRole("button", { name: "Remove friend" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(calls()).toContain("DELETE /api/v1/friends/2");
+  });
+
+  it("cancels Remove friend without a request", async () => {
+    renderPage({ chats: [dialog(11, "bob")] });
+    await screen.findByText("bob", { exact: false });
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Remove friend" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(calls().filter((call) => call.startsWith("DELETE"))).toEqual([]);
+  });
+
+  it("keeps the dialog open with the refusal when removing fails", async () => {
+    renderPage({
+      chats: [dialog(11, "bob")],
+      unfriend: () => jsonResponse({ detail: "You are not friends with bob" }, 404),
+    });
+    await screen.findByText("bob", { exact: false });
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Remove friend" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove friend" }),
+    );
+
+    const confirm = within(await screen.findByRole("alertdialog"));
+    await confirm.findByText("You are not friends with bob");
+  });
+});
+
+describe("ContactsPage ban user", () => {
+  const BAN_TEXT =
+    "bob will no longer be able to message you, send you friend requests or invite you to rooms. Your friendship ends and your conversation becomes read-only. Unbanning does not restore the friendship.";
+
+  it("confirms from a friend row and posts the username", async () => {
+    renderPage({ chats: [dialog(11, "bob")] });
+    await screen.findByText("bob", { exact: false });
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Ban user" }));
+
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(confirm.getByText("Ban bob?")).toBeTruthy();
+    expect(confirm.getByText(BAN_TEXT)).toBeTruthy();
+    expect(calls()).not.toContain("POST /api/v1/user-bans/");
+    fireEvent.click(confirm.getByRole("button", { name: "Ban user" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const post = calls().indexOf("POST /api/v1/user-bans/");
+    expect((await sentRequest(post)).body).toEqual({ username: "bob" });
+  });
+
+  it("confirms from an incoming request row", async () => {
+    renderPage({ requests: [friendRequest(1, "bob", "alice")] });
+    await screen.findByText("bob");
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Ban user" }));
+
+    const confirm = within(await screen.findByRole("alertdialog"));
+    expect(confirm.getByText("Ban bob?")).toBeTruthy();
+    fireEvent.click(confirm.getByRole("button", { name: "Ban user" }));
+
+    await waitFor(() => expect(calls()).toContain("POST /api/v1/user-bans/"));
+    const post = calls().indexOf("POST /api/v1/user-bans/");
+    expect((await sentRequest(post)).body).toEqual({ username: "bob" });
+  });
+
+  it("keeps the dialog open with the server's refusal and clears it on cancel", async () => {
+    renderPage({
+      chats: [dialog(11, "bob")],
+      ban: () => jsonResponse({ detail: "You have already banned bob" }, 409),
+    });
+    await screen.findByText("bob", { exact: false });
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Ban user" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Ban user" }),
+    );
+
+    await within(await screen.findByRole("alertdialog")).findByText("You have already banned bob");
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+    fireEvent.click(within(row("bob")).getByRole("button", { name: "Ban user" }));
+    const reopened = within(await screen.findByRole("alertdialog"));
+    expect(reopened.queryByText("You have already banned bob")).toBeNull();
   });
 });
