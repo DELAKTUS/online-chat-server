@@ -5,19 +5,19 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Reconcile reads the DB before ejabberd, so a concurrent change is undone or destroyed"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "One failing ejabberd call aborts the whole reconcile and starves the room pass"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "Per-username Jabber lockout lets anyone block a victim's Jabber login"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: skipped
     title: "Extauth `isuser` reports \"no such user\" when the backend is unreachable"
   - id: IN-01
     severity: info
@@ -43,19 +43,19 @@ findings:
     severity: info
     disposition: open
     title: "Smoke run leaves accounts and a room in the stack, and the admin API trusts a whole private range"
-open: 10
+open: 6
 total: 10
-recorded: 2026-11-29T13:14:57.187Z
+recorded: 2026-11-29T13:19:26.505Z
 ---
 
 # Phase 09: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
+| WR-01 | warning | fixed | 09-REVIEW-FIX.md |
+| WR-02 | warning | skipped | 09-REVIEW-FIX.md |
+| WR-03 | warning | skipped | 09-REVIEW-FIX.md |
+| WR-04 | warning | skipped | 09-REVIEW-FIX.md |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
