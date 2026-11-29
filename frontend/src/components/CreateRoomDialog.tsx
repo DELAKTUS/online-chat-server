@@ -30,7 +30,16 @@ export default function CreateRoomDialog() {
         (items) =>
           items && [
             ...items,
-            { chat_id: room.chat_id, kind: "room", room, last_read_seq: 0, unread_count: 0 },
+            {
+              chat_id: room.chat_id,
+              kind: "room",
+              room,
+              partner_id: null,
+              partner: null,
+              can_post: true,
+              last_read_seq: 0,
+              unread_count: 0,
+            },
           ],
       );
       setOpen(false);

@@ -1,9 +1,8 @@
 import { Accordion } from "radix-ui";
 import { useEffect, useState } from "react";
 import { NavLink, useMatch } from "react-router";
-import type { components } from "../api/schema";
 import { formatCount } from "../chats/unread";
-import { sortedRooms, useChats } from "../chats/useChats";
+import { type RoomChat, sortedRooms, useChats } from "../chats/useChats";
 import CreateRoomDialog from "./CreateRoomDialog";
 
 type Group = "public" | "private";
@@ -13,7 +12,7 @@ const GROUPS: { id: Group; title: string; empty: string }[] = [
   { id: "private", title: "Private Rooms", empty: "No private rooms" },
 ];
 
-function RoomLink({ chat }: { chat: components["schemas"]["ChatListItem"] }) {
+function RoomLink({ chat }: { chat: RoomChat }) {
   return (
     <NavLink
       to={`/chats/${chat.chat_id}`}
@@ -30,7 +29,7 @@ export default function Sidebar() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string[]>(["public", "private"]);
   const activeId = useMatch("/chats/:chatId")?.params.chatId;
-  const activeGroup = chats.find((chat) => chat.chat_id === Number(activeId))?.room.visibility;
+  const activeGroup = chats.find((chat) => chat.chat_id === Number(activeId))?.room?.visibility;
 
   useEffect(() => {
     if (!activeId) setOpen(["public", "private"]);

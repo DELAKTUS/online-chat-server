@@ -168,6 +168,25 @@ beforeEach(() => {
 afterEach(() => visibility.mockRestore());
 
 describe("ChatPage", () => {
+  it("opens a dialog chat that has no room instead of leaving for the catalog", async () => {
+    const dialog = {
+      chat_id: 7,
+      kind: "dm",
+      room: null,
+      partner_id: 2,
+      partner: { id: 2, username: "bob" },
+      can_post: true,
+      last_read_seq: 0,
+      unread_count: 0,
+    };
+    const queryClient = renderChat(() => quiet, [dialog]);
+
+    expect(await screen.findByText("Beginning of conversation")).toBeTruthy();
+    await waitFor(() => expect(queryClient.getQueryState(["chat-list"])?.status).toBe("success"));
+    expect(screen.getByPlaceholderText("Enter to send, Shift+Enter for a new line")).toBeTruthy();
+    expect(screen.queryByTestId("landing")).toBeNull();
+  });
+
   it("shows the room name with the description in quotes", async () => {
     renderChat(() => quiet);
 

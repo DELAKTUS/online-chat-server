@@ -44,7 +44,7 @@ export default function ChatPage() {
   const chat = chats.data?.find((item) => item.chat_id === chatId);
   const room = chat?.room;
   const cursor = chat?.last_read_seq;
-  const inList = room !== undefined;
+  const inList = chat !== undefined;
   const userId = me?.id;
   const viewerRole = useMembers(chatId).data?.find((member) => member.user_id === userId)?.role;
   const canDeleteAny = chat?.kind === "room" && (viewerRole === "owner" || viewerRole === "admin");

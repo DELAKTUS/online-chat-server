@@ -19,6 +19,9 @@ const chat = (chatId: number, lastReadSeq: number, unreadCount: number) =>
   ({
     chat_id: chatId,
     kind: "room",
+    partner_id: null,
+    partner: null,
+    can_post: true,
     last_read_seq: lastReadSeq,
     unread_count: unreadCount,
     room: {

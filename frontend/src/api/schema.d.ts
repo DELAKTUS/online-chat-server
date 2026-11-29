@@ -174,6 +174,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/friend-requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Friend Requests */
+        get: operations["list_friend_requests_api_v1_friend_requests__get"];
+        put?: never;
+        /** Send Friend Request */
+        post: operations["send_friend_request_api_v1_friend_requests__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/friend-requests/{request_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Friend Request */
+        post: operations["accept_friend_request_api_v1_friend_requests__request_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/friend-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Friend Request */
+        delete: operations["delete_friend_request_api_v1_friend_requests__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations/": {
         parameters: {
             query?: never;
@@ -555,11 +607,36 @@ export interface components {
             /** Chat Id */
             chat_id: number;
             kind: components["schemas"]["ChatKind"];
-            room: components["schemas"]["Room"];
+            room: components["schemas"]["Room"] | null;
+            /** Partner Id */
+            partner_id: number | null;
+            partner: components["schemas"]["UserRef"] | null;
+            /** Can Post */
+            can_post: boolean;
             /** Last Read Seq */
             last_read_seq: number;
             /** Unread Count */
             unread_count: number;
+        };
+        /** FriendRequest */
+        FriendRequest: {
+            /** Id */
+            id: number;
+            /** Sender Id */
+            sender_id: number;
+            sender: components["schemas"]["UserRef"];
+            /** Recipient Id */
+            recipient_id: number;
+            recipient: components["schemas"]["UserRef"];
+            /** Text */
+            text: string | null;
+        };
+        /** FriendRequestCreate */
+        FriendRequestCreate: {
+            /** Username */
+            username: string;
+            /** Text */
+            text?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -893,6 +970,52 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** FriendRequestCreated */
+        FriendRequestCreated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "friend_request.created";
+            friend_request: components["schemas"]["FriendRequest"];
+        };
+        /** FriendRequestDeleted */
+        FriendRequestDeleted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "friend_request.deleted";
+            friend_request: components["schemas"]["FriendRequestRef"];
+        };
+        /** FriendRequestRef */
+        FriendRequestRef: {
+            /** Id */
+            id: number;
+        };
+        /** Friendship */
+        Friendship: {
+            /** Chat Id */
+            chat_id: number;
+            partner: components["schemas"]["FriendshipPartner"];
+        };
+        /** FriendshipCreated */
+        FriendshipCreated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "friendship.created";
+            friendship: components["schemas"]["Friendship"];
+        };
+        /** FriendshipPartner */
+        FriendshipPartner: {
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+            status: components["schemas"]["PresenceStatus"];
+        };
         /** InvitationCreated */
         InvitationCreated: {
             /**
@@ -1060,7 +1183,7 @@ export interface components {
             type: "typing.started";
             typing: components["schemas"]["TypingSignal"];
         };
-        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberUpdated"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"] | components["schemas"]["InvitationCreated"] | components["schemas"]["InvitationDeleted"] | components["schemas"]["RoomUpdated"];
+        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberUpdated"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"] | components["schemas"]["InvitationCreated"] | components["schemas"]["InvitationDeleted"] | components["schemas"]["FriendRequestCreated"] | components["schemas"]["FriendRequestDeleted"] | components["schemas"]["FriendshipCreated"] | components["schemas"]["RoomUpdated"];
         /** Activity */
         Activity: {
             /**
@@ -1393,6 +1516,117 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Member"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_friend_requests_api_v1_friend_requests__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequest"][];
+                };
+            };
+        };
+    };
+    send_friend_request_api_v1_friend_requests__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FriendRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_friend_request_api_v1_friend_requests__request_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_friend_request_api_v1_friend_requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
