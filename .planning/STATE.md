@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Realtime Room Chat
 status: verifying
-stopped_at: Phase 07 complete, ready to verify Phase 2
-last_updated: "2026-11-29T07:43:19.014Z"
+stopped_at: Phase 04 complete, ready to verify Phase 2
+last_updated: "2026-11-29T08:01:01.975Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 07 complete, transitioned to Phase 2
-state_head: f4d2357fb90d2014112b32ac09b553ef75c35dff
+last_activity_desc: Phase 04 complete, transitioned to Phase 2
+state_head: c69dade960dfb78170f85afc8cd78fa34ad6daf9
 progress:
   total_phases: 10
-  completed_phases: 4
-  total_plans: 96
+  completed_phases: 5
+  total_plans: 117
   completed_plans: 95
-  percent: 40
+  percent: 50
 ---
 
 # Project State
@@ -30,14 +30,14 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 Phase: 2 — Realtime Room Chat
 Plan: 18
 Status: Phase complete — ready for verification
-Last activity: 2026-11-29 — Phase 07 complete, transitioned to Phase 2
+Last activity: 2026-11-29 — Phase 04 complete, transitioned to Phase 2
 
-Progress: [████░░░░░░] 40%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 57
+- Total plans completed: 66
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -49,6 +49,7 @@ Progress: [████░░░░░░] 40%
 | 05 | 14 | - | - |
 | 06 | 13 | - | - |
 | 07 | 15 | - | - |
+| 04 | 9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -295,6 +296,8 @@ None yet.
 - [Phase 5] `scripts/explain_plans.py` has open code-review findings WR-02..WR-05 and IN-01..IN-03: the gate re-runs mutating statements before EXPLAIN and some checks are weak; harden it in a follow-up.
 - [Phase 1] Ten Info code-review findings (IN-01..IN-10 in `01-REVIEW.md`) are still untriaged in `01-REVIEW-DISPOSITION.md`; none touches a success criterion.
 - [Phase 1] `01-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
+- [Phase 4] Code-review warning WR-01 (read frames are not rate limited) and Info findings IN-01..IN-05 stay open in `04-REVIEW-DISPOSITION.md`.
+- [Phase 4] `04-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
 - [Phase 7] `07-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
 - Phase 9: spike needed. Open points are the ejabberd external-auth protocol, Python in the derived image, behaviour under login bursts, and whether Jabber starts with a plain `docker compose up` or behind a profile.
 - Phase 10: spike needed. Open points are Docker DNS, dialback and self-signed s2s trust. Federation traffic statistics have no verified source, and the dashboard must not show fixed numbers.
@@ -316,6 +319,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T07:44:04.953Z
-Stopped at: Phase 07 complete, ready to verify Phase 2
+Last session: 2026-11-29T08:01:16.149Z
+Stopped at: Phase 04 complete, ready to verify Phase 2
 Resume file: None

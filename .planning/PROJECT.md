@@ -18,6 +18,11 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - ✓ Password reset by emailed link, and password change for logged-in users; passwords stored hashed; no forced periodic change — Phase 1
 - ✓ Active sessions screen: list of sessions with browser/IP details; no automatic logout on inactivity — Phase 1
 - ✓ The project builds and runs with `docker compose up` in the repository root — Phase 1
+- ✓ Presence statuses online, AFK and offline, shown for contacts and room members — Phases 4 and 7
+- ✓ AFK only when all open tabs have had no interaction for more than 1 minute; online when active in at least one tab; offline only when all tabs are closed or offloaded by the browser — Phase 4
+- ✓ Correct behaviour when the same user has several tabs open — Phase 4
+- ✓ An unread indicator appears next to a room or contact with unread messages and clears when the user opens that chat — Phases 4 and 7
+- ✓ Presence changes appear with low latency — Phase 4
 - ✓ Send images and arbitrary file types by upload button and by copy and paste (drag-and-drop as well) — Phase 5
 - ✓ The original file name is preserved; an optional comment can be added — Phase 5
 - ✓ Files and images in a room are downloadable only by its current members — Phase 5
@@ -48,9 +53,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Presence and sessions**
 
-- [ ] Presence statuses online, AFK and offline, shown for contacts and room members
-- [ ] AFK only when all open tabs have had no interaction for more than 1 minute; online when active in at least one tab; offline only when all tabs are closed or offloaded by the browser
-- [ ] Correct behaviour when the same user has several tabs open
 - [ ] Log out selected sessions from the active sessions screen (Phase 2)
 
 **Chat rooms**
@@ -67,11 +69,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - [ ] Messages are deleted by their author, or by room admins in room chats; deleted messages need not be recoverable
 - [ ] Messages are stored persistently and shown in chronological order, with infinite scroll into old history
 - [ ] Messages sent to an offline user are persisted and shown when they next open the application
-
-**Notifications**
-
-- [ ] An unread indicator appears next to a room or contact with unread messages and clears when the user opens that chat
-- [ ] Presence changes appear with low latency
 
 **Capacity, performance, reliability**
 
@@ -156,6 +153,8 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Demo data is created only by a documented command or flag | User's choice | — Pending |
 | Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | — Pending |
 | One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | — Pending |
+| Presence lives only in process memory: nothing about status or activity time is written to the database or the session row; offline comes only from a 1 s grace timer after the last socket closes | A reload must not flicker offline, and presence needs no history | ✓ Good — Phase 4 |
+| A read frame is sent from the newest message in the cache, only while the page is visible and the socket is open; scroll position never changes read state | A hidden or minimised tab must keep its unread count | ✓ Good — Phase 4 |
 | Attachment files live on the named volume `uploads` under UUID names and are served only through a policy-checked download route: images inline, other files as attachments with `nosniff` | The source requires local file storage; serving through the policy keeps files to current members and stops an uploaded page from running as the site | ✓ Phase 5 |
 | An upload joins a message only when the message is sent; the uploader discards an unsent upload, and a startup sweep removes the rest | A deleted message's file can never be sent again, and no orphan files pile up | ✓ Phase 5 |
 | The emoji picker uses native emoji | No request leaves the site's origin | ✓ Phase 5 |
@@ -188,4 +187,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-29 after Phase 7*
+*Last updated: 2026-11-29 after Phase 4*
