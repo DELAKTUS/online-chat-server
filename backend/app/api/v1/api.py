@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    admin,
     attachments,
     auth,
     chats,
@@ -16,6 +17,7 @@ from app.api.v1.endpoints import (
 )
 
 api_router = APIRouter()
+api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(attachments.router, prefix="/attachments", tags=["attachments"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(chats.router, prefix="/chats", tags=["chats"])

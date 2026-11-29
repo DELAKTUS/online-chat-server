@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.room import Room
+from app.models.user import User
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.friendship import friendship_repository
@@ -123,3 +124,7 @@ def can_leave(*, room: Room, user_id: int) -> bool:
 
 def can_use_upload(*, user_id: int, uploader_id: int | None) -> bool:
     return uploader_id == user_id
+
+
+def can_view_site_admin(*, user: User) -> bool:
+    return user.is_admin
