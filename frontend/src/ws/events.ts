@@ -11,6 +11,7 @@ type ChatList = components["schemas"]["ChatListItem"][];
 type Member = components["schemas"]["Member"];
 type Invitation = components["schemas"]["Invitation"];
 type FriendRequest = components["schemas"]["FriendRequest"];
+type UserBan = components["schemas"]["UserBan"];
 
 export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, userId: number) {
   switch (event.type) {
@@ -139,6 +140,19 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
         old?.map((chat) =>
           chat.chat_id === event.friendship.chat_id ? { ...chat, can_post: false } : chat,
         ),
+      );
+      break;
+    case "user_ban.created": {
+      const { user_ban: ban } = event;
+      queryClient.setQueryData<UserBan[]>(
+        ["user-bans"],
+        (old) => old && [...old.filter((item) => item.banned_id !== ban.banned_id), ban],
+      );
+      break;
+    }
+    case "user_ban.deleted":
+      queryClient.setQueryData<UserBan[]>(["user-bans"], (old) =>
+        old?.filter((item) => item.banned_id !== event.user_ban.banned_id),
       );
       break;
     case "room.updated":
