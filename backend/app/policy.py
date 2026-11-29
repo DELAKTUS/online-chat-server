@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.room import Room
+from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.friendship import friendship_repository
 from app.repositories.room_ban import room_ban_repository
@@ -15,8 +16,19 @@ async def can_read_chat(db: AsyncSession, *, user_id: int, chat_id: int) -> bool
     return await chat_member_repository.exists(db, chat_id=chat_id, user_id=user_id)
 
 
+async def post_refusal(db: AsyncSession, *, user_id: int, chat_id: int) -> str | None:
+    if not await can_read_chat(db, user_id=user_id, chat_id=chat_id):
+        return "You are not a member of this chat"
+    chat = await chat_repository.get(db, chat_id)
+    if chat is not None and chat.kind == "dm":
+        partner_id = await chat_member_repository.partner_id(db, chat_id=chat_id, user_id=user_id)
+        if partner_id is None or not await messaging_allowed(db, user_a=user_id, user_b=partner_id):
+            return "This conversation is read-only"
+    return None
+
+
 async def can_post(db: AsyncSession, *, user_id: int, chat_id: int) -> bool:
-    return await can_read_chat(db, user_id=user_id, chat_id=chat_id)
+    return await post_refusal(db, user_id=user_id, chat_id=chat_id) is None
 
 
 async def can_edit_message(

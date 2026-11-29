@@ -100,8 +100,9 @@ class AttachmentService:
     ) -> Attachment:
         if await chat_repository.get(db, chat_id) is None:
             raise HTTPException(status_code=404, detail="Chat not found")
-        if not await policy.can_post(db, user_id=user.id, chat_id=chat_id):
-            raise HTTPException(status_code=403, detail="You are not a member of this chat")
+        refusal = await policy.post_refusal(db, user_id=user.id, chat_id=chat_id)
+        if refusal:
+            raise HTTPException(status_code=403, detail=refusal)
         name = clean_name(upload.filename)
         key = uuid.uuid4()
         path = settings.UPLOAD_DIR / str(key)

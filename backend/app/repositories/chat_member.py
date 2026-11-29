@@ -139,6 +139,16 @@ class ChatMemberRepository(BaseRepository[ChatMember, BaseModel, BaseModel]):
         )
         return await db.scalar(stmt)
 
+    async def partner_id(self, db: AsyncSession, *, chat_id: int, user_id: int) -> int | None:
+        stmt = (
+            select(partner_lookup.c.user_id)
+            .select_from(ChatMember)
+            .join(Chat, Chat.id == ChatMember.chat_id)
+            .outerjoin(partner_lookup, true())
+            .where(ChatMember.chat_id == chat_id, ChatMember.user_id == user_id)
+        )
+        return await db.scalar(stmt)
+
     async def exists(self, db: AsyncSession, *, chat_id: int, user_id: int) -> bool:
         stmt = select(exists().where(ChatMember.chat_id == chat_id, ChatMember.user_id == user_id))
         return bool(await db.scalar(stmt))

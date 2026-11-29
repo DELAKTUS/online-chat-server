@@ -207,6 +207,7 @@ async def test_can_delete_message_refuses_the_other_member_of_a_dialog(db, user,
             db, obj_in={"chat_id": dialog_id, "user_id": member.id, "role": "admin"}
         )
     await db.commit()
+    await befriend(db, user, bob)
 
     assert not await policy.can_delete_message(
         db, user_id=user.id, chat_id=dialog_id, author_id=bob.id
@@ -287,3 +288,73 @@ async def test_has_banned_reads_the_directed_row_only(db, user, bob):
 
     assert await policy.has_banned(db, banner_id=user.id, banned_id=bob.id)
     assert not await policy.has_banned(db, banner_id=bob.id, banned_id=user.id)
+
+
+READ_ONLY = "This conversation is read-only"
+NOT_MEMBER = "You are not a member of this chat"
+
+
+async def make_dialog(db, *members) -> int:
+    chat = await chat_repository.create(db, obj_in={"kind": "dm"})
+    chat_id = chat.id
+    for member in members:
+        await chat_member_repository.create(
+            db, obj_in={"chat_id": chat_id, "user_id": member.id, "role": "member"}
+        )
+    await db.commit()
+    return chat_id
+
+
+async def refusals(db, chat_id: int, *users) -> list[tuple[str | None, bool]]:
+    return [
+        (
+            await policy.post_refusal(db, user_id=member.id, chat_id=chat_id),
+            await policy.can_post(db, user_id=member.id, chat_id=chat_id),
+        )
+        for member in users
+    ]
+
+
+async def test_post_refusal_in_a_room_names_only_a_missing_membership(
+    db, user, bob, shared_chat_id
+):
+    assert await refusals(db, shared_chat_id, user, bob) == [(None, True), (NOT_MEMBER, False)]
+
+
+async def test_post_refusal_is_none_for_both_friends_of_a_dialog(db, user, bob):
+    chat_id = await make_dialog(db, user, bob)
+    await befriend(db, user, bob)
+
+    assert await refusals(db, chat_id, user, bob) == [(None, True), (None, True)]
+
+
+async def test_post_refusal_names_a_stranger_who_is_not_in_the_dialog(db, user, bob, carol):
+    chat_id = await make_dialog(db, user, bob)
+    await befriend(db, user, bob)
+
+    assert await refusals(db, chat_id, carol) == [(NOT_MEMBER, False)]
+
+
+async def test_post_refusal_makes_a_dialog_read_only_for_both_without_a_friendship(db, user, bob):
+    chat_id = await make_dialog(db, user, bob)
+
+    assert await refusals(db, chat_id, user, bob) == [(READ_ONLY, False), (READ_ONLY, False)]
+
+
+@pytest.mark.parametrize("banner_is_alice", [True, False])
+async def test_post_refusal_makes_a_dialog_read_only_for_both_after_a_ban(
+    db, user, bob, banner_is_alice
+):
+    chat_id = await make_dialog(db, user, bob)
+    await befriend(db, user, bob)
+    banner, banned = (user, bob) if banner_is_alice else (bob, user)
+    await ban(db, banner, banned)
+
+    assert await refusals(db, chat_id, user, bob) == [(READ_ONLY, False), (READ_ONLY, False)]
+
+
+async def test_post_refusal_makes_a_dialog_read_only_when_the_partner_row_is_gone(db, user, bob):
+    chat_id = await make_dialog(db, user)
+    await befriend(db, user, bob)
+
+    assert await refusals(db, chat_id, user) == [(READ_ONLY, False)]

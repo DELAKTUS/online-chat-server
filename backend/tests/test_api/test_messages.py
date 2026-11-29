@@ -14,9 +14,11 @@ from app.models.user import User
 from app.realtime.hub import hub
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
+from app.repositories.friendship import friendship_repository
 from app.repositories.message import message_repository
 from tests.test_api.test_room_membership import ROOMS_URL, make_room, next_event, open_socket
 from tests.test_api.test_room_moderation import join_as
+from tests.test_repositories.test_friendship import ordered
 
 MESSAGES_URL = "/api/v1/chats/{chat_id}/messages"
 MESSAGE_URL = "/api/v1/chats/{chat_id}/messages/{seq}"
@@ -880,6 +882,7 @@ async def test_in_a_dialog_a_member_cannot_delete_the_other_members_message(
         await chat_member_repository.create(
             db, obj_in={"chat_id": dialog_id, "user_id": member.id, "role": "admin"}
         )
+    await friendship_repository.create(db, obj_in=ordered(user, bob))
     await db.commit()
     seq = await add_message(dialog_id, user.id)
 

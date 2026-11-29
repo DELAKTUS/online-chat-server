@@ -22,8 +22,9 @@ class MessageService:
     ) -> Message:
         if await chat_repository.get(db, chat_id) is None:
             raise HTTPException(status_code=404, detail="Chat not found")
-        if not await policy.can_post(db, user_id=user.id, chat_id=chat_id):
-            raise HTTPException(status_code=403, detail="You are not a member of this chat")
+        refusal = await policy.post_refusal(db, user_id=user.id, chat_id=chat_id)
+        if refusal:
+            raise HTTPException(status_code=403, detail=refusal)
         try:
             seq = await chat_repository.next_seq(db, chat_id=chat_id)
             if obj_in.reply_to_seq is not None and obj_in.reply_to_seq >= seq:
@@ -89,8 +90,9 @@ class MessageService:
     ) -> Message:
         if await chat_repository.get(db, chat_id) is None:
             raise HTTPException(status_code=404, detail="Chat not found")
-        if not await policy.can_read_chat(db, user_id=user.id, chat_id=chat_id):
-            raise HTTPException(status_code=403, detail="You are not a member of this chat")
+        refusal = await policy.post_refusal(db, user_id=user.id, chat_id=chat_id)
+        if refusal:
+            raise HTTPException(status_code=403, detail=refusal)
         message = await message_repository.get_for_update(db, chat_id=chat_id, seq=seq)
         if message is None:
             raise HTTPException(status_code=404, detail="This message no longer exists")
@@ -132,8 +134,9 @@ class MessageService:
     async def delete_message(self, db: AsyncSession, *, chat_id: int, seq: int, user: User) -> None:
         if await chat_repository.get(db, chat_id) is None:
             raise HTTPException(status_code=404, detail="Chat not found")
-        if not await policy.can_read_chat(db, user_id=user.id, chat_id=chat_id):
-            raise HTTPException(status_code=403, detail="You are not a member of this chat")
+        refusal = await policy.post_refusal(db, user_id=user.id, chat_id=chat_id)
+        if refusal:
+            raise HTTPException(status_code=403, detail=refusal)
         message = await message_repository.get_for_update(db, chat_id=chat_id, seq=seq)
         if message is None:
             raise HTTPException(status_code=404, detail="This message no longer exists")
