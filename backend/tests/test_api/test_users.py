@@ -2,7 +2,7 @@ import logging
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
 
 from app.models.user import User
 from app.models.user_session import UserSession
@@ -287,3 +287,61 @@ async def test_a_room_that_keeps_appearing_after_the_user_lock_ends_in_409_and_c
     assert len(locks) == 3
     assert await account_counts(db, user_id) == {"users": 1, "user_sessions": 2}
     assert await row_counts(db, chat_id) == before
+
+
+OWNED_ROOMS_URL = "/api/v1/users/me/owned-rooms"
+
+
+async def recorded_statements(db, client, url: str) -> list[str]:
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(db.bind.sync_connection, "before_cursor_execute", record)
+    try:
+        response = await client.get(url)
+    finally:
+        event.remove(db.bind.sync_connection, "before_cursor_execute", record)
+    assert response.status_code == 200
+    return [statement for statement in statements if statement.startswith("SELECT")]
+
+
+async def test_owned_rooms_lists_each_owned_room_with_its_member_count(
+    db, user, bob, carol, signed_in_client, bob_client, carol_client
+):
+    aroom = await make_room(signed_in_client, "aroom")
+    asolo = await make_room(signed_in_client, "asolo")
+    broom = await make_room(bob_client, "broom")
+    assert (await bob_client.post(f"{ROOMS_URL}{aroom}/join")).status_code == 201
+    assert (await signed_in_client.post(f"{ROOMS_URL}{broom}/join")).status_code == 201
+
+    response = await signed_in_client.get(OWNED_ROOMS_URL)
+
+    assert response.status_code == 200
+    items = sorted(response.json(), key=lambda item: item["name"])
+    assert items == [
+        {"chat_id": aroom, "name": "aroom", "member_count": 2},
+        {"chat_id": asolo, "name": "asolo", "member_count": 1},
+    ]
+    for item in items:
+        members = await signed_in_client.get(f"/api/v1/chats/{item['chat_id']}/members")
+        assert item["member_count"] == len(members.json())
+    assert (await carol_client.get(OWNED_ROOMS_URL)).json() == []
+
+
+async def test_owned_rooms_runs_one_member_count_statement_however_many_rooms_are_owned(
+    db, user, carol, signed_in_client, carol_client
+):
+    for name in ("aroom", "asolo"):
+        await make_room(signed_in_client, name)
+
+    alice = await recorded_statements(db, signed_in_client, OWNED_ROOMS_URL)
+    carol_statements = await recorded_statements(db, carol_client, OWNED_ROOMS_URL)
+
+    assert len(alice) == len(carol_statements)
+    assert sum("chat_members" in statement for statement in alice) == 1
+
+
+async def test_owned_rooms_without_cookie_is_refused(client):
+    assert (await client.get(OWNED_ROOMS_URL)).status_code == 401

@@ -1,9 +1,10 @@
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, Row, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models.chat import Chat
+from app.models.chat_member import ChatMember
 from app.models.room import Room
 from app.repositories.base import BaseRepository
 
@@ -45,6 +46,17 @@ class RoomRepository(BaseRepository[Room, BaseModel, BaseModel]):
 
     async def owned_chat_ids(self, db: AsyncSession, *, owner_id: int) -> list[int]:
         return list(await db.scalars(select(Room.chat_id).where(Room.owner_id == owner_id)))
+
+    async def owned_summary(
+        self, db: AsyncSession, *, owner_id: int
+    ) -> list[Row[tuple[int, str, int]]]:
+        stmt = (
+            select(Room.chat_id, Room.name, func.count(ChatMember.user_id).label("member_count"))
+            .join(ChatMember, ChatMember.chat_id == Room.chat_id)
+            .where(Room.owner_id == owner_id)
+            .group_by(Room.chat_id, Room.name)
+        )
+        return list(await db.execute(stmt))
 
     async def list_public(self, db: AsyncSession, *, q: str, skip: int, limit: int) -> list[Room]:
         stmt = (

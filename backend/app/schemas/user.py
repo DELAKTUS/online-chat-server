@@ -89,6 +89,13 @@ class AccountDelete(BaseModel):
     current_password: str = Field(max_length=128)
 
 
+class OwnedRoom(BaseModel):
+    chat_id: int
+    name: str
+    member_count: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 class UserInDBBase(UserBase):
     id: int
     created_at: datetime

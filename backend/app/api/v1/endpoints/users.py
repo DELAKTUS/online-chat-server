@@ -5,7 +5,7 @@ from app.api.dependencies import current_user
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.user import User
-from app.schemas.user import AccountDelete, PasswordChange
+from app.schemas.user import AccountDelete, OwnedRoom, PasswordChange
 from app.schemas.user import User as UserSchema
 from app.services.user import user_service
 
@@ -32,6 +32,11 @@ async def delete_account(
         samesite="lax",
         secure=settings.COOKIE_SECURE,
     )
+
+
+@router.get("/me/owned-rooms", response_model=list[OwnedRoom])
+async def owned_rooms(user: User = Depends(current_user), db: AsyncSession = Depends(get_db)):
+    return await user_service.owned_rooms(db, user=user)
 
 
 @router.post("/me/password", status_code=204, response_model=None)
