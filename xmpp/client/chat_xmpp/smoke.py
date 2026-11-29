@@ -9,7 +9,7 @@ import urllib.request
 
 from slixmpp.exceptions import IqError
 from slixmpp.jid import JID
-from slixmpp.stanza import Message
+from slixmpp.stanza import Message, Presence
 
 from chat_xmpp.client import (
     WEB_URL,
@@ -87,12 +87,16 @@ async def accepted(step: str, username: str, password: str) -> Session:
 
 
 async def silent(step: str, recipient: Session, sender: str) -> None:
-    leaked = await recipient.wait(lambda s: s["from"].bare == sender, NEGATIVE_WAIT_SECONDS)
+    leaked = await recipient.wait(
+        lambda s: s["from"].bare == sender, NEGATIVE_WAIT_SECONDS
+    )
     require(step, leaked is None, leaked)
 
 
 async def bounced(step: str, sender: Session) -> None:
-    error = await sender.wait(lambda s: isinstance(s, Message) and s["type"] == "error", 5)
+    error = await sender.wait(
+        lambda s: isinstance(s, Message) and s["type"] == "error", 5
+    )
     text = "" if error is None else str(error["error"])
     require(step, "policy-violation" in text and REFUSAL in text, text)
 
@@ -133,7 +137,9 @@ async def strangers() -> None:
     await silent("stranger d: subscribe not delivered", a, b_bare)
 
     try:
-        await b.client.plugin["xep_0030"].get_info(jid=a.client.boundjid, local=False, timeout=5)
+        await b.client.plugin["xep_0030"].get_info(
+            jid=a.client.boundjid, local=False, timeout=5
+        )
         iq_error = None
     except IqError as error:
         iq_error = error
@@ -144,7 +150,9 @@ async def strangers() -> None:
     )
     await silent("stranger e: IQ not delivered", a, b_bare)
 
-    b.client.plugin["xep_0249"].send_invitation(a.client.boundjid, JID(f"room@{XMPP_MUC_DOMAIN}"))
+    b.client.plugin["xep_0249"].send_invitation(
+        a.client.boundjid, JID(f"room@{XMPP_MUC_DOMAIN}")
+    )
     await silent("stranger f: invitation not delivered", a, b_bare)
 
     a.client.send_presence(pto=b_bare)
@@ -166,8 +174,12 @@ async def strangers() -> None:
 
     second = await accepted("same account second resource", USERNAME, PASSWORD)
     second.client.send_message(mto=a_full, mbody="same-account", mtype="chat")
-    arrived = await a.wait(lambda s: isinstance(s, Message) and s["body"] == "same-account", 5)
-    require("same account: own resources still reach each other", arrived is not None, None)
+    arrived = await a.wait(
+        lambda s: isinstance(s, Message) and s["body"] == "same-account", 5
+    )
+    require(
+        "same account: own resources still reach each other", arrived is not None, None
+    )
     await second.close()
 
     await a.close()
@@ -195,6 +207,127 @@ async def strangers() -> None:
     await b.close()
 
 
+async def roster_subscriptions(session: Session) -> dict[str, str]:
+    await session.client.get_roster()
+    roster = session.client.client_roster
+    return {str(jid): roster[jid]["subscription"] for jid in roster}
+
+
+async def friends(web: Browser) -> None:
+    sent = expect(
+        "friend request sent",
+        web.call("POST", "/api/v1/friend-requests/", {"username": STRANGER}),
+        201,
+    )
+    friend_web = Browser()
+    expect(
+        "friend web sign in",
+        friend_web.call(
+            "POST",
+            "/api/v1/auth/login",
+            {
+                "email": f"{STRANGER}@chat.local",
+                "password": STRANGER_PASSWORD,
+                "keep_signed_in": False,
+            },
+        ),
+        200,
+    )
+    expect(
+        "friend request accepted",
+        friend_web.call(
+            "POST", f"/api/v1/friend-requests/{json.loads(sent[2])['id']}/accept"
+        ),
+        204,
+    )
+
+    a = await accepted("friend a signs in", USERNAME, PASSWORD)
+    b = await accepted("friend b signs in", STRANGER, STRANGER_PASSWORD)
+    a_bare, b_bare = a.client.boundjid.bare, b.client.boundjid.bare
+
+    seen_by_a = await a.wait(
+        lambda s: (
+            isinstance(s, Presence)
+            and s["from"].bare == b_bare
+            and s["type"] == "available"
+        ),
+        5,
+    )
+    require("friends: a sees b available", seen_by_a is not None, None)
+    seen_by_b = await b.wait(
+        lambda s: (
+            isinstance(s, Presence)
+            and s["from"].bare == a_bare
+            and s["type"] == "available"
+        ),
+        5,
+    )
+    require("friends: b sees a available", seen_by_b is not None, None)
+
+    a.client.send_message(mto=b_bare, mbody="friend-a", mtype="chat")
+    delivered = await b.wait(
+        lambda s: isinstance(s, Message) and s["body"] == "friend-a", 5
+    )
+    require("friends: a's message reaches b", delivered is not None, None)
+    b.client.send_message(mto=a_bare, mbody="friend-b", mtype="chat")
+    delivered = await a.wait(
+        lambda s: isinstance(s, Message) and s["body"] == "friend-b", 5
+    )
+    require("friends: b's message reaches a", delivered is not None, None)
+
+    typing = a.client.make_message(mto=b_bare, mtype="chat")
+    typing["chat_state"] = "composing"
+    typing.send()
+    state = await b.wait(
+        lambda s: (
+            isinstance(s, Message)
+            and s["from"].bare == a_bare
+            and s["chat_state"] == "composing"
+        ),
+        5,
+    )
+    require("friends: chat state reaches b", state is not None, None)
+
+    for name, session, contact in (("a", a, b_bare), ("b", b, a_bare)):
+        listed = await roster_subscriptions(session)
+        require(
+            f"friends: {name} roster shows subscription both",
+            listed.get(contact) == "both",
+            listed,
+        )
+
+    a.client.send_presence(pto=b_bare, ptype="unsubscribe")
+    a.client.send_presence(pto=b_bare, ptype="unsubscribed")
+    await asyncio.sleep(NEGATIVE_WAIT_SECONDS)
+    await a.close()
+    await b.close()
+    a = await accepted("friend a signs in after unsubscribe", USERNAME, PASSWORD)
+    b = await accepted(
+        "friend b signs in after unsubscribe", STRANGER, STRANGER_PASSWORD
+    )
+    for name, session, contact in (("a", a, b_bare), ("b", b, a_bare)):
+        listed = await roster_subscriptions(session)
+        require(
+            f"friends: {name} roster still both after unsubscribe",
+            listed.get(contact) == "both",
+            listed,
+        )
+
+    await a.close()
+    b.client.send_message(mto=a_bare, mbody="friend-offline", mtype="chat")
+    await asyncio.sleep(1)
+    a = await accepted("friend a signs in again", USERNAME, PASSWORD)
+    stored = await a.wait(
+        lambda s: isinstance(s, Message) and s["body"] == "friend-offline", 5
+    )
+    require(
+        "friends: offline message arrives at the next login", stored is not None, None
+    )
+
+    await a.close()
+    await b.close()
+
+
 async def main() -> None:
     web = Browser()
     created = web.call(
@@ -212,7 +345,11 @@ async def main() -> None:
     await refused("unknown username refused", f"x{RUN}none", PASSWORD)
     session = await accepted("web password accepted over STARTTLS", USERNAME, PASSWORD)
     mechanisms = session.client.plugin["feature_mechanisms"].mech_list
-    require("only PLAIN is offered after STARTTLS", mechanisms == {"PLAIN"}, sorted(mechanisms))
+    require(
+        "only PLAIN is offered after STARTTLS",
+        mechanisms == {"PLAIN"},
+        sorted(mechanisms),
+    )
     await session.close()
 
     expect(
@@ -234,7 +371,9 @@ async def main() -> None:
         204,
     )
     await refused("old password refused after the web change", USERNAME, PASSWORD)
-    await (await accepted("new password accepted after the web change", USERNAME, CHANGED)).close()
+    await (
+        await accepted("new password accepted after the web change", USERNAME, CHANGED)
+    ).close()
     expect(
         "web password change back",
         web.call(
@@ -246,6 +385,7 @@ async def main() -> None:
     )
 
     await strangers()
+    await friends(web)
 
     print("XMPP SMOKE OK")
 

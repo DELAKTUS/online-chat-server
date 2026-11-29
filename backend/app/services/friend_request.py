@@ -19,6 +19,7 @@ from app.schemas.friend_request import FriendRequestCreate, FriendRequestRef
 from app.schemas.friendship import Friendship, FriendshipPartner
 from app.schemas.presence import PresenceStatus
 from app.services.user import user_service
+from app.services.xmpp_client import xmpp_client
 
 REQUEST_GONE = "This friend request no longer exists"
 
@@ -123,6 +124,8 @@ class FriendRequestService:
                     f"user:{user_id}",
                     FriendshipCreated(friendship=Friendship(chat_id=chat_id, partner=partner)),
                 )
+            await run_after_commit(lambda: xmpp_client.add_roster_item(sender_name, recipient_name))
+            await run_after_commit(lambda: xmpp_client.add_roster_item(recipient_name, sender_name))
 
         return after_commit
 
