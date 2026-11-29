@@ -22,6 +22,9 @@ class ChatRepository(BaseRepository[Chat, BaseModel, BaseModel]):
         )
         return (await db.execute(stmt)).scalar_one()
 
+    async def set_last_seq(self, db: AsyncSession, *, chat_id: int, seq: int) -> None:
+        await db.execute(update(Chat).where(Chat.id == chat_id).values(last_seq=seq))
+
     async def delete_chat(self, db: AsyncSession, *, chat_id: int) -> None:
         await db.execute(delete(Chat).where(Chat.id == chat_id))
 

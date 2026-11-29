@@ -34,6 +34,10 @@ class RoomRepository(BaseRepository[Room, BaseModel, BaseModel]):
         )
         return await db.scalar(stmt)
 
+    async def get_by_name(self, db: AsyncSession, *, name: str) -> Room | None:
+        stmt = select(Room).where(Room.name == name).options(joinedload(Room.owner))
+        return await db.scalar(stmt)
+
     async def lock_owned(self, db: AsyncSession, *, owner_id: int) -> list[int]:
         stmt = (
             select(Room.chat_id)

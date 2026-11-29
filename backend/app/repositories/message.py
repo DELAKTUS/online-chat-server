@@ -1,7 +1,7 @@
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import Select, Subquery, select, true
+from sqlalchemy import Select, Subquery, select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, contains_eager
 
@@ -84,6 +84,21 @@ class MessageRepository(BaseRepository[Message, BaseModel, BaseModel]):
         )
         stmt = with_relations(page).order_by(page.c.seq if ascending else page.c.seq.desc())
         return list(await db.scalars(stmt))
+
+    async def insert_demo_series(
+        self, db: AsyncSession, *, chat_id: int, author_ids: list[int], count: int
+    ) -> None:
+        stmt = text(
+            "INSERT INTO messages (chat_id, seq, author_id, text, created_at) "
+            "SELECT :chat_id, g, "
+            "(CAST(:authors AS int[]))[1 + (g - 1) % cardinality(CAST(:authors AS int[]))], "
+            "'Message ' || to_char(g, 'FM99,999') || ' of ' "
+            "|| to_char(CAST(:n AS int), 'FM99,999'), "
+            "now() - (CAST(:n AS int) - g) * ((now() - (now() - interval '12 months')) "
+            "/ CAST(:n AS int)) "
+            "FROM generate_series(1, CAST(:n AS int)) AS g"
+        )
+        await db.execute(stmt, {"chat_id": chat_id, "authors": author_ids, "n": count})
 
     async def get_for_update(self, db: AsyncSession, *, chat_id: int, seq: int) -> Message | None:
         stmt = (
