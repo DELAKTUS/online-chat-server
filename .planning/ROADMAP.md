@@ -458,13 +458,13 @@ Plans:
   3. A site admin account exists from first start, created from environment variables with documented default credentials; the site admin opens a connection dashboard listing connected Jabber clients and server-to-server links, and other users are refused
   4. The site admin sees federation traffic statistics taken from real measurements, not fixed numbers
   5. Either a message sent in the web interface reaches the recipient's Jabber client and a Jabber message appears in the web interface, or the bridge is dropped at the end of its time box and the README states the supported level
-**Plans**: 6/11 plans executed
+**Plans**: 7/11 plans executed
 - [x] 10-01-PLAN.md
 - [x] 10-02-PLAN.md
 - [x] 10-03-PLAN.md
 - [x] 10-04-PLAN.md
 - [x] 10-05-PLAN.md
-- [ ] 10-06-PLAN.md
+- [x] 10-06-PLAN.md
 - [x] 10-07-PLAN.md
 - [ ] 10-08-PLAN.md
 - [ ] 10-09-PLAN.md
@@ -488,7 +488,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
 | 8. Account Deletion and Release Readiness | 12/12 | Complete    | 2026-11-29 |
 | 9. Jabber Client Access | 10/10 | Complete    | 2026-11-29 |
-| 10. Federation, Load Test, Admin Screens and Bridge | 6/11 | In Progress | - |
+| 10. Federation, Load Test, Admin Screens and Bridge | 7/11 | In Progress | - |
 
 ## Backlog
 
