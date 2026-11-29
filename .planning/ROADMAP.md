@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 4: Presence and Unread Indicators** - Online, AFK and offline across tabs; unread markers and tab-title count
 - [x] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access (completed 2026-11-29)
 - [x] **Phase 6: Private Rooms and Moderation** - Invitations, room settings, admin roles, bans, room deletion and the Manage room dialog (completed 2026-11-29)
-- [ ] **Phase 7: Friends, User Bans and Personal Dialogs** - Friend requests, contacts with presence, one-to-one dialogs, user-to-user bans
+- [x] **Phase 7: Friends, User Bans and Personal Dialogs** - Friend requests, contacts with presence, one-to-one dialogs, user-to-user bans (completed 2026-11-29)
 - [ ] **Phase 8: Account Deletion and Release Readiness** - Account deletion, public repo and README, demo data, capacity and consistency checks
 - [ ] **Phase 9: Jabber Client Access** - ejabberd container; Jabber login with web credentials, one-to-one chat, public rooms as MUC
 - [ ] **Phase 10: Federation, Load Test, Admin Screens and Bridge** - Two federated servers, 50+ client load test, site-admin dashboards, time-boxed web-to-Jabber bridge
@@ -319,7 +319,7 @@ Plans:
   4. After a user bans another, their friendship ends, the banned user can no longer send them personal messages, friend requests or room invitations, and their existing dialog stays visible to both but read-only
   5. User lifts a ban they placed
 **Scope note**: PRES-01 is split between Phase 4 and Phase 7. This phase marks every contact through the Phase 4 presence tracker and snapshot; room members shipped in Phase 4.
-**Plans:** 15/15 plans executed
+**Plans:** 15/15 plans complete
 
 Plans:
 **Wave 1**
@@ -418,7 +418,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 4. Presence and Unread Indicators | 9/9 | In Progress | - |
 | 5. Attachments | 14/14 | Complete    | 2026-11-29 |
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
-| 7. Friends, User Bans and Personal Dialogs | 15/15 | In Progress | - |
+| 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
 | 8. Account Deletion and Release Readiness | 0/TBD | Not started | - |
 | 9. Jabber Client Access | 0/TBD | Not started | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |

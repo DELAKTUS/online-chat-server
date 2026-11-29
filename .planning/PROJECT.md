@@ -32,6 +32,13 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - ✓ Removal by an admin is a ban: the user leaves the room and cannot rejoin until removed from the ban list — Phase 6
 - ✓ A user who loses access to a room loses its messages in the UI and all its files and images; the files stay stored unless the room is deleted — Phase 6
 - ✓ Admin actions (ban/unban user, remove member, manage admins, view banned users, delete messages, delete room) are reached from menus and done in modal dialogs — Phase 6
+- ✓ Personal friend list per user — Phase 7
+- ✓ Friend request by username or from a room's user list, with optional text; the recipient must confirm — Phase 7
+- ✓ Remove a friend — Phase 7
+- ✓ User-to-user ban: the banned user cannot contact the banning user in any way, new personal messaging between them is blocked, existing personal history stays visible but read-only (frozen), and the friendship is terminated — Phase 7
+- ✓ Personal messages only between friends where neither side has banned the other — Phase 7
+- ✓ A personal dialog is a chat with exactly two fixed participants and the same message and attachment features as a room; it has no admins — Phase 7
+- ✓ Files and images in a personal chat are downloadable only by its two participants — Phase 7
 
 ### Active
 
@@ -46,14 +53,6 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - [ ] Correct behaviour when the same user has several tabs open
 - [ ] Log out selected sessions from the active sessions screen (Phase 2)
 
-**Contacts / friends**
-
-- [ ] Personal friend list per user
-- [ ] Friend request by username or from a room's user list, with optional text; the recipient must confirm
-- [ ] Remove a friend
-- [ ] User-to-user ban: the banned user cannot contact the banning user in any way, new personal messaging between them is blocked, existing personal history stays visible but read-only (frozen), and the friendship is terminated
-- [ ] Personal messages only between friends where neither side has banned the other
-
 **Chat rooms**
 
 - [ ] Any registered user can create a room with name (unique), description, visibility (public or private), owner, admins, members and a banned-users list
@@ -62,17 +61,12 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Messaging**
 
-- [ ] A personal dialog is a chat with exactly two fixed participants and the same message and attachment features as a room; it has no admins
 - [ ] Messages carry plain text, multiline text, emoji, attachments and a reply/reference to another message; text is UTF-8 and at most 3 KB
 - [ ] A reply shows the replied-to message quoted or outlined
 - [ ] Users edit their own messages; an edited message shows a gray "edited" indicator
 - [ ] Messages are deleted by their author, or by room admins in room chats; deleted messages need not be recoverable
 - [ ] Messages are stored persistently and shown in chronological order, with infinite scroll into old history
 - [ ] Messages sent to an offline user are persisted and shown when they next open the application
-
-**Attachments**
-
-- [ ] Files and images in a personal chat are downloadable only by its two participants (personal dialogs arrive in Phase 7)
 
 **Notifications**
 
@@ -172,6 +166,9 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Ban and Remove from room share one route and service; the cause travels only in the membership.revoked event and is never stored | Removal by an admin is a ban (MOD-05), so one path keeps the two identical | ✓ Good — Phase 6 |
 | The owner's admin role is pinned by a composite foreign key (fk_rooms_owner_admin), not only by service checks | MOD-01 must hold for every writer, including scripts and future paths | ✓ Good — Phase 6 |
 | Room delete unlinks file blobs after the commit; a failed unlink is logged and the startup sweep removes leftovers | A file-system error must not roll back a delete that ROOM-08 requires to be permanent | ✓ Good — Phase 6 |
+| A friend request row exists only while it is pending; accept, decline, cancel and a ban delete it, and no request history is kept | One pending request per pair needs no status column, as for Phase 6 invitations | ✓ Good — Phase 7 |
+| The banned user is not told of a user ban: no ban event reaches them, and they see the same friendship removal and read-only notice as after an unfriend | Refused attempts show generic texts, so a ban reads the same as an unfriend | ✓ Good — Phase 7 |
+| A dialog counts toward the presence audience only while the pair are friends and neither has banned the other | After an unfriend or a ban each sees the other's presence only through a shared room; Phase 9 maps the same rule to Jabber subscriptions | ✓ Good — Phase 7 |
 
 ## Evolution
 
@@ -191,4 +188,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-29 after Phase 1*
+*Last updated: 2026-11-29 after Phase 7*

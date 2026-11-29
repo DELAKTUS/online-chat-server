@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 07
-current_phase_name: Friends, User Bans and Personal Dialogs
+current_phase: 2
+current_phase_name: Realtime Room Chat
 status: verifying
-stopped_at: Completed 07-15-PLAN.md
-last_updated: "2026-11-29T01:03:44.897Z"
+stopped_at: Phase 07 complete, ready to verify Phase 2
+last_updated: "2026-11-29T07:43:19.014Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 07 execution started
-state_head: 4cee816ed95ac076dc96a11add978872365f8148
+last_activity_desc: Phase 07 complete, transitioned to Phase 2
+state_head: f4d2357fb90d2014112b32ac09b553ef75c35dff
 progress:
   total_phases: 10
-  completed_phases: 3
-  total_plans: 95
+  completed_phases: 4
+  total_plans: 96
   completed_plans: 95
-  percent: 30
+  percent: 40
 ---
 
 # Project State
@@ -23,21 +23,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-29)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 07 — Friends, User Bans and Personal Dialogs
+**Current focus:** Phase 2 — Realtime Room Chat
 
 ## Current Position
 
-Phase: 07 (Friends, User Bans and Personal Dialogs) — EXECUTING
-Plan: 15 of 15
+Phase: 2 — Realtime Room Chat
+Plan: 18
 Status: Phase complete — ready for verification
-Last activity: 2026-11-29 — Phase 07 execution started
+Last activity: 2026-11-29 — Phase 07 complete, transitioned to Phase 2
 
-Progress: [███░░░░░░░] 30%
+Progress: [████░░░░░░] 40%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 42
+- Total plans completed: 57
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -48,6 +48,7 @@ Progress: [███░░░░░░░] 30%
 | 01 | 15 | - | - |
 | 05 | 14 | - | - |
 | 06 | 13 | - | - |
+| 07 | 15 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -294,6 +295,7 @@ None yet.
 - [Phase 5] `scripts/explain_plans.py` has open code-review findings WR-02..WR-05 and IN-01..IN-03: the gate re-runs mutating statements before EXPLAIN and some checks are weak; harden it in a follow-up.
 - [Phase 1] Ten Info code-review findings (IN-01..IN-10 in `01-REVIEW.md`) are still untriaged in `01-REVIEW-DISPOSITION.md`; none touches a success criterion.
 - [Phase 1] `01-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
+- [Phase 7] `07-VALIDATION.md` is still `draft`: the Nyquist validate-phase step never ran (`gsd-validate-phase` is off in skillOverrides).
 - Phase 9: spike needed. Open points are the ejabberd external-auth protocol, Python in the derived image, behaviour under login bursts, and whether Jabber starts with a plain `docker compose up` or behind a profile.
 - Phase 10: spike needed. Open points are Docker DNS, dialback and self-signed s2s trust. Federation traffic statistics have no verified source, and the dashboard must not show fixed numbers.
 - Phase 8: prove the Phase 6 races with two connections: a join or accept racing a ban or unban, and a send or join racing a room delete (deferred by the Phase 6 verification).
@@ -314,6 +316,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T01:03:44.566Z
-Stopped at: Completed 07-15-PLAN.md
+Last session: 2026-11-29T07:44:04.953Z
+Stopped at: Phase 07 complete, ready to verify Phase 2
 Resume file: None
