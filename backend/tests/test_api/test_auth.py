@@ -91,6 +91,59 @@ async def test_register_reserved_username_is_refused(client):
     assert response.json()["detail"][0]["msg"] == "This username is reserved"
 
 
+async def _delete_own_account(client, body):
+    await client.post(REGISTER_URL, json=body)
+    await client.post(LOGIN_URL, json={"email": body["email"], "password": body["password"]})
+    response = await client.request("DELETE", ME_URL, json={"current_password": body["password"]})
+    assert response.status_code == 204
+
+
+async def test_register_refuses_a_deleted_username_every_time(client):
+    await _delete_own_account(client, BODY)
+    again = {**BODY, "email": "new@example.com"}
+
+    statuses = [(await client.post(REGISTER_URL, json=again)) for _ in range(2)]
+
+    assert [r.status_code for r in statuses] == [409, 409]
+    assert statuses[0].json() == {"detail": "Username already taken"}
+
+
+async def test_register_refuses_a_deleted_username_in_other_case(client):
+    await _delete_own_account(client, BODY)
+
+    response = await client.post(
+        REGISTER_URL, json={**BODY, "email": "new@example.com", "username": "ALICE"}
+    )
+
+    assert response.status_code == 409
+
+
+async def test_register_accepts_the_email_of_a_deleted_account(client):
+    await _delete_own_account(client, BODY)
+
+    response = await client.post(REGISTER_URL, json={**BODY, "username": "alice-two"})
+
+    assert response.status_code == 201
+
+
+async def test_create_user_flushes_without_committing_and_accepts_a_reserved_name(db, monkeypatch):
+    commits: list[str] = []
+    commit = db.commit
+
+    async def spy_commit() -> None:
+        commits.append("commit")
+        await commit()
+
+    monkeypatch.setattr(db, "commit", spy_commit)
+
+    created = await auth_service.create_user(
+        db, email="admin@example.com", username="admin", password="admin-pass-1"
+    )
+
+    assert created.id is not None
+    assert (created.username, commits) == ("admin", [])
+
+
 CHROME_MAC = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
