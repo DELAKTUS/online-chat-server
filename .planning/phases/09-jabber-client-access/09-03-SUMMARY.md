@@ -164,7 +164,7 @@ Each mutation was applied to `xmpp/ejabberd/ejabberd.yml`, the ejabberd image re
 ## Issues Encountered
 
 - slixmpp prints `No appropriate login method.` to stderr on each refused login and two `Task was destroyed but it is pending` warnings at interpreter exit; neither changes the exit code or the check results. A second `disconnect()` and a wait on `client.disconnected` after `failed_auth` were tried and did not remove the warnings, so the simpler `Session.close()` stays.
-- The sign-up limiter holds 20 registrations per 900 s; this plan ran the smoke 6 times (setup, two mutation runs, restore, final), one registration each.
+- The sign-up limiter holds 20 registrations per 900 s; this plan ran the smoke 7 times (three while building it, two mutation runs, restore, final), one registration each.
 
 ## Authentication Gates
 
