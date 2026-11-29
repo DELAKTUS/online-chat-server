@@ -7,12 +7,16 @@ from app.models.user import User
 from app.models.user_ban import UserBan
 from app.realtime.hub import AfterCommit, hub, run_after_commit
 from app.repositories.dm_pair import dm_pair_repository
+from app.repositories.friend_request import friend_request_repository
 from app.repositories.friendship import friendship_repository
+from app.repositories.room_invitation import room_invitation_repository
 from app.repositories.user_ban import user_ban_repository
 from app.schemas.events import UserBanCreated
 from app.schemas.user_ban import UserBan as UserBanSchema
 from app.schemas.user_ban import UserBanCreate
+from app.services.friend_request import publish_request_deleted
 from app.services.friendship import announce_friendship_ended
+from app.services.room_invitation import publish_deleted
 from app.services.user import user_service
 
 
@@ -32,11 +36,21 @@ class UserBanService:
             )
             assert dialog is not None
             chat_id = dialog.chat_id
+        request_id = await friend_request_repository.delete_pair(
+            db, user_a=banner_id, user_b=banned_id
+        )
+        invitation_chat_ids = await room_invitation_repository.delete_from_inviter(
+            db, inviter_id=banned_id, invitee_id=banner_id
+        )
 
         async def after_commit() -> None:
             hub.publish(f"user:{banner_id}", event)
             if chat_id is not None:
                 announce_friendship_ended(chat_id, banner_id, banned_id)
+            if request_id is not None:
+                publish_request_deleted(request_id, banner_id, banned_id)
+            for invitation_chat_id in invitation_chat_ids:
+                publish_deleted(banner_id, invitation_chat_id)
 
         return ban, after_commit
 

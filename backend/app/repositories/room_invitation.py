@@ -41,5 +41,15 @@ class RoomInvitationRepository(BaseRepository[RoomInvitation, BaseModel, BaseMod
         )
         return list(await db.scalars(stmt))
 
+    async def delete_from_inviter(
+        self, db: AsyncSession, *, inviter_id: int, invitee_id: int
+    ) -> list[int]:
+        stmt = (
+            delete(RoomInvitation)
+            .where(RoomInvitation.inviter_id == inviter_id, RoomInvitation.invitee_id == invitee_id)
+            .returning(RoomInvitation.chat_id)
+        )
+        return list(await db.scalars(stmt))
+
 
 room_invitation_repository = RoomInvitationRepository()

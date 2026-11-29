@@ -4,10 +4,20 @@ from app.models.friendship import Friendship
 from app.models.user_ban import UserBan
 from tests.test_api.test_chats import dialog_row, unread_of
 from tests.test_api.test_dialogs import READ_ONLY
-from tests.test_api.test_friend_requests import REQUESTS_URL, befriend
+from tests.test_api.test_friend_requests import (
+    REQUESTS_URL,
+    befriend,
+    request_count,
+    send_request,
+)
 from tests.test_api.test_friends import row_count
 from tests.test_api.test_messages import MESSAGES_URL, payload
-from tests.test_api.test_room_invitations import assert_nothing_pending
+from tests.test_api.test_room_invitations import (
+    assert_nothing_pending,
+    invitation_count,
+    invite_url,
+    user_ban,
+)
 from tests.test_api.test_room_membership import make_room, next_event, open_socket, send
 
 BANS_URL = "/api/v1/user-bans/"
@@ -123,3 +133,83 @@ async def test_an_unknown_name_answers_404_naming_it(db, signed_in_client):
 
     assert (response.status_code, response.json()) == (404, {"detail": 'No user named "nobody"'})
     assert await row_count(db, UserBan) == 0
+
+
+async def test_a_pending_request_from_the_banned_user_is_deleted_and_both_sockets_hear_the_id(
+    db, user, carol, signed_in_client, carol_client, ws_connect
+):
+    request_id = await send_request(carol_client, "alice")
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    carol_socket = await open_socket(ws_connect, carol_client)
+
+    assert (await signed_in_client.post(BANS_URL, json={"username": "carol"})).status_code == 201
+
+    assert await request_count(db) == 0
+    deleted = {"type": "friend_request.deleted", "friend_request": {"id": request_id}}
+    assert (await next_event(alice_socket))["type"] == "user_ban.created"
+    assert await next_event(alice_socket) == deleted
+    assert await next_event(carol_socket) == deleted
+    await assert_nothing_pending(alice_socket, user.id)
+    await assert_nothing_pending(carol_socket, carol.id)
+    for socket in (alice_socket, carol_socket):
+        await socket.disconnect()
+
+
+async def test_a_pending_request_from_the_banner_is_deleted_too(
+    db, user, bob, signed_in_client, bob_client, ws_connect
+):
+    request_id = await send_request(signed_in_client, "bob")
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    assert (await signed_in_client.post(BANS_URL, json={"username": "bob"})).status_code == 201
+
+    assert await request_count(db) == 0
+    assert await next_event(bob_socket) == {
+        "type": "friend_request.deleted",
+        "friend_request": {"id": request_id},
+    }
+    await assert_nothing_pending(bob_socket, bob.id)
+    await bob_socket.disconnect()
+
+
+async def test_only_the_invitations_from_the_banned_user_are_deleted(
+    db, user, bob, signed_in_client, bob_client, ws_connect
+):
+    bobs_room = await make_room(bob_client, "bob-room", "private")
+    alices_room = await make_room(signed_in_client, "alice-room", "private")
+    assert (
+        await bob_client.post(invite_url(bobs_room), json={"username": "alice"})
+    ).status_code == 201
+    assert (
+        await signed_in_client.post(invite_url(alices_room), json={"username": "bob"})
+    ).status_code == 201
+    alice_socket = await open_socket(ws_connect, signed_in_client)
+    bob_socket = await open_socket(ws_connect, bob_client)
+
+    assert (await signed_in_client.post(BANS_URL, json={"username": "bob"})).status_code == 201
+
+    assert await invitation_count(db) == 1
+    assert (await next_event(alice_socket))["type"] == "user_ban.created"
+    assert await next_event(alice_socket) == {
+        "type": "invitation.deleted",
+        "invitation": {"chat_id": bobs_room},
+    }
+    await assert_nothing_pending(alice_socket, user.id)
+    await assert_nothing_pending(bob_socket, bob.id)
+    for socket in (alice_socket, bob_socket):
+        await socket.disconnect()
+
+
+async def test_a_refused_second_ban_leaves_the_invitation_in_place(
+    db, user, bob, signed_in_client, bob_client
+):
+    chat_id = await make_room(bob_client, "bob-room", "private")
+    assert (
+        await bob_client.post(invite_url(chat_id), json={"username": "alice"})
+    ).status_code == 201
+    await user_ban(db, user, bob)
+
+    response = await signed_in_client.post(BANS_URL, json={"username": "bob"})
+
+    assert response.status_code == 409
+    assert await invitation_count(db) == 1

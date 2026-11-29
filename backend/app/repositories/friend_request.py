@@ -53,5 +53,16 @@ class FriendRequestRepository(BaseRepository[FriendRequest, BaseModel, BaseModel
         )
         return (await db.execute(stmt)).one_or_none()
 
+    async def delete_pair(self, db: AsyncSession, *, user_a: int, user_b: int) -> int | None:
+        stmt = (
+            delete(FriendRequest)
+            .where(
+                FriendRequest.user_low == min(user_a, user_b),
+                FriendRequest.user_high == max(user_a, user_b),
+            )
+            .returning(FriendRequest.id)
+        )
+        return (await db.execute(stmt)).scalar_one_or_none()
+
 
 friend_request_repository = FriendRequestRepository()
