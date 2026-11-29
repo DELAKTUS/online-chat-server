@@ -17,4 +17,9 @@ case "${XMPP_LOCAL_FRIENDS_ONLY:-true}" in
   false) export EJABBERD_MACRO_LOCAL_FRIENDS_ONLY=false EJABBERD_MACRO_ALLOW_LOCAL_STRANGERS=true EJABBERD_MACRO_ROSTER_ACCESS=all ;;
   *) echo "XMPP_LOCAL_FRIENDS_ONLY must be true or false" >&2; exit 1 ;;
 esac
+case "${XMPP_ARCHIVE:-off}" in
+  sql) export EJABBERD_CONFIG_PATH=/opt/xmpp/archive.yml ;;
+  off) ;;
+  *) echo "XMPP_ARCHIVE must be sql or off" >&2; exit 1 ;;
+esac
 exec ejabberdctl "$@"

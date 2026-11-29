@@ -6,6 +6,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 
 from slixmpp.exceptions import IqError
 from slixmpp.jid import JID
@@ -641,6 +642,19 @@ async def federation() -> None:
     peer.client.send_message(mto=third, mbody="fed-b-to-c", mtype="chat")
     await error_from(
         "federation: b to a non-peer domain refused", peer, third, "forbidden"
+    )
+
+    iq = a.client.make_iq_set()
+    iq.set_payload(ET.Element("{urn:xmpp:mam:2}prefs", default="never"))
+    try:
+        await iq.send(timeout=5)
+        prefs_error = None
+    except IqError as error:
+        prefs_error = error
+    require(
+        "archive cannot be switched off",
+        prefs_error is not None and "forbidden" in str(prefs_error.iq["error"]),
+        prefs_error,
     )
 
     drain(a)

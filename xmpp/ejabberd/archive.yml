@@ -1,0 +1,16 @@
+include_config_file: /opt/xmpp/ejabberd.yml
+
+sql_type: pgsql
+sql_server: db
+sql_port: 5432
+sql_database: chat
+sql_username: chat
+sql_password: chat
+
+append_host_config:
+  a.chat.test:
+    modules:
+      mod_mam:
+        db_type: sql
+        default: always
+        access_preferences: none
