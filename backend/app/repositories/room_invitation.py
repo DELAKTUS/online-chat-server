@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import Row, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -32,6 +32,16 @@ class RoomInvitationRepository(BaseRepository[RoomInvitation, BaseModel, BaseMod
             select(RoomInvitation).where(RoomInvitation.invitee_id == invitee_id).options(*_LOADED)
         )
         return list(await db.scalars(stmt))
+
+    async def pending_from_inviter(
+        self, db: AsyncSession, *, inviter_id: int
+    ) -> list[Row[int, int]]:
+        stmt = (
+            select(RoomInvitation.invitee_id, RoomInvitation.chat_id)
+            .join(Room, Room.chat_id == RoomInvitation.chat_id)
+            .where(RoomInvitation.inviter_id == inviter_id, Room.owner_id != inviter_id)
+        )
+        return list((await db.execute(stmt)).all())
 
     async def delete_for_room(self, db: AsyncSession, *, chat_id: int) -> list[int]:
         stmt = (

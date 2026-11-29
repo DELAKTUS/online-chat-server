@@ -1,11 +1,20 @@
+import logging
+
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 from app.core.security import password_hash
 from app.main import app
+from app.realtime.hub import hub
 from app.repositories.user import user_repository
 from tests.test_api.test_friend_requests import befriend, send_request
-from tests.test_api.test_room_invitations import assert_nothing_pending
+from tests.test_api.test_room_invitations import (
+    INVITATIONS_URL,
+    accept_url,
+    add_member,
+    assert_nothing_pending,
+    invite_url,
+)
 from tests.test_api.test_room_membership import ROOMS_URL, make_room, next_event, open_socket
 from tests.test_api.test_users import delete_account
 
@@ -45,6 +54,10 @@ def member_left(chat_id: int, user_id: int) -> dict:
 
 def user_deleted(user_id: int) -> dict:
     return {"type": "user.deleted", "user": {"id": user_id}}
+
+
+def invitation_deleted(chat_id: int) -> dict:
+    return {"type": "invitation.deleted", "invitation": {"chat_id": chat_id}}
 
 
 async def join(client, chat_id: int) -> None:
@@ -102,3 +115,78 @@ async def test_everyone_who_could_see_alice_hears_she_left_and_is_deleted(
         await assert_nothing_pending(sockets[person.id], person.id)
     for socket in sockets.values():
         await socket.disconnect()
+
+
+async def test_invitees_of_cancelled_invitations_are_told_once_and_cannot_accept(
+    db,
+    user,
+    carol,
+    dave,
+    signed_in_client,
+    carol_client,
+    dave_client,
+    signed_in_user,
+    ws_connect,
+):
+    erin, erin_client = await signed_in_user("erin")
+    c_priv = await make_room(carol_client, "c-priv", "private")
+    await add_member(db, c_priv, user.id)
+    a_priv = await make_room(signed_in_client, "a-priv", "private")
+    for chat_id, invitee in ((c_priv, dave), (a_priv, erin)):
+        response = await signed_in_client.post(
+            invite_url(chat_id), json={"username": invitee.username}
+        )
+        assert response.status_code == 201
+    dave_socket = await open_socket(ws_connect, dave_client)
+    erin_socket = await open_socket(ws_connect, erin_client)
+
+    assert (await delete_account(signed_in_client)).status_code == 204
+
+    assert await next_event(dave_socket) == invitation_deleted(c_priv)
+    assert await next_event(erin_socket) == invitation_deleted(a_priv)
+    await assert_nothing_pending(dave_socket, dave.id)
+    await assert_nothing_pending(erin_socket, erin.id)
+    assert (await dave_client.get(INVITATIONS_URL)).json() == []
+    from_alice = await dave_client.post(accept_url(c_priv))
+    from_deleted_room = await erin_client.post(accept_url(a_priv))
+    assert from_alice.status_code == from_deleted_room.status_code == 404
+    assert (
+        from_alice.json()
+        == from_deleted_room.json()
+        == {"detail": "This invitation no longer exists"}
+    )
+    await dave_socket.disconnect()
+    await erin_socket.disconnect()
+
+
+async def test_a_failing_user_deleted_step_does_not_skip_the_invitation_step(
+    db,
+    user,
+    carol,
+    dave,
+    signed_in_client,
+    carol_client,
+    dave_client,
+    ws_connect,
+    monkeypatch,
+    caplog,
+):
+    c_priv = await make_room(carol_client, "c-priv", "private")
+    await add_member(db, c_priv, user.id)
+    assert (
+        await signed_in_client.post(invite_url(c_priv), json={"username": "dave"})
+    ).status_code == 201
+    dave_socket = await open_socket(ws_connect, dave_client)
+
+    def broken(*args) -> None:
+        raise RuntimeError("hub down")
+
+    monkeypatch.setattr(hub, "publish_union", broken)
+
+    with caplog.at_level(logging.WARNING):
+        response = await delete_account(signed_in_client)
+
+    assert response.status_code == 204
+    assert "Post-commit step failed" in caplog.text
+    assert await next_event(dave_socket) == invitation_deleted(c_priv)
+    await dave_socket.disconnect()

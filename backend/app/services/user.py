@@ -12,9 +12,11 @@ from app.realtime.hub import hub, run_after_commit
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.friendship import friendship_repository
 from app.repositories.room import room_repository
+from app.repositories.room_invitation import room_invitation_repository
 from app.repositories.user import user_repository
-from app.schemas.events import DeletedUserRef, UserDeleted
+from app.schemas.events import DeletedUserRef, InvitationDeleted, UserDeleted
 from app.schemas.member import MembershipCause
+from app.schemas.room_invitation import InvitationRef
 from app.schemas.user import AccountDelete, PasswordChange
 from app.services.room import room_service
 
@@ -49,6 +51,9 @@ class UserService:
                     continue
                 chats = await chat_member_repository.chat_ids_for_user(db, user_id=user_id)
                 related = await friendship_repository.related_user_ids(db, user_id=user_id)
+                cancelled = await room_invitation_repository.pending_from_inviter(
+                    db, inviter_id=user_id
+                )
                 room_work = [
                     await room_service.delete_write_step(db, chat_id=chat_id) for chat_id in owned
                 ]
@@ -73,6 +78,13 @@ class UserService:
             topics = [f"chat:{chat_id}" for chat_id in chats] + [f"user:{id_}" for id_ in related]
             hub.publish_union(topics, UserDeleted(user=DeletedUserRef(id=user_id)))
 
+        async def cancel_invitations() -> None:
+            for invitee_id, chat_id in cancelled:
+                hub.publish(
+                    f"user:{invitee_id}",
+                    InvitationDeleted(invitation=InvitationRef(chat_id=chat_id)),
+                )
+
         await run_after_commit(close)
         for chat_id in chats:
             if chat_id not in owned:
@@ -82,6 +94,7 @@ class UserService:
         await run_after_commit(announce_deleted)
         for work in room_work:
             await run_after_commit(work)
+        await run_after_commit(cancel_invitations)
 
     async def owned_rooms(self, db: AsyncSession, *, user: User) -> list[Row[tuple[int, str, int]]]:
         return await room_repository.owned_summary(db, owner_id=user.id)
