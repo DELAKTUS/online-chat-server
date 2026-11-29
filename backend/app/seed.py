@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import SessionLocal
@@ -8,6 +9,7 @@ from app.realtime.hub import run_after_commit
 from app.repositories.chat import chat_repository
 from app.repositories.chat_member import chat_member_repository
 from app.repositories.message import message_repository
+from app.repositories.room import room_repository
 from app.schemas.room import RoomCreate, RoomVisibility
 from app.services.auth import auth_service
 from app.services.friend_request import friend_request_service
@@ -27,12 +29,23 @@ def log_logins() -> None:
 
 
 async def seed(db: AsyncSession) -> None:
-    users = {
-        name: await auth_service.create_user(
-            db, email=f"{name}@chat.test", username=name, password=DEMO_PASSWORD
-        )
-        for name in DEMO_USERS
-    }
+    existing = await room_repository.get_by_name(db, name=ROOM_NAME)
+    if existing is not None:
+        if (existing.owner.username, existing.owner.email) == ("carol", "carol@chat.test"):
+            logger.info("Demo data already present")
+            log_logins()
+            return
+        logger.error("Demo data conflict: room %s already exists", ROOM_NAME)
+        raise SystemExit(1)
+    users = {}
+    for name in DEMO_USERS:
+        try:
+            users[name] = await auth_service.create_user(
+                db, email=f"{name}@chat.test", username=name, password=DEMO_PASSWORD
+            )
+        except HTTPException as exc:
+            logger.error("Demo data conflict: %s: %s", name, exc.detail)
+            raise SystemExit(1) from exc
     carol = users["carol"]
     room, create_after_commit = await room_service.create_write_step(
         db,
