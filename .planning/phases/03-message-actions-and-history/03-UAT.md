@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: complete
 phase: 03-message-actions-and-history
 source: [03-VERIFICATION.md]
 started: 2026-11-28T04:01:32.622Z
-updated: 2026-11-29T07:55:35.487Z
+updated: 2026-11-29T09:15:12.424Z
 ---
 
 ## Current Test
@@ -59,7 +59,9 @@ blocked: 0
 
 - gap_id: G-03-2
   truth: "Pages of 50 load as the top is approached, no visible jump or flicker, quotes render, the top row ends with 'Beginning of #long-history'."
-  status: failed
+  status: resolved
+  resolved_by: 03-12-PLAN.md
+  resolved_at: 2026-11-29
   reason: "Observed in an automated Chrome run on a 10,500-message room: each time an older page lands a visible row shifts 42 px. It returns after 1 to 2 frames; in one run it was still shifted after 500 ms on 67 of 209 pages."
   severity: major
   test: 2
@@ -71,3 +73,9 @@ blocked: 0
     - "Set skipAnimationFrameInResizeObserver on the Virtuoso in MessageList.tsx; do not set defaultItemHeight (it made the shift stay on 4 of 4 pages)"
     - "Repeat the per-frame measurement of UAT test 2 on the 10,500-message room: no shifted frame and no lasting shift"
   debug_session: .planning/debug/history-prepend-row-shift.md
+
+## Deferred Follow-Ups
+
+- test: 2
+  idea: "Residual after plan 03-12, accepted by the user on 2026-11-29: under host load 9 to 12 a row still stays shifted 42 px on about 1 in 80 wheel-scrolled pages (5 of 429; 0 of 60 script-scrolled), because react-virtuoso drops its correction when it arrives more than 50 ms after the last scroll. Tracked as ROADMAP backlog 999.1."
+  deferred_at: 2026-11-29
