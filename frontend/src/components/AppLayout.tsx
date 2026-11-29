@@ -94,6 +94,7 @@ export default function AppLayout() {
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
+          {me?.is_admin && <Link to="/admin">Admin</Link>}
         </nav>
         <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
           Sign out

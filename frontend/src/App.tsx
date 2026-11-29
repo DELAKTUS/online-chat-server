@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import { useMe } from "./auth/useMe";
 import AppLayout from "./components/AppLayout";
 import GuestLayout from "./components/GuestLayout";
+import AdminPage from "./pages/AdminPage";
 import ChatPage from "./pages/ChatPage";
 import ContactsPage from "./pages/ContactsPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
@@ -43,6 +44,7 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route path="/" element={<LandingRedirect />} />
           <Route path="/chats/:chatId" element={<ChatPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/public-rooms" element={<PublicRoomsPage />} />

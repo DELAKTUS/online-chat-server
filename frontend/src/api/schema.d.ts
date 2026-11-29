@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/admin/xmpp/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xmpp Connections */
+        get: operations["xmpp_connections_api_v1_admin_xmpp_connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/xmpp/federation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xmpp Federation */
+        get: operations["xmpp_federation_api_v1_admin_xmpp_federation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attachments": {
         parameters: {
             query?: never;
@@ -693,6 +727,45 @@ export interface components {
             /** Unread Count */
             unread_count: number;
         };
+        /** ConnectedClient */
+        ConnectedClient: {
+            /** Jid */
+            jid: string;
+            /** Resource */
+            resource: string;
+            /** Ip */
+            ip: string;
+            /** Tls */
+            tls: boolean;
+            /** Connected Seconds */
+            connected_seconds: number;
+        };
+        /** DomainTraffic */
+        DomainTraffic: {
+            /** Domain */
+            domain: string;
+            /** In All Time */
+            in_all_time: number;
+            /** Out All Time */
+            out_all_time: number;
+            /** In Last Hour */
+            in_last_hour: number;
+            /** Out Last Hour */
+            out_last_hour: number;
+            /** In Last 5 Minutes */
+            in_last_5_minutes: number;
+            /** Out Last 5 Minutes */
+            out_last_5_minutes: number;
+        };
+        /** FederationTraffic */
+        FederationTraffic: {
+            /** Domains */
+            domains: components["schemas"]["DomainTraffic"][];
+            /** Incoming Connections */
+            incoming_connections: number;
+            /** Outgoing Connections */
+            outgoing_connections: number;
+        };
         /** FriendRequest */
         FriendRequest: {
             /** Id */
@@ -981,6 +1054,19 @@ export interface components {
          * @enum {string}
          */
         RoomVisibility: "public" | "private";
+        /**
+         * S2SDirection
+         * @enum {string}
+         */
+        S2SDirection: "incoming" | "outgoing";
+        /** S2SLink */
+        S2SLink: {
+            /** Remote Domain */
+            remote_domain: string;
+            direction: components["schemas"]["S2SDirection"];
+            /** Connections */
+            connections: number;
+        };
         /** Session */
         Session: {
             /** Id */
@@ -1018,6 +1104,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Is Admin */
+            is_admin: boolean;
         };
         /** UserBan */
         UserBan: {
@@ -1069,6 +1157,13 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** XmppConnections */
+        XmppConnections: {
+            /** Clients */
+            clients: components["schemas"]["ConnectedClient"][];
+            /** Links */
+            links: components["schemas"]["S2SLink"][];
         };
         /** DeletedUserRef */
         DeletedUserRef: {
@@ -1391,6 +1486,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    xmpp_connections_api_v1_admin_xmpp_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["XmppConnections"];
+                };
+            };
+        };
+    };
+    xmpp_federation_api_v1_admin_xmpp_federation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationTraffic"];
+                };
+            };
+        };
+    };
     upload_attachment_api_v1_attachments_post: {
         parameters: {
             query?: never;

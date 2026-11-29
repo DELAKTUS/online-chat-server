@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { jsonResponse, renderAt } from "../test-utils";
 import AdminPage from "./AdminPage";
@@ -16,7 +16,9 @@ function serve(me: unknown) {
 const adminRequests = () =>
   vi
     .mocked(fetch)
-    .mock.calls.filter(([input]) => new URL((input as Request).url).pathname.startsWith("/api/v1/admin/"));
+    .mock.calls.filter(([input]) =>
+      new URL((input as Request).url).pathname.startsWith("/api/v1/admin/"),
+    );
 
 describe("AdminPage access", () => {
   it("refuses a user who is not the site admin and sends no admin request", async () => {
