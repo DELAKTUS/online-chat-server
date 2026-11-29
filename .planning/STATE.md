@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 09
 current_phase_name: Jabber Client Access
 status: executing
-stopped_at: Completed 09-01-PLAN.md
-last_updated: "2026-11-29T11:46:22.690Z"
+stopped_at: Completed 09-02-PLAN.md
+last_updated: "2026-11-29T11:49:13.547Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 09 execution started
-state_head: 7791e8efb0b8aea0faad9acd2a739e5a4dca5a66
+state_head: 86da6e6cfd8b5f3823cd4d2469054c26ca10d303
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 118
-  completed_plans: 107
+  completed_plans: 108
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 09 (Jabber Client Access) — EXECUTING
-Plan: 2 of 10
+Plan: 3 of 10
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 09 execution started
 
@@ -167,6 +167,7 @@ Progress: [██████░░░░] 60%
 | Phase 08 P09 | 4 min | 2 tasks | 5 files |
 | Phase 08 P10 | 2 min | 3 tasks | 6 files |
 | Phase 09 P01 | 4 min | 2 tasks | 7 files |
+| Phase 09 P02 | 3 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -315,6 +316,8 @@ Recent decisions affecting current work:
 - [Phase 08]: Room-ban totals drop by rows removed across all pages and are written to every page so getNextPageParam stays consistent
 - [Phase 08]: README username line follows D-11 outcome retire; CI readiness polls /login instead of compose --wait
 - [Phase 09]: 09-01: extauth route /internal/xmpp/auth guarded by X-Xmpp-Auth-Secret, per-username xmpp_limiter on AuthService, blocked or failed attempts answer 200 false
+- [Phase 09]: Admin API on 5281 inside the compose network only, restricted by api_permissions to private ranges and an explicit command list without register
+- [Phase 09]: ejabberd conference host is the macro MUC_HOST so the certificate SAN and mod_muc read one value; s2s refused by s2s_access none with no s2s listener
 
 ### Pending Todos
 
@@ -353,6 +356,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T11:46:22.349Z
-Stopped at: Completed 09-01-PLAN.md
+Last session: 2026-11-29T11:49:07.788Z
+Stopped at: Completed 09-02-PLAN.md
 Resume file: None

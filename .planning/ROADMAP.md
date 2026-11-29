@@ -417,14 +417,14 @@ Plans:
   3. A Jabber client joins a public room as a multi-user chat
   4. A personal message sent from a Jabber client to a user who is not a friend, or who has banned the sender, is not delivered
   5. The Jabber server is an ejabberd container in the compose stack, and the Python XMPP code uses slixmpp
-**Plans:** 1/10 plans executed
+**Plans:** 2/10 plans executed
 
 Plans:
 **Wave 1**
 - [x] 09-01-PLAN.md — Wave 1: Tracer part 1: the backend answers ejabberd's extauth questions from the web password store, with a per-username Jabber failure limit
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 09-02-PLAN.md — Wave 2: Tracer part 2: ejabberd 26.09.1 in compose checks a web user's password through extauth; admin API, s2s and certificate stay inside the network
+- [x] 09-02-PLAN.md — Wave 2: Tracer part 2: ejabberd 26.09.1 in compose checks a web user's password through extauth; admin API, s2s and certificate stay inside the network
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 09-03-PLAN.md — Wave 3: slixmpp package and image (human package gate); smoke proves criterion 1 from a real XMPP client
@@ -476,7 +476,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
 | 7. Friends, User Bans and Personal Dialogs | 15/15 | Complete    | 2026-11-29 |
 | 8. Account Deletion and Release Readiness | 10/12 | In Progress | - |
-| 9. Jabber Client Access | 1/10 | In Progress | - |
+| 9. Jabber Client Access | 2/10 | In Progress | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
 
 ## Backlog
