@@ -3,10 +3,10 @@ import { useMe } from "./auth/useMe";
 import AppLayout from "./components/AppLayout";
 import GuestLayout from "./components/GuestLayout";
 import ChatPage from "./pages/ChatPage";
+import ContactsPage from "./pages/ContactsPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import LandingRedirect from "./pages/LandingRedirect";
 import LoginPage from "./pages/LoginPage";
-import PlaceholderPage from "./pages/PlaceholderPage";
 import PrivateRoomsPage from "./pages/PrivateRoomsPage";
 import ProfilePage from "./pages/ProfilePage";
 import PublicRoomsPage from "./pages/PublicRoomsPage";
@@ -47,7 +47,7 @@ export default function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/public-rooms" element={<PublicRoomsPage />} />
           <Route path="/private-rooms" element={<PrivateRoomsPage />} />
-          <Route path="/contacts" element={<PlaceholderPage text="No contacts yet" />} />
+          <Route path="/contacts" element={<ContactsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

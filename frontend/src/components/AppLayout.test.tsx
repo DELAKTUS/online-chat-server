@@ -30,7 +30,20 @@ const invitation = (chatId: number) => ({
   created_at: "2026-11-27T14:05:00",
 });
 
-function renderLayout(counts: number[], invitations: unknown[] = []) {
+const friendRequest = (id: number, senderId: number, recipientId: number) => ({
+  id,
+  sender_id: senderId,
+  sender: { id: senderId, username: senderId === 1 ? "alice" : "bob" },
+  recipient_id: recipientId,
+  recipient: { id: recipientId, username: recipientId === 1 ? "alice" : "bob" },
+  text: null,
+});
+
+function renderLayout(
+  counts: number[],
+  invitations: unknown[] = [],
+  friendRequests: unknown[] = [],
+) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const { pathname } = new URL((input as Request).url);
     if (pathname === "/api/v1/users/me") return jsonResponse(ME, 200);
@@ -42,6 +55,7 @@ function renderLayout(counts: number[], invitations: unknown[] = []) {
     }
     if (pathname === "/api/v1/presence/") return jsonResponse([], 200);
     if (pathname === "/api/v1/invitations/") return jsonResponse(invitations, 200);
+    if (pathname === "/api/v1/friend-requests/") return jsonResponse(friendRequests, 200);
     throw new Error(`unexpected request ${pathname}`);
   });
   return renderAt(
@@ -123,6 +137,26 @@ describe("AppLayout Private Rooms link", () => {
 
     await screen.findByText("sessions page");
     await waitFor(() => expect(screen.getByRole("link", { name: "Private Rooms" })).toBeTruthy());
+  });
+});
+
+describe("AppLayout Contacts link", () => {
+  it("counts incoming friend requests only and follows the cache", async () => {
+    const queryClient = renderLayout([0], [], [friendRequest(1, 2, 1), friendRequest(2, 1, 3)]);
+    await screen.findByRole("link", { name: "Contacts (1)" });
+
+    act(() => {
+      queryClient.setQueryData(
+        ["friend-requests"],
+        [friendRequest(1, 2, 1), friendRequest(3, 2, 1)],
+      );
+    });
+    await screen.findByRole("link", { name: "Contacts (2)" });
+
+    act(() => {
+      queryClient.setQueryData(["friend-requests"], [friendRequest(2, 1, 3)]);
+    });
+    await screen.findByRole("link", { name: "Contacts" });
   });
 });
 

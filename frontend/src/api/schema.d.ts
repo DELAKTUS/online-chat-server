@@ -226,6 +226,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/friends/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Friend */
+        delete: operations["remove_friend_api_v1_friends__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations/": {
         parameters: {
             query?: never;
@@ -498,6 +515,41 @@ export interface paths {
         post?: never;
         /** Delete My Session */
         delete: operations["delete_my_session_api_v1_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/user-bans/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Bans */
+        get: operations["list_user_bans_api_v1_user_bans__get"];
+        put?: never;
+        /** Ban User */
+        post: operations["ban_user_api_v1_user_bans__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/user-bans/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unban User */
+        delete: operations["unban_user_api_v1_user_bans__user_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -935,6 +987,22 @@ export interface components {
              */
             created_at: string;
         };
+        /** UserBan */
+        UserBan: {
+            /** Banned Id */
+            banned_id: number;
+            banned: components["schemas"]["UserRef"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** UserBanCreate */
+        UserBanCreate: {
+            /** Username */
+            username: string;
+        };
         /** UserCreate */
         UserCreate: {
             /** Email */
@@ -1008,6 +1076,15 @@ export interface components {
             type: "friendship.created";
             friendship: components["schemas"]["Friendship"];
         };
+        /** FriendshipDeleted */
+        FriendshipDeleted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "friendship.deleted";
+            friendship: components["schemas"]["FriendshipRef"];
+        };
         /** FriendshipPartner */
         FriendshipPartner: {
             /** Id */
@@ -1015,6 +1092,13 @@ export interface components {
             /** Username */
             username: string;
             status: components["schemas"]["PresenceStatus"];
+        };
+        /** FriendshipRef */
+        FriendshipRef: {
+            /** Chat Id */
+            chat_id: number;
+            /** Partner Id */
+            partner_id: number;
         };
         /** InvitationCreated */
         InvitationCreated: {
@@ -1183,7 +1267,30 @@ export interface components {
             type: "typing.started";
             typing: components["schemas"]["TypingSignal"];
         };
-        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberUpdated"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"] | components["schemas"]["InvitationCreated"] | components["schemas"]["InvitationDeleted"] | components["schemas"]["FriendRequestCreated"] | components["schemas"]["FriendRequestDeleted"] | components["schemas"]["FriendshipCreated"] | components["schemas"]["RoomUpdated"];
+        /** UserBanCreated */
+        UserBanCreated: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "user_ban.created";
+            user_ban: components["schemas"]["UserBan"];
+        };
+        /** UserBanDeleted */
+        UserBanDeleted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "user_ban.deleted";
+            user_ban: components["schemas"]["UserBanRef"];
+        };
+        /** UserBanRef */
+        UserBanRef: {
+            /** Banned Id */
+            banned_id: number;
+        };
+        ServerEvent: components["schemas"]["MessageCreated"] | components["schemas"]["MessageUpdated"] | components["schemas"]["MessageDeleted"] | components["schemas"]["MemberJoined"] | components["schemas"]["MemberUpdated"] | components["schemas"]["MemberLeft"] | components["schemas"]["MembershipRevoked"] | components["schemas"]["TypingStarted"] | components["schemas"]["PresenceChanged"] | components["schemas"]["ReadStateUpdated"] | components["schemas"]["InvitationCreated"] | components["schemas"]["InvitationDeleted"] | components["schemas"]["FriendRequestCreated"] | components["schemas"]["FriendRequestDeleted"] | components["schemas"]["FriendshipCreated"] | components["schemas"]["FriendshipDeleted"] | components["schemas"]["UserBanCreated"] | components["schemas"]["UserBanDeleted"] | components["schemas"]["RoomUpdated"];
         /** Activity */
         Activity: {
             /**
@@ -1616,6 +1723,35 @@ export interface operations {
             header?: never;
             path: {
                 request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_friend_api_v1_friends__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
             };
             cookie?: never;
         };
@@ -2270,6 +2406,88 @@ export interface operations {
             header?: never;
             path: {
                 session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_user_bans_api_v1_user_bans__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBan"][];
+                };
+            };
+        };
+    };
+    ban_user_api_v1_user_bans__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserBanCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unban_user_api_v1_user_bans__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
             };
             cookie?: never;
         };

@@ -7,6 +7,7 @@ import { dropOtherUsersData, useMe } from "../auth/useMe";
 import { formatCount } from "../chats/unread";
 import { useChats } from "../chats/useChats";
 import { useInvitations } from "../chats/useInvitations";
+import { useFriendRequests } from "../contacts/friendRequests";
 import { startSocket, stopSocket } from "../ws/socket";
 import RightPanel from "./RightPanel";
 import Sidebar from "./Sidebar";
@@ -18,7 +19,10 @@ export default function AppLayout() {
   const chatMatch = useMatch("/chats/:chatId");
   const { data: chats } = useChats();
   const { data: invitations } = useInvitations();
+  const { data: friendRequests } = useFriendRequests();
   const meId = me?.id;
+  const incomingRequests =
+    friendRequests?.filter((request) => request.recipient_id === meId).length ?? 0;
   const unread = chats?.reduce((sum, chat) => sum + chat.unread_count, 0) ?? 0;
   useEffect(() => {
     if (meId !== undefined) startSocket(queryClient, meId);
@@ -67,7 +71,7 @@ export default function AppLayout() {
           <Link to="/private-rooms">
             Private Rooms{invitations?.length ? ` (${invitations.length})` : ""}
           </Link>
-          <Link to="/contacts">Contacts</Link>
+          <Link to="/contacts">Contacts{incomingRequests ? ` (${incomingRequests})` : ""}</Link>
           <Link to="/sessions">Sessions</Link>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>

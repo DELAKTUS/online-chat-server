@@ -10,6 +10,7 @@ type ServerEvent = components["schemas"]["ServerEvent"];
 type ChatList = components["schemas"]["ChatListItem"][];
 type Member = components["schemas"]["Member"];
 type Invitation = components["schemas"]["Invitation"];
+type FriendRequest = components["schemas"]["FriendRequest"];
 
 export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, userId: number) {
   switch (event.type) {
@@ -91,6 +92,19 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
     case "invitation.deleted":
       queryClient.setQueryData<Invitation[]>(["invitations"], (old) =>
         old?.filter((item) => item.chat_id !== event.invitation.chat_id),
+      );
+      break;
+    case "friend_request.created": {
+      const { friend_request: request } = event;
+      queryClient.setQueryData<FriendRequest[]>(
+        ["friend-requests"],
+        (old) => old && [...old.filter((item) => item.id !== request.id), request],
+      );
+      break;
+    }
+    case "friend_request.deleted":
+      queryClient.setQueryData<FriendRequest[]>(["friend-requests"], (old) =>
+        old?.filter((item) => item.id !== event.friend_request.id),
       );
       break;
     case "room.updated":

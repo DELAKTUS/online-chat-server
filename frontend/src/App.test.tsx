@@ -28,6 +28,7 @@ function answerMe(response: () => Response, chats: unknown[] = []) {
     if (pathname === "/api/v1/users/me") return response();
     if (pathname === "/api/v1/chats/") return jsonResponse(chats, 200);
     if (pathname === "/api/v1/invitations/") return jsonResponse([], 200);
+    if (pathname === "/api/v1/friend-requests/") return jsonResponse([], 200);
     if (pathname === "/api/v1/rooms/")
       return jsonResponse({ items: [], total: 0, page: 1, size: 0, pages: 1 }, 200);
     if (/^\/api\/v1\/chats\/\d+\/messages$/.test(pathname))
@@ -132,11 +133,11 @@ describe("App routes", () => {
     expect(screen.getByRole("heading", { name: "Change password" })).toBeTruthy();
   });
 
-  it("shows the placeholder line at /contacts", async () => {
+  it("opens the Contacts page at /contacts", async () => {
     answerMe(alice);
     renderAt(<App />, "/contacts");
 
-    expect((await screen.findByRole("main")).textContent).toBe("No contacts yet");
+    expect(await screen.findByLabelText("Add friend by username")).toBeTruthy();
   });
 
   it("opens the Private Rooms page at /private-rooms", async () => {
