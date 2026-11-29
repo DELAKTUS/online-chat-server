@@ -54,6 +54,18 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - ✓ Membership, room bans, file access rights, message history and admin/owner permissions stay consistent — Phase 8
 - ✓ The project lives in a public GitHub repository, with a README giving run steps, ports and credentials — Phase 8
 - ✓ A documented command creates demo data (demo users, a public room with 10,000+ messages, a pending friend request); a plain start creates none — Phase 8
+- ✓ Log out selected sessions from the active sessions screen; a logged-out session loses access at once, including its open chat connections — Phase 2
+- ✓ Any registered user can create a room with name (unique), description, visibility (public or private), owner, admins, members and a banned-users list — Phases 2 and 6
+- ✓ Public room catalog showing name, description and current member count, with simple search; any authenticated user can join a public room unless banned from it — Phases 2 and 6
+- ✓ Users leave rooms freely; the owner cannot leave and can only delete the room — Phases 2 and 6
+- ✓ Messages carry plain text, multiline text, emoji, attachments and a reply/reference to another message; text is UTF-8 and at most 3 KB — Phases 2, 3 and 5
+- ✓ Messages are stored persistently and shown in chronological order — Phase 2
+- ✓ Messages sent to an offline user are persisted and shown when they next open the application — Phase 2
+- ✓ A sent message reaches recipients within 3 seconds; presence updates propagate in under 2 seconds — Phases 2 and 4
+- ✓ Messages remain available for years — Phase 2
+- ✓ Typical web chat layout: top menu, message area in the centre, message input at the bottom, rooms and contacts list on the side — Phase 2
+- ✓ After entering a room the room list compacts accordion-style; room members are shown on the right with their online statuses — Phases 2 and 4
+- ✓ The look is a classic web chat, not a modern social network or collaboration suite — Phase 2
 
 ### Active
 
@@ -62,31 +74,19 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 
 **Presence and sessions**
 
-- [ ] Log out selected sessions from the active sessions screen (Phase 2)
 
 **Chat rooms**
 
-- [ ] Any registered user can create a room with name (unique), description, visibility (public or private), owner, admins, members and a banned-users list
-- [ ] Public room catalog showing name, description and current member count, with simple search; any authenticated user can join a public room unless banned from it
-- [ ] Users leave rooms freely; the owner cannot leave and can only delete the room
 
 **Messaging**
 
-- [ ] Messages carry plain text, multiline text, emoji, attachments and a reply/reference to another message; text is UTF-8 and at most 3 KB
-- [ ] Messages are stored persistently and shown in chronological order (Phase 2)
-- [ ] Messages sent to an offline user are persisted and shown when they next open the application
 
 **Capacity, performance, reliability**
 
-- [ ] A sent message reaches recipients within 3 seconds; presence updates propagate in under 2 seconds
 - [ ] The application stays usable in a room with at least 10,000 messages
-- [ ] Messages remain available for years
 
 **User interface**
 
-- [ ] Typical web chat layout: top menu, message area in the centre, message input at the bottom, rooms and contacts list on the side
-- [ ] After entering a room the room list compacts accordion-style; room members are shown on the right with their online statuses
-- [ ] The look is a classic web chat, not a modern social network or collaboration suite
 
 **Jabber (XMPP) — advanced, built after the core**
 
@@ -195,4 +195,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-29 after Phase 8*
+*Last updated: 2026-11-29 after Phase 2*

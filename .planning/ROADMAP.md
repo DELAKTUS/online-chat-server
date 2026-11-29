@@ -13,7 +13,7 @@ The build starts from a stack that a reviewer brings up with `docker compose up`
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Runnable Stack and Accounts** - Fresh clone starts with `docker compose up`; users register, sign in, reset passwords and see their sessions (completed 2026-11-29)
-- [ ] **Phase 2: Realtime Room Chat** - Classic chat layout; create, find, join and leave public rooms; messages arrive live and persist
+- [x] **Phase 2: Realtime Room Chat** - Classic chat layout; create, find, join and leave public rooms; messages arrive live and persist (completed 2026-11-29)
 - [x] **Phase 3: Message Actions and History** - Reply, edit, delete, typing indicator, infinite history and scroll that never jumps (completed 2026-11-29)
 - [x] **Phase 4: Presence and Unread Indicators** - Online, AFK and offline across tabs; unread markers and tab-title count (completed 2026-11-29)
 - [x] **Phase 5: Attachments** - Images and files by button, paste and drag-and-drop, with limits and member-only access (completed 2026-11-29)
@@ -88,7 +88,7 @@ Plans:
   3. A multiline UTF-8 message with emoji, up to 3 KB, appears for the other online members within 3 seconds and in chronological order; a longer message is refused
   4. A member who was offline sees the messages sent meanwhile when they next open the application; after a dropped connection comes back the user sees every missed message exactly once; messages are still there after the stack is stopped and started again
   5. Logging out a session from the Sessions screen cuts that browser's access at once and closes its open chat connection
-**Plans:** 18/18 plans executed
+**Plans:** 18/18 plans complete
 
 Plans:
 **Wave 1**
@@ -469,7 +469,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Runnable Stack and Accounts | 15/15 | Complete    | 2026-11-29 |
-| 2. Realtime Room Chat | 18/18 | In Progress | - |
+| 2. Realtime Room Chat | 18/18 | Complete    | 2026-11-29 |
 | 3. Message Actions and History | 12/12 | Complete    | 2026-11-29 |
 | 4. Presence and Unread Indicators | 9/9 | Complete    | 2026-11-29 |
 | 5. Attachments | 14/14 | Complete    | 2026-11-29 |
