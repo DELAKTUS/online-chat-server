@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DATE_TIME } from "../dates";
 import { usePresenceStore } from "../state/presenceStore";
 import { jsonResponse, renderAt, sentRequest } from "../test-utils";
+import { handleServerEvent } from "../ws/events";
 import ContactsPage from "./ContactsPage";
 
 const ME = { id: 1, email: "a@x.com", username: "alice" };
@@ -165,6 +166,20 @@ describe("ContactsPage incoming requests", () => {
     expect(within(item).getByRole("button", { name: "Decline" })).toBeTruthy();
     expect(within(row("carol")).queryByRole("button", { name: "Accept" })).toBeNull();
     expect(screen.queryByText("No incoming requests")).toBeNull();
+  });
+
+  it("drops a pending request at once when its sender's account is deleted", async () => {
+    const queryClient = renderPage({ requests: [friendRequest(1, "erin", "alice", "hi")] });
+    await screen.findByText("erin: hi");
+    const before = calls().length;
+
+    await act(async () =>
+      handleServerEvent(queryClient, { type: "user.deleted", user: { id: "erin".length } }, 1),
+    );
+
+    await screen.findByText("No incoming requests");
+    expect(screen.queryByText("erin: hi")).toBeNull();
+    expect(calls()).toHaveLength(before);
   });
 
   it("says so when nothing is incoming", async () => {
@@ -353,6 +368,21 @@ describe("ContactsPage friends", () => {
     ]);
     expect(screen.queryByText("dave", { exact: false })).toBeNull();
     expect(screen.queryByText("No friends yet")).toBeNull();
+  });
+
+  it("drops a friend at once when their account is deleted", async () => {
+    const queryClient = renderPage({ chats: [dialog(11, "bob"), dialog(12, "carol")] });
+    await screen.findByText("carol", { exact: false });
+    const before = calls().length;
+
+    await act(async () =>
+      handleServerEvent(queryClient, { type: "user.deleted", user: { id: USER_IDS.carol } }, 1),
+    );
+
+    await waitFor(() => expect(screen.queryByText("carol", { exact: false })).toBeNull());
+    expect(within(await friendsOf()).getAllByRole("listitem")).toHaveLength(1);
+    expect(row("bob")).toBeTruthy();
+    expect(calls()).toHaveLength(before);
   });
 
   it("shows the AFK suffix", async () => {

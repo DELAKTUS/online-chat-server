@@ -831,6 +831,112 @@ describe("handleServerEvent", () => {
       expect(rows?.[2]).toBe(withBob);
     });
 
+    it("drops their friend requests in both directions and their user ban", () => {
+      const request = (id: number, senderId: number, recipientId: number) => ({
+        id,
+        sender_id: senderId,
+        sender: { id: senderId, username: `u${senderId}` },
+        recipient_id: recipientId,
+        recipient: { id: recipientId, username: `u${recipientId}` },
+        text: null,
+      });
+      const userBan = (bannedId: number) => ({
+        banned_id: bannedId,
+        banned: { id: bannedId, username: `u${bannedId}` },
+        created_at: "2026-11-27T09:00:00",
+      });
+      queryClient.setQueryData(
+        ["friend-requests"],
+        [request(1, 9, ME), request(2, ME, 9), request(3, 2, ME)],
+      );
+      queryClient.setQueryData(["user-bans"], [userBan(9), userBan(3)]);
+
+      handleServerEvent(queryClient, gone, ME);
+
+      expect(
+        queryClient.getQueryData<{ id: number }[]>(["friend-requests"])?.map((r) => r.id),
+      ).toEqual([3]);
+      expect(
+        queryClient.getQueryData<{ banned_id: number }[]>(["user-bans"])?.map((b) => b.banned_id),
+      ).toEqual([3]);
+    });
+
+    describe("room bans", () => {
+      const roomBan = (userId: number, bannedBy: number | null) => ({
+        chat_id: 7,
+        user_id: userId,
+        user: { id: userId, username: `u${userId}` },
+        banned_by: bannedBy,
+        banned_by_user: bannedBy === null ? null : { id: bannedBy, username: `u${bannedBy}` },
+        created_at: "2026-11-27T09:00:00",
+      });
+      type BanRow = ReturnType<typeof roomBan>;
+      type BanPages = { pages: { items: BanRow[]; total: number }[]; pageParams: number[] };
+      const seed = () =>
+        queryClient.setQueryData(["bans", 7], {
+          pages: [
+            { items: [roomBan(2, 9), roomBan(9, 1), roomBan(3, 1)], total: 5 },
+            { items: [roomBan(4, 9), roomBan(5, 2)], total: 5 },
+          ],
+          pageParams: [0, 50],
+        });
+      const cached = () => queryClient.getQueryData<BanPages>(["bans", 7]);
+
+      it("drops their own rows, blanks the banner on rows they issued and keeps order", () => {
+        seed();
+
+        handleServerEvent(queryClient, gone, ME);
+
+        expect(
+          cached()?.pages.map((page) =>
+            page.items.map((ban) => [ban.user_id, ban.banned_by, ban.banned_by_user]),
+          ),
+        ).toEqual([
+          [
+            [2, null, null],
+            [3, 1, { id: 1, username: "u1" }],
+          ],
+          [
+            [4, null, null],
+            [5, 2, { id: 2, username: "u2" }],
+          ],
+        ]);
+        expect(cached()?.pages.map((page) => page.total)).toEqual([4, 4]);
+        expect(cached()?.pageParams).toEqual([0, 50]);
+      });
+
+      it("does not touch an unloaded ban list", () => {
+        handleServerEvent(queryClient, gone, ME);
+
+        expect(queryClient.getQueryData(["bans", 7])).toBeUndefined();
+      });
+
+      it("leaves the same state when applied twice and sends no request", () => {
+        seed();
+        queryClient.setQueryData(["friend-requests"], []);
+        queryClient.setQueryData(["messages", 7], { items: [byCarol(1)], hasOlder: false });
+        queryClient.setQueryData(["members", 7], [member(9, "carol")]);
+        queryClient.setQueryData(["chat-list"], [dialogRow(31, 9, "carol")]);
+        queryClient.setQueryData(["user-bans"], []);
+        const fetchQuery = vi.spyOn(queryClient, "fetchQuery");
+        const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+        const snapshot = () =>
+          queryClient
+            .getQueryCache()
+            .getAll()
+            .map((query) => [query.queryKey, query.state.data]);
+
+        handleServerEvent(queryClient, gone, ME);
+        const once = snapshot();
+        handleServerEvent(queryClient, gone, ME);
+
+        expect(snapshot()).toEqual(once);
+        expect(fetchQuery).not.toHaveBeenCalled();
+        expect(invalidate).not.toHaveBeenCalled();
+        expect(fetch).not.toHaveBeenCalled();
+      });
+    });
+
     it("changes nothing when no cache mentions them", () => {
       handleServerEvent(queryClient, gone, ME);
 

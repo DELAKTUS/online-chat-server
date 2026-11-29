@@ -494,6 +494,33 @@ describe("Banned users tab", () => {
     ).toEqual(["carol", "deleted user", "2026-04-19 09:05", "Unban"]);
   });
 
+  it("shows deleted user as the banner at once when the banner's account is deleted", async () => {
+    const bannedByBob = {
+      ...ban(4, "dave", "alice", new Date(2026, 3, 18, 13, 25)),
+      banned_by: 2,
+      banned_by_user: { id: 2, username: "bob" },
+    };
+    const queryClient = renderPanel(MEMBERS, ALICE, {
+      bans: () => jsonResponse({ items: [bannedByBob], total: 1 }, 200),
+    });
+    const dialog = await openDialog();
+    openTab(dialog, "Banned users");
+    const cells = async () =>
+      within(
+        (await within(dialog).findByRole("cell", { name: "dave" })).closest("tr") as HTMLElement,
+      )
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent);
+    expect(await cells()).toEqual(["dave", "bob", "2026-04-18 13:25", "Unban"]);
+
+    await act(async () =>
+      handleServerEvent(queryClient, { type: "user.deleted", user: { id: 2 } }, 1),
+    );
+
+    expect(await cells()).toEqual(["dave", "deleted user", "2026-04-18 13:25", "Unban"]);
+    expect(banRequests("GET")).toHaveLength(1);
+  });
+
   it("unbans at once and refetches the list without the row", async () => {
     let bans = [BOB_BAN, CAROL_BAN];
     renderPanel(MEMBERS, ALICE, {
