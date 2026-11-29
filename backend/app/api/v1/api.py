@@ -11,6 +11,7 @@ from app.api.v1.endpoints import (
     presence,
     rooms,
     sessions,
+    user_bans,
     users,
 )
 
@@ -27,4 +28,5 @@ api_router.include_router(messages.router, prefix="/chats", tags=["messages"])
 api_router.include_router(presence.router, prefix="/presence", tags=["presence"])
 api_router.include_router(rooms.router, prefix="/rooms", tags=["rooms"])
 api_router.include_router(sessions.router, prefix="/sessions", tags=["sessions"])
+api_router.include_router(user_bans.router, prefix="/user-bans", tags=["user-bans"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
