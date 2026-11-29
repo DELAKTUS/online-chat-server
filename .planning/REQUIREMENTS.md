@@ -138,7 +138,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **XMPP-01**: User can log in from a Jabber client with their web username and password
 - [x] **XMPP-02**: Jabber users on the same server can exchange one-to-one messages and see each other's presence
 - [x] **XMPP-03**: Public rooms can be joined from a Jabber client as multi-user chats
-- [x] **XMPP-04**: Personal messages sent from Jabber clients obey the same friends-only and ban rules as the web application
+- [x] **XMPP-04**: Personal messages sent from Jabber clients on a.chat.test obey the same friends-only and ban rules as the web application; senders on the federated peer domain b.chat.test are exempt (Phase 10 D-05)
 - [ ] **XMPP-05**: Two servers started by docker compose federate: a user on server A and a user on server B can exchange messages in both directions
 - [ ] **XMPP-06**: A load test, started by one documented command, connects 50 or more clients to server A and 50 or more to server B, sends messages A to B and back, and reports how many were delivered and how fast
 - [ ] **XMPP-07**: A site admin account is created at first start from environment variables, with documented default credentials
