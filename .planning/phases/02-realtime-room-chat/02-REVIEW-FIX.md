@@ -1,7 +1,7 @@
 ---
 phase: 02-realtime-room-chat
 fixed_at: 2026-11-28T00:00:00Z
-review_path: /Users/razmik.zakharyan/Desktop/Chat/.planning/phases/02-realtime-room-chat/02-REVIEW.md
+review_path: .planning/phases/02-realtime-room-chat/02-REVIEW.md
 iteration: 1
 findings_in_scope: 5
 fixed: 5

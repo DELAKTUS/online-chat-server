@@ -75,7 +75,7 @@ No signing secret is needed anywhere: sessions are opaque random tokens stored a
 
 ## Project Constraints (from CLAUDE.md)
 
-Source: `/Users/razmik.zakharyan/Desktop/Chat/AGENTS.md`, `.claude/CLAUDE.md`, `~/.claude/CLAUDE.md`, `.claude/rules/fastapi-service-architecture.md` (all read this session). Treated as locked.
+Source: `AGENTS.md`, `.claude/CLAUDE.md`, `~/.claude/CLAUDE.md`, `.claude/rules/fastapi-service-architecture.md` (all read this session). Treated as locked.
 
 - **K001/K002:** read GSD artifacts and the closest CLAUDE.md before editing; smallest change that fits patterns.
 - **K006/K007/K008:** shortest working diff; no speculative features; no single-use helpers; no trivial wrappers. (Drives: no Radix/zustand/virtuoso in this phase, no registration-auto-login endpoint, no expired-session worker.)

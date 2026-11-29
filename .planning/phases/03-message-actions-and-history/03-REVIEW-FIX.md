@@ -1,7 +1,7 @@
 ---
 phase: 03
 fixed_at: 2026-11-29T09:32:00Z
-review_path: /Users/razmik.zakharyan/Desktop/Chat/.planning/phases/03-message-actions-and-history/03-REVIEW.md
+review_path: .planning/phases/03-message-actions-and-history/03-REVIEW.md
 iteration: 1
 findings_in_scope: 3
 fixed: 3
@@ -12,7 +12,7 @@ status: all_fixed
 # Phase 03: Code Review Fix Report
 
 **Fixed at:** 2026-11-29T09:32:00Z
-**Source review:** /Users/razmik.zakharyan/Desktop/Chat/.planning/phases/03-message-actions-and-history/03-REVIEW.md
+**Source review:** .planning/phases/03-message-actions-and-history/03-REVIEW.md
 **Iteration:** 1
 
 **Summary:**
@@ -22,7 +22,7 @@ status: all_fixed
 
 IN-02 and IN-03 are out of scope (fix_scope critical_warning) and remain in REVIEW.md.
 
-**Where verification ran:** main checkout (`/Users/razmik.zakharyan/Desktop/Chat`), no worktree. The orchestrator asked for edits and commits in the shared working tree, with only `scripts/history_prepend_frames.mjs` staged by explicit path. Before each commit `git diff --cached --name-only` listed only that path. The `chat-uat3` stack on port 8083 was left running.
+**Where verification ran:** main checkout (the repository root), no worktree. The orchestrator asked for edits and commits in the shared working tree, with only `scripts/history_prepend_frames.mjs` staged by explicit path. Before each commit `git diff --cached --name-only` listed only that path. The `chat-uat3` stack on port 8083 was left running.
 
 ## Fixed Issues
 
