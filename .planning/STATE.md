@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 08
-current_phase_name: Account Deletion and Release Readiness
+current_phase: 09
+current_phase_name: Jabber Client Access
 status: executing
-stopped_at: Completed 08-10-PLAN.md
-last_updated: "2026-11-29T10:01:21.078Z"
+stopped_at: Completed 09-01-PLAN.md
+last_updated: "2026-11-29T11:46:22.690Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 08 execution started
-state_head: e8052c39f4c9bc0f4e4c884a1ea96fb43fece457
+last_activity_desc: Phase 09 execution started
+state_head: 7791e8efb0b8aea0faad9acd2a739e5a4dca5a66
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 118
-  completed_plans: 106
+  completed_plans: 107
   percent: 60
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-29)
 
 **Core value:** A reviewer runs `docker compose up` in the repository root and every core requirement (document sections 1–5) works as written when they click through it.
-**Current focus:** Phase 08 — Account Deletion and Release Readiness
+**Current focus:** Phase 09 — Jabber Client Access
 
 ## Current Position
 
-Phase: 08 (Account Deletion and Release Readiness) — EXECUTING
-Plan: 11 of 12
+Phase: 09 (Jabber Client Access) — EXECUTING
+Plan: 2 of 10
 Status: Ready to execute
-Last activity: 2026-11-29 — Phase 08 execution started
+Last activity: 2026-11-29 — Phase 09 execution started
 
 Progress: [██████░░░░] 60%
 
@@ -166,6 +166,7 @@ Progress: [██████░░░░] 60%
 | Phase 08 P08 | 3min | 2 tasks | 10 files |
 | Phase 08 P09 | 4 min | 2 tasks | 5 files |
 | Phase 08 P10 | 2 min | 3 tasks | 6 files |
+| Phase 09 P01 | 4 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -313,6 +314,7 @@ Recent decisions affecting current work:
 - [Phase 08]: Delete-account dialog lists the owned-room consequences only when rooms exist; the pending flag check lives in endSession
 - [Phase 08]: Room-ban totals drop by rows removed across all pages and are written to every page so getNextPageParam stays consistent
 - [Phase 08]: README username line follows D-11 outcome retire; CI readiness polls /login instead of compose --wait
+- [Phase 09]: 09-01: extauth route /internal/xmpp/auth guarded by X-Xmpp-Auth-Secret, per-username xmpp_limiter on AuthService, blocked or failed attempts answer 200 false
 
 ### Pending Todos
 
@@ -351,6 +353,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T10:01:20.736Z
-Stopped at: Completed 08-10-PLAN.md
+Last session: 2026-11-29T11:46:22.349Z
+Stopped at: Completed 09-01-PLAN.md
 Resume file: None
