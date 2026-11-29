@@ -148,7 +148,7 @@ async function main() {
 
     const measured = pages.filter((p) => p.refY0 !== null);
     const results = measured.map((p) => {
-      const dys = p.late.filter(([t, y]) => t >= p.tResp && y !== null).map(([, y]) => Math.abs(y - p.refY0));
+      const dys = p.late.filter(([t]) => t >= p.tResp).map(([, y]) => (y === null ? Infinity : Math.abs(y - p.refY0)));
       return { url: p.url, max: Math.max(0, ...dys), last: dys.length ? dys[dys.length - 1] : 0 };
     });
     const shifted = results.filter((r) => r.max > MAX_SHIFT_PX);
@@ -160,7 +160,7 @@ async function main() {
     for (const [label, list] of [["window_error", windowErrors], ["console_error", consoleErrors], ["exception", exceptions]]) {
       for (const [text, count] of Map.groupBy(list, (x) => x).entries()) console.log(`${label} x${count.length}: ${text}`);
     }
-    for (const r of shifted) console.log(`shifted ${r.url} max_dy ${r.max} last_dy ${r.last}`);
+    for (const r of shifted) console.log(`shifted ${r.url} max_dy ${r.max === Infinity ? "gone" : r.max} last_dy ${r.last === Infinity ? "gone" : r.last}`);
 
     if (measured.length < wanted) return `measured ${measured.length} of ${wanted} pages before the time cap`;
     if (shifted.length || lasting.length) return `${shifted.length} shifted and ${lasting.length} lasting pages`;
