@@ -319,7 +319,7 @@ Plans:
   4. After a user bans another, their friendship ends, the banned user can no longer send them personal messages, friend requests or room invitations, and their existing dialog stays visible to both but read-only
   5. User lifts a ban they placed
 **Scope note**: PRES-01 is split between Phase 4 and Phase 7. This phase marks every contact through the Phase 4 presence tracker and snapshot; room members shipped in Phase 4.
-**Plans:** 9/15 plans executed
+**Plans:** 10/15 plans executed
 
 Plans:
 **Wave 1**
@@ -350,7 +350,7 @@ Plans:
 - [x] 07-09-PLAN.md — Wave 9: Presence audience excludes frozen dialogs, live and in the snapshot
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 07-10-PLAN.md — Wave 10: Tracer part 2: Contacts page with the request form, incoming and outgoing requests, "Contacts (N)"
+- [x] 07-10-PLAN.md — Wave 10: Tracer part 2: Contacts page with the request form, incoming and outgoing requests, "Contacts (N)"
 
 **Wave 11** *(blocked on Wave 10 completion)*
 - [ ] 07-11-PLAN.md — Wave 11: Friends and Banned users blocks; ban and remove confirmations; friendship and user-ban events
@@ -418,7 +418,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 4. Presence and Unread Indicators | 9/9 | In Progress | - |
 | 5. Attachments | 14/14 | In Progress | - |
 | 6. Private Rooms and Moderation | 13/13 | Complete    | 2026-11-29 |
-| 7. Friends, User Bans and Personal Dialogs | 9/15 | In Progress | - |
+| 7. Friends, User Bans and Personal Dialogs | 10/15 | In Progress | - |
 | 8. Account Deletion and Release Readiness | 0/TBD | Not started | - |
 | 9. Jabber Client Access | 0/TBD | Not started | - |
 | 10. Federation, Load Test, Admin Screens and Bridge | 0/TBD | Not started | - |
