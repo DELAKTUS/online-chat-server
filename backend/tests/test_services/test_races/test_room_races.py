@@ -20,43 +20,13 @@ from app.services.message import message_service
 from app.services.room import room_service
 from app.services.room_invitation import room_invitation_service
 from app.services.room_moderation import room_moderation_service
-
-type Actor = tuple[int, Callable[[AsyncSession, User], Awaitable[object]]]
-
-
-def new_session(engine) -> AsyncSession:
-    return AsyncSession(engine, expire_on_commit=False, autoflush=False)
+from tests.test_services.test_races.conftest import Actor, new_session
 
 
 async def act(engine, actor: Actor) -> object:
     user_id, call = actor
     async with new_session(engine) as session:
         return await call(session, await session.get(User, user_id))
-
-
-@pytest.fixture
-def race(race_engine, wait_for_lock, hold_commit):
-    async def run(held: Actor, waiting: Actor) -> tuple[object, object]:
-        async with new_session(race_engine) as session_a, new_session(race_engine) as session_b:
-            reached, gate = hold_commit(session_a)
-            pid = await session_b.scalar(text("SELECT pg_backend_pid()"))
-            tasks: list[asyncio.Task] = []
-            try:
-                for session, (user_id, call) in ((session_a, held), (session_b, waiting)):
-
-                    async def go(session=session, user_id=user_id, call=call) -> object:
-                        return await call(session, await session.get(User, user_id))
-
-                    tasks.append(asyncio.create_task(go()))
-                    if session is session_a:
-                        await asyncio.wait_for(reached.wait(), 5)
-                assert await wait_for_lock(pid)
-            finally:
-                gate.set()
-                results = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 5)
-        return results[0], results[1]
-
-    return run
 
 
 def assert_refused(result: object, status: int, detail: str) -> None:
@@ -247,7 +217,7 @@ async def seed_upload(engine, upload_dir: Path, chat_id: int, uploader_id: int) 
 
 
 def send_with(
-    chat_id: int, attachment_id: int
+    chat_id: int, attachment_id: int | None = None
 ) -> Callable[[AsyncSession, User], Awaitable[object]]:
     return lambda s, u: message_service.send(
         s,

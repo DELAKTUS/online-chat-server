@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 
 import pytest
 import pytest_asyncio
@@ -6,7 +7,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import Base
+from app.models.user import User
 from app.repositories.user import user_repository
+
+type Actor = tuple[int, Callable[[AsyncSession, User], Awaitable[object]]]
+
+
+def new_session(engine) -> AsyncSession:
+    return AsyncSession(engine, expire_on_commit=False, autoflush=False)
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -67,3 +75,28 @@ def make_user(race_engine):
             return created.id
 
     return make
+
+
+@pytest.fixture
+def race(race_engine, wait_for_lock, hold_commit):
+    async def run(held: Actor, waiting: Actor) -> tuple[object, object]:
+        async with new_session(race_engine) as session_a, new_session(race_engine) as session_b:
+            reached, gate = hold_commit(session_a)
+            pid = await session_b.scalar(text("SELECT pg_backend_pid()"))
+            tasks: list[asyncio.Task] = []
+            try:
+                for session, (user_id, call) in ((session_a, held), (session_b, waiting)):
+
+                    async def go(session=session, user_id=user_id, call=call) -> object:
+                        return await call(session, await session.get(User, user_id))
+
+                    tasks.append(asyncio.create_task(go()))
+                    if session is session_a:
+                        await asyncio.wait_for(reached.wait(), 5)
+                assert await wait_for_lock(pid)
+            finally:
+                gate.set()
+                results = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 5)
+        return results[0], results[1]
+
+    return run
