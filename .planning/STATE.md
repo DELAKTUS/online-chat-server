@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: Friends, User Bans and Personal Dialogs
 status: executing
-stopped_at: Completed 07-07-PLAN.md
-last_updated: "2026-11-29T00:23:39.193Z"
+stopped_at: Completed 07-08-PLAN.md
+last_updated: "2026-11-29T00:27:57.704Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 07 execution started
-state_head: 3a5bcb30364b1291dcb82e9acd8e5dce9ec0417b
+state_head: 3940cf8f6ef1fff168788a8cc83d641dafcc85a9
 progress:
   total_phases: 10
   completed_phases: 1
   total_plans: 95
-  completed_plans: 87
+  completed_plans: 88
   percent: 10
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 07 (Friends, User Bans and Personal Dialogs) — EXECUTING
-Plan: 8 of 15
+Plan: 9 of 15
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 07 execution started
 
@@ -143,6 +143,7 @@ Progress: [█░░░░░░░░░] 10%
 | Phase 07 P05 | 6 min | 2 tasks | 8 files |
 | Phase 07 P06 | 3 min | 2 tasks | 11 files |
 | Phase 07 P07 | 4 min | 2 tasks | 10 files |
+| Phase 07 P08 | 4 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -261,6 +262,7 @@ Recent decisions affecting current work:
 - [Phase 07]: Edit and delete in a read-only dialog answer the read-only text before the authorship check
 - [Phase 07]: 07-06: removing a non-friend answers 404 This user is not your friend; banner accepting an invitation from the banned user answers 403 You cannot accept this invitation
 - [Phase 07]: user_ban.created goes only to the banner; the banned user hears friendship.deleted and friend_request.deleted (D-30)
+- [Phase 07]: Unbanning a user who is not banned answers 404 'This user is not banned'; unban takes no pair lock and sends no event to the formerly banned user
 
 ### Pending Todos
 
@@ -291,6 +293,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T00:23:38.895Z
-Stopped at: Completed 07-07-PLAN.md
+Last session: 2026-11-29T00:27:57.394Z
+Stopped at: Completed 07-08-PLAN.md
 Resume file: None
