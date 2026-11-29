@@ -2,11 +2,12 @@ import asyncio
 import json
 import logging
 import math
+import random
 import sys
 import urllib.error
 import urllib.request
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Awaitable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -40,9 +41,17 @@ WS_URL = f"ws://{WEB_HOST}/ws"
 PASSWORD = "capacity-pass-1"
 SETUP_CONCURRENCY = 8
 HASH_CONCURRENCY = 4
-SOCKET_OPEN_CONCURRENCY = 50
+# Everyone arriving at once queues ~300 presence frames per socket, over the 256-frame cap.
+ARRIVALS_PER_SECOND = 10
 ACTIVITY_SECONDS = 5
+ACTIVITY_FRAME = json.dumps({"type": "activity", "activity": {"idle_ms": 0}})
 DELIVERY_LIMIT_SECONDS = 3.0
+LOAD_SECONDS = 300
+DRAIN_SECONDS = 10
+SENDS_PER_SECOND = 10
+BURST_EVERY_SECONDS = 30
+BURST_SIZE = 20
+LAG_TICK_SECONDS = 0.1
 BOOTSTRAP_PATHS = (
     "/api/v1/users/me",
     "/api/v1/chats/",
@@ -70,6 +79,8 @@ class Run:
     bootstrap: list[float] = field(default_factory=list)
     member_lists: list[float] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
+    kinds: dict[int, str] = field(default_factory=dict)
+    max_lag: float = 0.0
 
 
 def username(n: int) -> str:
@@ -86,12 +97,15 @@ async def limited[T](limit: int, jobs: Iterable[Awaitable[T]]) -> list[T]:
     return await asyncio.gather(*(guarded(job) for job in jobs))
 
 
+def percentile(ordered: list[float], pct: int) -> float:
+    return ordered[max(math.ceil(len(ordered) * pct / 100) - 1, 0)]
+
+
 def timing(values: list[float]) -> str:
     ordered = sorted(values)
     if not ordered:
         return "no samples"
-    p50 = ordered[max(math.ceil(len(ordered) * 0.5) - 1, 0)]
-    return f"p50 {p50 * 1000:.0f} ms, max {ordered[-1] * 1000:.0f} ms"
+    return f"p50 {percentile(ordered, 50) * 1000:.0f} ms, max {ordered[-1] * 1000:.0f} ms"
 
 
 async def create_user(n: int) -> None:
@@ -218,11 +232,10 @@ async def read(run: Run, client: Client) -> None:
 
 
 async def keep_active(clients: list[Client]) -> None:
-    frame = json.dumps({"type": "activity", "activity": {"idle_ms": 0}})
     while True:
         for client in clients:
             try:
-                await client.socket.send(frame)
+                await client.socket.send(ACTIVITY_FRAME)
             except ConnectionClosed:
                 pass
         await asyncio.sleep(ACTIVITY_SECONDS)
@@ -239,6 +252,7 @@ async def bootstrap(run: Run, client: Client) -> None:
         if path == "/api/v1/chats/":
             for chat in json.loads(body):
                 run.members_of[chat["chat_id"]].append(client)
+                run.kinds[chat["chat_id"]] = chat["kind"]
     run.bootstrap.append(elapsed)
     status, body, seconds = await call("GET", f"/api/v1/chats/{run.big_id}/members", client.token)
     if status != 200 or len(json.loads(body)) != USERS:
@@ -277,6 +291,95 @@ async def smoke(run: Run) -> None:
     logger.info("CAPACITY SMOKE PASS")
 
 
+async def watch_lag(run: Run) -> None:
+    loop = asyncio.get_running_loop()
+    while True:
+        started = loop.time()
+        await asyncio.sleep(LAG_TICK_SECONDS)
+        run.max_lag = max(run.max_lag, loop.time() - started - LAG_TICK_SECONDS)
+
+
+async def steady(run: Run, tasks: list[asyncio.Task[None]], until: float) -> None:
+    rooms = [chat_id for chat_id, kind in run.kinds.items() if kind == "room"]
+    dialogs = [chat_id for chat_id, kind in run.kinds.items() if kind == "dm"]
+    loop = asyncio.get_running_loop()
+    while loop.time() < until:
+        chat_id = random.choice(rooms if random.random() < 0.5 else dialogs)
+        sender = random.choice(run.members_of[chat_id])
+        tasks.append(asyncio.create_task(send(run, sender, chat_id)))
+        await asyncio.sleep(1 / SENDS_PER_SECOND)
+
+
+async def bursts(run: Run, tasks: list[asyncio.Task[None]], start: float) -> None:
+    loop = asyncio.get_running_loop()
+    for n in range(1, LOAD_SECONDS // BURST_EVERY_SECONDS):
+        await asyncio.sleep(max(start + n * BURST_EVERY_SECONDS - loop.time(), 0))
+        for _ in range(BURST_SIZE):
+            sender = random.choice(run.clients)
+            tasks.append(asyncio.create_task(send(run, sender, run.big_id)))
+            await asyncio.sleep(1 / BURST_SIZE)
+
+
+async def load(run: Run) -> None:
+    logger.info(
+        "load: %d s at about %d sends per second, a burst of %d into the big room every %d s",
+        LOAD_SECONDS,
+        SENDS_PER_SECOND,
+        BURST_SIZE,
+        BURST_EVERY_SECONDS,
+    )
+    start = asyncio.get_running_loop().time()
+    tasks: list[asyncio.Task[None]] = []
+    await asyncio.gather(steady(run, tasks, start + LOAD_SECONDS), bursts(run, tasks, start))
+    await asyncio.gather(*tasks)
+    await asyncio.sleep(DRAIN_SECONDS)
+
+
+def verdict(run: Run) -> None:
+    latencies: list[float] = []
+    expected_total = missing = 0
+    for msg_id, (t0, chat_id) in run.sent.items():
+        stamps = run.received[msg_id]
+        expected = len(run.members_of[chat_id])
+        expected_total += expected
+        missing += max(expected - len(stamps), 0)
+        latencies.extend(stamp - t0 for stamp in stamps)
+    ordered = sorted(latencies)
+    open_sockets = sum(client.socket.close_code is None for client in run.clients)
+    closed_1013 = sum(client.socket.close_code == 1013 for client in run.clients)
+    logger.info(
+        "messages sent %d, deliveries expected %d, delivered %d",
+        len(run.sent),
+        expected_total,
+        len(latencies),
+    )
+    if ordered:
+        logger.info(
+            "latency p50 %.0f ms, p99 %.0f ms, max %.0f ms",
+            percentile(ordered, 50) * 1000,
+            percentile(ordered, 99) * 1000,
+            ordered[-1] * 1000,
+        )
+    logger.info(
+        "sockets open %d of %d, closed with 1013 %d, client max loop lag %.0f ms",
+        open_sockets,
+        len(run.clients),
+        closed_1013,
+        run.max_lag * 1000,
+    )
+    failed = [f"{text} (x{count})" for text, count in Counter(run.failures).items()]
+    if missing:
+        failed.append(f"{missing} of {expected_total} deliveries missing")
+    if not ordered or ordered[-1] >= DELIVERY_LIMIT_SECONDS:
+        failed.append("max latency is not under 3 s")
+    if closed_1013:
+        failed.append(f"{closed_1013} sockets closed with 1013")
+    if failed:
+        logger.error("CAPACITY FAIL %s", "; ".join(failed))
+        raise SystemExit(1)
+    logger.info("CAPACITY PASS")
+
+
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     assert (
@@ -284,16 +387,24 @@ async def main() -> None:
     )
     tokens, big_id = await prepare()
     run = Run(big_id)
-    run.clients = await limited(SOCKET_OPEN_CONCURRENCY, (open_client(t) for t in tokens))
-    background = [asyncio.create_task(read(run, client)) for client in run.clients]
-    background.append(asyncio.create_task(keep_active(run.clients)))
+    background = [asyncio.create_task(watch_lag(run))]
     try:
+        for token in tokens:
+            client = await open_client(token)
+            run.clients.append(client)
+            background.append(asyncio.create_task(read(run, client)))
+            await client.socket.send(ACTIVITY_FRAME)
+            await asyncio.sleep(1 / ARRIVALS_PER_SECOND)
+        background.append(asyncio.create_task(keep_active(run.clients)))
         await limited(64, (bootstrap(run, client) for client in run.clients))
         logger.info(
             "bootstrap: %s; member list: %s", timing(run.bootstrap), timing(run.member_lists)
         )
         if SMOKE:
             await smoke(run)
+        else:
+            await load(run)
+            verdict(run)
     finally:
         for task in background:
             task.cancel()
