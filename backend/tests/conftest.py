@@ -38,6 +38,11 @@ def fresh_login_limiter(monkeypatch):
     )
     monkeypatch.setattr(
         auth_service,
+        "xmpp_limiter",
+        RateLimiter(settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS),
+    )
+    monkeypatch.setattr(
+        auth_service,
         "password_check_limiter",
         RateLimiter(settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS),
     )

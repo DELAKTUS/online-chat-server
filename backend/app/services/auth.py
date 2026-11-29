@@ -30,7 +30,7 @@ from app.schemas.auth import (
     PasswordResetRequested,
 )
 from app.schemas.user import UserCreate
-from app.schemas.xmpp import XmppAuthRequest
+from app.schemas.xmpp import XmppAuthOp, XmppAuthRequest
 from app.services.mail_client import MailUnavailable, mail_client
 
 logger = logging.getLogger(__name__)
@@ -55,6 +55,9 @@ class AuthService:
         self.login_limiter = RateLimiter(
             settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS
         )
+        self.xmpp_limiter = RateLimiter(
+            settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS
+        )
         self.password_check_limiter = RateLimiter(
             settings.LOGIN_FAILURE_LIMIT, settings.LOGIN_FAILURE_WINDOW_SECONDS
         )
@@ -68,10 +71,25 @@ class AuthService:
     async def check_xmpp(self, db: AsyncSession, *, obj_in: XmppAuthRequest) -> bool:
         username = obj_in.username.lower()
         user = await user_repository.get_by_username(db, username=username)
-        password_ok = await verify_password(
-            obj_in.password, user.password_hash if user else DUMMY_HASH
-        )
-        return user is not None and password_ok
+        if obj_in.op == XmppAuthOp.isuser:
+            return user is not None
+        if obj_in.op == XmppAuthOp.removeuser:
+            return user is None
+        key = f"xmpp|{username}"
+        if self.xmpp_limiter.retry_after(key):
+            return False
+        self.xmpp_limiter.record(key)
+        try:
+            password_ok = await verify_password(
+                obj_in.password, user.password_hash if user else DUMMY_HASH
+            )
+        except HTTPException:
+            self.xmpp_limiter.refund(key)
+            raise
+        if user is None or not password_ok:
+            return False
+        self.xmpp_limiter.clear(key)
+        return True
 
     async def create_user(
         self, db: AsyncSession, *, email: str, username: str, password: str

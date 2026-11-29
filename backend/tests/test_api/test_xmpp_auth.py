@@ -106,6 +106,7 @@ async def test_jabber_failures_do_not_touch_web_sign_in(client, user):
     response = await client.post(LOGIN_URL, json={"email": user.email, "password": PASSWORD})
 
     assert response.status_code == 200
+    assert auth_service.login_limiter.stamps == {}
 
 
 async def test_busy_hash_pool_answers_503_and_refunds_the_attempt(client, user, monkeypatch):
