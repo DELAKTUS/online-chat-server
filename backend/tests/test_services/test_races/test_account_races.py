@@ -13,14 +13,18 @@ from app.models.user import User
 from app.realtime.hub import hub
 from app.repositories.message import message_repository
 from app.repositories.user import user_repository
+from app.schemas.friend_request import FriendRequestCreate
 from app.schemas.member import MembershipCause
 from app.schemas.room import RoomCreate, RoomVisibility
 from app.schemas.room_invitation import InvitationCreate
 from app.schemas.user import AccountDelete
+from app.schemas.user_ban import UserBanCreate
 from app.services.auth import auth_service
+from app.services.friend_request import friend_request_service
 from app.services.room import room_service
 from app.services.room_invitation import room_invitation_service
 from app.services.user import user_service
+from app.services.user_ban import user_ban_service
 from tests.test_services.test_races.conftest import new_session
 from tests.test_services.test_races.test_room_races import (
     act,
@@ -325,3 +329,51 @@ async def test_registering_a_name_under_deletion_is_refused_at_once_and_stays_re
         await assert_name_taken(register(session, "again@example.com"))
     assert await count(race_engine, "SELECT count(*) FROM usernames WHERE username = 'alice'") == 1
     assert await count(race_engine, "SELECT count(*) FROM users") == 0
+
+
+def send_request(session: AsyncSession, user: User) -> Awaitable[object]:
+    return friend_request_service.send(
+        session, sender=user, obj_in=FriendRequestCreate(username="alice")
+    )
+
+
+def ban_user(session: AsyncSession, user: User) -> Awaitable[object]:
+    return user_ban_service.ban(session, banner=user, obj_in=UserBanCreate(username="alice"))
+
+
+@pytest.mark.parametrize(
+    ("table", "call"),
+    [("friend_requests", send_request), ("user_bans", ban_user)],
+    ids=["friend_request", "user_ban"],
+)
+async def test_a_request_naming_a_user_whose_deletion_commits_answers_404_and_writes_nothing(
+    race_engine, race, make_user, table, call
+):
+    alice, bob = await make_user("alice"), await make_user("bob")
+
+    deleting, requesting = await race((alice, delete_account), (bob, call))
+
+    assert deleting is None
+    assert_refused(requesting, 404, 'No user named "alice"')
+    assert await count(race_engine, f"SELECT count(*) FROM {table}") == 0
+
+
+async def test_an_invitation_naming_a_user_whose_deletion_commits_answers_404_and_writes_nothing(
+    race_engine, race, make_user
+):
+    alice, bob = await make_user("alice"), await make_user("bob")
+    chat_id = await create_private_room(race_engine, bob)
+
+    deleting, inviting = await race(
+        (alice, delete_account),
+        (
+            bob,
+            lambda s, u: room_invitation_service.invite(
+                s, chat_id=chat_id, obj_in=InvitationCreate(username="alice"), inviter=u
+            ),
+        ),
+    )
+
+    assert deleting is None
+    assert_refused(inviting, 404, 'No user named "alice"')
+    assert await count(race_engine, "SELECT count(*) FROM room_invitations") == 0
