@@ -304,3 +304,47 @@ async def test_a_handshake_that_read_before_an_accept_cannot_undo_the_unhide(db,
     assert topic not in presence.hidden[user.id]
     assert topic not in presence.hidden[bob.id]
 
+
+async def test_snapshot_lists_a_friend_who_shares_no_room(
+    db, user, bob, signed_in_client, bob_client, ws_connect
+):
+    await befriend(db, signed_in_client, bob_client, user, bob)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    await send_activity(bob_socket)
+    assert (await frame(bob_socket))["presence"]["user_id"] == bob.id
+
+    assert await snapshot(signed_in_client) == [{"user_id": bob.id, "status": "online"}]
+    await bob_socket.disconnect()
+
+
+@pytest.mark.parametrize("shared_room", [False, True])
+@pytest.mark.parametrize("how", ENDINGS)
+async def test_snapshot_drops_a_former_friend_unless_they_share_a_room(
+    db, user, bob, signed_in_client, bob_client, ws_connect, how, shared_room
+):
+    if shared_room:
+        await room_with(db, user, bob)
+    await befriend(db, signed_in_client, bob_client, user, bob)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    await send_activity(bob_socket)
+    assert (await frame(bob_socket))["presence"]["user_id"] == bob.id
+    await end_friendship(how, signed_in_client, bob_client, bob)
+
+    expected = [{"user_id": bob.id, "status": "online"}] if shared_room else []
+    assert await snapshot(signed_in_client) == expected
+    await bob_socket.disconnect()
+
+
+async def test_snapshot_lists_a_friend_again_after_friending_again(
+    db, user, bob, signed_in_client, bob_client, ws_connect
+):
+    await befriend(db, signed_in_client, bob_client, user, bob)
+    bob_socket = await open_socket(ws_connect, bob_client)
+    await send_activity(bob_socket)
+    assert (await frame(bob_socket))["presence"]["user_id"] == bob.id
+    await end_friendship("removal", signed_in_client, bob_client, bob)
+    request_id = await send_request(bob_client, "alice")
+    assert (await signed_in_client.post(accept_url(request_id))).status_code == 204
+
+    assert await snapshot(signed_in_client) == [{"user_id": bob.id, "status": "online"}]
+    await bob_socket.disconnect()
