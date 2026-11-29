@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: Account Deletion and Release Readiness
 status: executing
-stopped_at: Completed 08-06-PLAN.md
-last_updated: "2026-11-29T09:41:07.199Z"
+stopped_at: Completed 08-07-PLAN.md
+last_updated: "2026-11-29T09:52:26.203Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 08 execution started
-state_head: f16622273893a607174b54e613bc2d84ef346567
+state_head: ecaeef26a82bf73ff179b07ebddc7a05ee879d6d
 progress:
   total_phases: 10
   completed_phases: 6
   total_plans: 118
-  completed_plans: 102
+  completed_plans: 103
   percent: 60
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 08 (Account Deletion and Release Readiness) — EXECUTING
-Plan: 7 of 12
+Plan: 8 of 12
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 08 execution started
 
@@ -162,6 +162,7 @@ Progress: [██████░░░░] 60%
 | Phase 08 P04 | 7 min | 3 tasks | 9 files |
 | Phase 08 P05 | 6 min | 3 tasks | 6 files |
 | Phase 08 P06 | 7 min | 3 tasks | 6 files |
+| Phase 08 P07 | 21 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -305,6 +306,7 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-05: ForeignKeyViolation on a vanished user maps to 404 'No user named' in friend request, user ban and invitation services
 - [Phase 08]: owned_summary counts members with a correlated scalar subquery so the K029 plan check has no hot-room estimate at a join input
 - [Phase 08]: Seed runs only on the documented command; conflicts are the DB constraints mapped to a named exit 1, rerun detects carol-owned general
+- [Phase 08]: 08-07: capacity check opens sockets at 10 per second; a simultaneous arrival of 300 users queues ~300 presence frames per socket over the 256-frame hub queue and closes them with 1013 (server limit logged in deferred-items.md)
 
 ### Pending Todos
 
@@ -343,6 +345,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T09:30:26.163Z
-Stopped at: Completed 08-06-PLAN.md
+Last session: 2026-11-29T09:52:25.925Z
+Stopped at: Completed 08-07-PLAN.md
 Resume file: None
