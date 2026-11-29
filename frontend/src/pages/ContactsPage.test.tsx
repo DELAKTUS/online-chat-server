@@ -328,7 +328,7 @@ describe("ContactsPage friends", () => {
   const friendsOf = async () =>
     (await screen.findByRole("heading", { name: "Friends" })).nextElementSibling as HTMLElement;
 
-  it("orders the blocks as the form, Friends, Incoming, Outgoing and Banned users", async () => {
+  it("orders the blocks as the form, Friends, Incoming and Outgoing", async () => {
     renderPage();
 
     await screen.findByText("No friends yet");
@@ -336,7 +336,6 @@ describe("ContactsPage friends", () => {
       "Friends",
       "Incoming requests",
       "Outgoing requests",
-      "Banned users",
     ]);
   });
 

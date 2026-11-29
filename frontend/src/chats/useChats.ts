@@ -23,6 +23,18 @@ export function sortedRooms(chats: ChatItem[], visibility: "public" | "private")
     .sort((a, b) => a.room.name.localeCompare(b.room.name, undefined, { sensitivity: "base" }));
 }
 
+export function sortedDialogs(chats: ChatItem[]) {
+  const name = (chat: ChatItem) => chat.partner?.username;
+  return chats
+    .filter((chat) => chat.kind === "dm")
+    .sort((a, b) => {
+      const [x, y] = [name(a), name(b)];
+      if (x === undefined || y === undefined)
+        return Number(x === undefined) - Number(y === undefined);
+      return x.localeCompare(y, undefined, { sensitivity: "base" });
+    });
+}
+
 export function useChats() {
   return useQuery({
     queryKey: ["chat-list"],

@@ -107,6 +107,40 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
         old?.filter((item) => item.id !== event.friend_request.id),
       );
       break;
+    case "friendship.created": {
+      const { chat_id: chatId, partner } = event.friendship;
+      const ref = { id: partner.id, username: partner.username };
+      queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
+        old?.some((chat) => chat.chat_id === chatId)
+          ? old.map((chat) =>
+              chat.chat_id === chatId
+                ? { ...chat, partner_id: ref.id, partner: ref, can_post: true }
+                : chat,
+            )
+          : old && [
+              ...old,
+              {
+                chat_id: chatId,
+                kind: "dm",
+                room: null,
+                partner_id: ref.id,
+                partner: ref,
+                can_post: true,
+                last_read_seq: 0,
+                unread_count: 0,
+              },
+            ],
+      );
+      usePresenceStore.getState().apply({ user_id: partner.id, status: partner.status });
+      break;
+    }
+    case "friendship.deleted":
+      queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
+        old?.map((chat) =>
+          chat.chat_id === event.friendship.chat_id ? { ...chat, can_post: false } : chat,
+        ),
+      );
+      break;
     case "room.updated":
       queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
         old?.map((chat) =>
