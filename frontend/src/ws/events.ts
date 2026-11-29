@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { components } from "../api/schema";
 import { type MessagesCache, mergeIntoCache, patchMessage, removeMessage } from "../chats/messages";
 import { applyReadState, countUnreadArrival, countUnreadRemoval } from "../chats/unread";
@@ -12,6 +12,7 @@ type Member = components["schemas"]["Member"];
 type Invitation = components["schemas"]["Invitation"];
 type FriendRequest = components["schemas"]["FriendRequest"];
 type UserBan = components["schemas"]["UserBan"];
+type RoomBanPage = components["schemas"]["PaginatedResponse_RoomBan_"];
 
 export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, userId: number) {
   switch (event.type) {
@@ -186,6 +187,31 @@ export function handleServerEvent(queryClient: QueryClient, event: ServerEvent, 
       queryClient.setQueriesData<Member[]>({ queryKey: ["members"] }, (old) =>
         old?.filter((member) => member.user_id !== id),
       );
+      queryClient.setQueryData<FriendRequest[]>(["friend-requests"], (old) =>
+        old?.filter((item) => item.sender_id !== id && item.recipient_id !== id),
+      );
+      queryClient.setQueryData<UserBan[]>(["user-bans"], (old) =>
+        old?.filter((item) => item.banned_id !== id),
+      );
+      queryClient.setQueriesData<InfiniteData<RoomBanPage>>({ queryKey: ["bans"] }, (old) => {
+        if (!old) return old;
+        const removed = old.pages.reduce(
+          (count, page) => count + page.items.filter((ban) => ban.user_id === id).length,
+          0,
+        );
+        return {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            total: page.total - removed,
+            items: page.items
+              .filter((ban) => ban.user_id !== id)
+              .map((ban) =>
+                ban.banned_by === id ? { ...ban, banned_by: null, banned_by_user: null } : ban,
+              ),
+          })),
+        };
+      });
       queryClient.setQueryData<ChatList>(["chat-list"], (old) =>
         old?.map((chat) =>
           chat.partner_id === id
