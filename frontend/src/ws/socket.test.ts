@@ -1,6 +1,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Message, MessagesCache } from "../chats/messages";
+import { accountDeletion } from "../api/client";
 import { useChatStore } from "../state/chatStore";
 import { usePresenceStore } from "../state/presenceStore";
 import { FakeWebSocket } from "../test-setup";
@@ -62,6 +63,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  accountDeletion.pending = false;
   stopSocket();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -285,6 +287,29 @@ describe("startSocket", () => {
     await vi.advanceTimersByTimeAsync(500);
 
     expect(assign).toHaveBeenCalledWith("/login?session=ended");
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("stops without loading the sign-in page on close 4401 while the account is being deleted", async () => {
+    accountDeletion.pending = true;
+    const ws = connected();
+
+    ws.drop(4401);
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(ws.closeCode).toBe(1000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("does not load the sign-in page on a 401 reconnect probe while the account is being deleted", async () => {
+    accountDeletion.pending = true;
+    meStatus = 401;
+    connected().drop(1006);
+
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(assign).not.toHaveBeenCalled();
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
 

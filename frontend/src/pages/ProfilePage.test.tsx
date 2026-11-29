@@ -1,12 +1,20 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { accountDeletion } from "../api/client";
 import { jsonResponse, renderAt } from "../test-utils";
+import { stopSocket } from "../ws/socket";
 import ProfilePage from "./ProfilePage";
+
+vi.mock("../ws/socket", () => ({ stopSocket: vi.fn() }));
 
 const assign = vi.fn();
 vi.stubGlobal("location", { ...window.location, assign });
 
-afterEach(() => assign.mockReset());
+afterEach(() => {
+  assign.mockReset();
+  vi.mocked(stopSocket).mockReset();
+  accountDeletion.pending = false;
+});
 
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
@@ -155,6 +163,18 @@ describe("ProfilePage delete account", () => {
 
     expect(await within(dialog).findByText("Current password is incorrect")).toBeTruthy();
     expect(screen.getByRole("alertdialog", { name: "Delete your account?" })).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("leaves the socket and the session redirects armed after a wrong password", async () => {
+    respond([], () => jsonResponse({ detail: "Current password is incorrect" }, 403));
+    const dialog = await openDialog();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete account" }));
+
+    await within(dialog).findByText("Current password is incorrect");
+    expect(accountDeletion.pending).toBe(false);
+    expect(stopSocket).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
   });
 });
