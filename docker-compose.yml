@@ -31,6 +31,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_USE_TLS: ${SMTP_USE_TLS:-}
       SMTP_START_TLS: ${SMTP_START_TLS:-}
+      XMPP_AUTH_SECRET: ${XMPP_AUTH_SECRET:-}
     volumes:
       - uploads:/data/uploads
     depends_on:
@@ -40,6 +41,32 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 2s
       timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  ejabberd:
+    build: ./xmpp/ejabberd
+    restart: unless-stopped
+    ports:
+      - "${XMPP_PORT:-5222}:5222"
+    networks:
+      default:
+        aliases: [a.chat.test]
+    environment:
+      EJABBERD_MACRO_HOST: a.chat.test
+      EJABBERD_MACRO_MUC_HOST: conference.a.chat.test
+      EJABBERD_MACRO_AUTH_METHOD: external
+      XMPP_AUTH_URL: http://backend:8000/internal/xmpp/auth
+      XMPP_AUTH_SECRET: ${XMPP_AUTH_SECRET:-chat-xmpp-extauth-secret}
+    volumes:
+      - ejabberd-data:/opt/ejabberd/database
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "ejabberdctl", "status"]
+      interval: 5s
+      timeout: 5s
       retries: 30
       start_period: 10s
 
@@ -56,3 +83,4 @@ services:
 volumes:
   db-data:
   uploads:
+  ejabberd-data:
