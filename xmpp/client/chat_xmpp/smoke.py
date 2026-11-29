@@ -595,6 +595,20 @@ async def rooms(web: Browser) -> None:
     await b.close()
 
 
+async def error_from(
+    step: str, session: Session, sender: str, condition: str
+) -> None:
+    error = await session.wait(
+        lambda s: (
+            isinstance(s, Message)
+            and s["type"] == "error"
+            and s["from"].bare == sender
+        ),
+        5,
+    )
+    require(step, error is not None and condition in str(error["error"]), error)
+
+
 async def federation() -> None:
     register_peer_account(PEER, PEER_PASSWORD)
     print("ok   peer account on b.chat.test")
@@ -618,6 +632,27 @@ async def federation() -> None:
         lambda s: isinstance(s, Message) and s["body"] == "fed-b-to-a", 10
     )
     require("federation: b to a delivered", delivered is not None, None)
+
+    third = f"x{RUN}c@c.chat.test"
+    a.client.send_message(mto=third, mbody="fed-a-to-c", mtype="chat")
+    await error_from(
+        "federation: a to a non-peer domain refused", a, third, "forbidden"
+    )
+    peer.client.send_message(mto=third, mbody="fed-b-to-c", mtype="chat")
+    await error_from(
+        "federation: b to a non-peer domain refused", peer, third, "forbidden"
+    )
+
+    drain(a)
+    drain(peer)
+    peer_domain = JID(XMPP_PEER_DOMAIN)
+    await a.client.plugin["xep_0191"].block(peer_domain)
+    peer.client.send_message(mto=a_bare, mbody="fed-blocked", mtype="chat")
+    await silent("federation: blocked domain delivers nothing", a, peer_bare)
+    await error_from(
+        "federation: blocked sender gets an error", peer, a_bare, "service-unavailable"
+    )
+    await a.client.plugin["xep_0191"].unblock(peer_domain)
 
     await a.close()
     await peer.close()
