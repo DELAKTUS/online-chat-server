@@ -1,7 +1,7 @@
 ---
 phase: 10-federation-load-test-admin-screens-and-bridge
 verified: 2026-11-30T07:30:00Z
-status: human_needed
+status: passed
 score: 5/5 roadmap success criteria verified; 1 plan-level process truth awaiting a human decision
 covered_files:
   - ".planning/phases/10-federation-load-test-admin-screens-and-bridge/10-01-PLAN.md"
@@ -40,7 +40,12 @@ covered_files:
   - "xmpp/ejabberd/ejabberd.yml"
 covered_digest: "v4:sha256:72badde0cf93465f6cf3572c216c07930bac8cda701ef99cf105cda035633d5f"
 behavior_unverified: 0
-overrides_applied: 0
+overrides_applied: 1
+overrides:
+  - must_have: "The bridge work runs on branch gsd/phase-10-bridge forked from the base branch after the 10-08 gate passed, and its 4-hour box starts at the branch's creation (D-29, D-31)"
+    reason: "User accepted the ship on 2026-11-30: D-29 counts half a day of work; work time was about 30 min, the rest of the about 10 h wall clock was waiting for the human hand check"
+    accepted_by: "Razmik Zakharyan"
+    accepted_at: "2026-11-30T07:27:03.278Z"
 human_verification:
   - test: "Decide whether shipping the bridge after the 4 h box is accepted"
     expected: "Either accept the orchestrator's reading (D-29 says 'half a day of work', about 30 min of work against about 10 h wall clock) and add an overrides entry, or revert merge ccd058c and set the README bridge row to 'not supported'"
