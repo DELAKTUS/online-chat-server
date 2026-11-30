@@ -32,6 +32,7 @@ services:
       SMTP_USE_TLS: ${SMTP_USE_TLS:-}
       SMTP_START_TLS: ${SMTP_START_TLS:-}
       XMPP_AUTH_SECRET: ${XMPP_AUTH_SECRET:-}
+      XMPP_GATEWAY_SECRET: ${XMPP_GATEWAY_SECRET:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
@@ -59,6 +60,8 @@ services:
       EJABBERD_MACRO_MUC_HOST: conference.a.chat.test
       EJABBERD_MACRO_AUTH_METHOD: external
       EJABBERD_MACRO_PEER: b.chat.test
+      EJABBERD_MACRO_GW_IP: '"::"'
+      EJABBERD_MACRO_GW_SECRET: ${XMPP_GATEWAY_SECRET:-chat-xmpp-gateway-secret}
       XMPP_AUTH_URL: http://backend:8000/internal/xmpp/auth
       XMPP_AUTH_SECRET: ${XMPP_AUTH_SECRET:-chat-xmpp-extauth-secret}
       XMPP_LOCAL_FRIENDS_ONLY: ${XMPP_LOCAL_FRIENDS_ONLY:-true}

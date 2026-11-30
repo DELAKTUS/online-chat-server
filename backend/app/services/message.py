@@ -10,17 +10,21 @@ from app.models.user import User
 from app.realtime.hub import hub, run_after_commit
 from app.repositories.attachment import attachment_repository
 from app.repositories.chat import chat_repository
+from app.repositories.chat_member import chat_member_repository
 from app.repositories.message import message_repository
+from app.repositories.user import user_repository
 from app.schemas.events import MessageCreated, MessageDeleted, MessageRef, MessageUpdated
+from app.schemas.message import BridgedMessageCreate, MessagePage, MessageUpdate
 from app.schemas.message import Message as MessageSchema
-from app.schemas.message import MessageCreate, MessagePage, MessageUpdate
+from app.services.xmpp_gateway import xmpp_bridge
 
 
 class MessageService:
     async def send(
-        self, db: AsyncSession, *, chat_id: int, obj_in: MessageCreate, user: User
+        self, db: AsyncSession, *, chat_id: int, obj_in: BridgedMessageCreate, user: User
     ) -> Message:
-        if await chat_repository.get(db, chat_id) is None:
+        chat = await chat_repository.get(db, chat_id)
+        if chat is None:
             raise HTTPException(status_code=404, detail="Chat not found")
         refusal = await policy.post_refusal(db, user_id=user.id, chat_id=chat_id)
         if refusal:
@@ -87,6 +91,23 @@ class MessageService:
             )
 
         await run_after_commit(publish)
+
+        if chat.kind == "dm" and obj_in.reply_to_seq is None:
+
+            async def bridge() -> None:
+                partner_id = await chat_member_repository.partner_id(
+                    db, chat_id=chat_id, user_id=user.id
+                )
+                partner = await user_repository.get(db, partner_id)
+                assert partner is not None
+                lines = [loaded.text] if loaded.text.strip() else []
+                if loaded.attachment is not None:
+                    lines.append(f"[attachment: {loaded.attachment.original_name}]")
+                await xmpp_bridge.send_dialog_message(
+                    author=user.username, partner=partner.username, text="\n".join(lines)
+                )
+
+            await run_after_commit(bridge)
         return loaded
 
     async def edit_message(

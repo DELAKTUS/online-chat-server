@@ -10,6 +10,8 @@ from app.realtime.presence import presence
 from app.services.attachment import attachment_service
 from app.services.auth import auth_service
 from app.services.xmpp_client import XmppUnavailable
+from app.services.xmpp_gateway import xmpp_bridge
+from app.services.xmpp_inbound import deliver_jabber_message
 from app.services.xmpp_sync import xmpp_sync
 
 
@@ -43,6 +45,21 @@ def reconciles(monkeypatch):
         calls.append(db)
 
     monkeypatch.setattr(xmpp_sync, "reconcile", stub)
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def bridge_calls(monkeypatch):
+    calls = []
+
+    def start(*, on_message):
+        calls.append(("start", on_message))
+
+    async def stop():
+        calls.append(("stop", None))
+
+    monkeypatch.setattr(xmpp_bridge, "start", start)
+    monkeypatch.setattr(xmpp_bridge, "stop", stop)
     return calls
 
 
@@ -153,3 +170,10 @@ async def test_a_failed_reconcile_is_logged_and_retried(monkeypatch, caplog, err
             await asyncio.wait_for(recovered.wait(), timeout=1)
 
     assert message in caplog.text
+
+
+async def test_lifespan_starts_the_bridge_once_and_stops_it_on_shutdown(bridge_calls):
+    async with lifespan(app):
+        assert bridge_calls == [("start", deliver_jabber_message)]
+
+    assert bridge_calls == [("start", deliver_jabber_message), ("stop", None)]

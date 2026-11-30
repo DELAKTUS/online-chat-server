@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     XMPP_API_ENABLED: bool = True
     XMPP_RECONCILE_SECONDS: float = 300.0
     XMPP_RECONCILE_RETRY_SECONDS: float = 10.0
+    XMPP_GATEWAY_DOMAIN: str = "gw.a.chat.test"
+    XMPP_GATEWAY_SECRET: str = "chat-xmpp-gateway-secret"
+    XMPP_GATEWAY_HOST: str = "ejabberd"
+    XMPP_GATEWAY_PORT: int = 5347
+    XMPP_GATEWAY_RETRY_SECONDS: float = 2.0
     LOADTEST_PASSWORD: str = "loadtest-pass-1"
     LOADTEST_CLIENTS: int = 50
     LOGIN_IP_LIMIT: int = 100

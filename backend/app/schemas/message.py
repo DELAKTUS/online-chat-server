@@ -52,10 +52,10 @@ def _normalise_comment(value: str | None) -> str | None:
 Comment = Annotated[str | None, AfterValidator(_normalise_comment)]
 
 
-class MessageCreate(MessageText):
-    client_msg_id: uuid.UUID
-    reply_to_seq: int | None = Field(None, ge=1, le=MAX_SEQ)
-    attachment_id: int | None = Field(None, ge=1, le=2147483647)
+class BridgedMessageCreate(MessageText):
+    client_msg_id: uuid.UUID | None = None
+    reply_to_seq: int | None = Field(default=None, ge=1, le=MAX_SEQ)
+    attachment_id: int | None = Field(default=None, ge=1, le=2147483647)
     comment: Comment = None
 
     @model_validator(mode="after")
@@ -63,6 +63,10 @@ class MessageCreate(MessageText):
         if not self.text.strip() and self.attachment_id is None:
             raise PydanticCustomError("message_blank", "Message cannot be empty")
         return self
+
+
+class MessageCreate(BridgedMessageCreate):
+    client_msg_id: uuid.UUID
 
 
 class MessageUpdate(MessageText):

@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 10
 current_phase_name: Federation, Load Test, Admin Screens and Bridge
 status: executing
-stopped_at: Completed 10-08-PLAN.md
-last_updated: "2026-11-29T20:52:07.239Z"
+stopped_at: Completed 10-10-PLAN.md
+last_updated: "2026-11-29T21:16:20.048Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 10 execution started
-state_head: 7d12e666491947182b02aa1343c0c98a0436af58
+state_head: bb1700e15e5e32cf42eebf8fd2a062e0373a0d24
 progress:
   total_phases: 10
   completed_phases: 9
   total_plans: 129
-  completed_plans: 126
+  completed_plans: 128
   percent: 90
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-29)
 ## Current Position
 
 Phase: 10 (Federation, Load Test, Admin Screens and Bridge) — EXECUTING
-Plan: 9 of 11
+Plan: 11 of 11
 Status: Ready to execute
 Last activity: 2026-11-30 — Phase 10 execution started
 
@@ -187,6 +187,8 @@ Progress: [█████████░] 90%
 | Phase 10 P07 | 5 min | 2 tasks | 6 files |
 | Phase 10 P06 | 3 min | 2 tasks | 6 files |
 | Phase 10 P08 | 6 min | 2 tasks | 2 files |
+| Phase 10 P09 | 11 min | 2 tasks | 12 files |
+| Phase 10 P10 | 12 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -356,6 +358,10 @@ Recent decisions affecting current work:
 - [Phase 10]: 10-07: load test counts a failed login against the sending side block; a short send also fails the receiving direction
 - [Phase 10]: 10-07: LOADTEST_CLIENTS sets both the A-side account count and the driver default --clients
 - [Phase 10]: AdminPage returns null until /users/me resolves and Not allowed for non-admins, so tab queries need no enabled flag and no admin request is sent for non-admins
+- [Phase 10]: BridgedMessageCreate is the base schema with optional client_msg_id and MessageCreate narrows it to required (mypy rejects the reverse); message_service.send takes BridgedMessageCreate
+- [Phase 10]: Bridge gateway: xmpp_gateway imports no service module, xmpp_inbound holds the inbound handler, lifespan joins them; XmppBridge.stop is a coroutine
+- [Phase 10]: Error condition policy-violation is added to slixmpp Error.conditions in xmpp_inbound because slixmpp 1.17.0 silently drops unknown conditions
+- [Phase 10]: Oversize, NUL and blank Jabber text are refused as not-acceptable by constructing BridgedMessageCreate, with no second byte count
 
 ### Pending Todos
 
@@ -394,6 +400,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T20:52:06.631Z
-Stopped at: Completed 10-08-PLAN.md
+Last session: 2026-11-29T21:16:19.499Z
+Stopped at: Completed 10-10-PLAN.md
 Resume file: None
