@@ -72,33 +72,11 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - ✓ Admin screens specific to Jabber: a connection dashboard and federation traffic statistics — Phase 10
 - ✓ The Jabber support uses an existing XMPP library for the chosen stack (ejabberd server, slixmpp clients and bridge) — Phases 9 and 10
 - ✓ Personal messages cross between the web app and Jabber clients both ways through a gateway; rooms stay unbridged — Phase 10
+- ✓ The application stays usable in a room with at least 10,000 messages — Phases 3 and 8
 
 ### Active
 
-**Accounts and authentication**
-
-
-**Presence and sessions**
-
-
-**Chat rooms**
-
-
-**Messaging**
-
-
-**Capacity, performance, reliability**
-
-- [ ] The application stays usable in a room with at least 10,000 messages
-
-**User interface**
-
-
-**Jabber (XMPP) — advanced, built after the core**
-
-
-**Delivery**
-
+(None — the next milestone defines its requirements through `/gsd-new-milestone`.)
 
 ### Out of Scope
 
@@ -125,6 +103,13 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 - **Research** is in `.planning/research/`; start with `SUMMARY.md`.
 - **Repository state at initialization:** greenfield. It holds only agent rules (`AGENTS.md`, `CLAUDE.md`) and one hook.
 
+## Current State
+
+- **Shipped:** v1.0 on 2026-11-30: 10 phases, 129 plans, 101 of 101 v1 requirements (core sections 1–5 and the Jabber section 6, including the personal-message bridge).
+- **Code:** about 22,650 lines of Python (backend, FastAPI + SQLAlchemy 2.1 + Alembic) and 17,354 lines of TypeScript (React 19 SPA), 776 commits.
+- **Runtime:** `docker compose up` starts nginx, the API, PostgreSQL 18, Mailpit and two federated ejabberd servers.
+- **Known debt:** listed in `.planning/milestones/v1.0-MILESTONE-AUDIT.md`. The main items are race and failure paths (send racing a ban or removal, invite re-read, bridge without retry), and a mass reconnect of 300 sockets at once closing with 1013. Also deferred: the 1-in-80 history row shift (backlog 999.1), and Phase 6 review findings that were never triaged.
+
 ## Constraints
 
 - **Tech stack (backend):** Python with FastAPI and WebSockets, PostgreSQL — chosen by the user
@@ -143,19 +128,19 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 |----------|-----------|---------|
 | Full scope: core sections 1–5 plus the advanced Jabber section 6 | The user wants everything | ✓ Good — Phase 10 |
 | Core is finished and verified before Jabber; Jabber is built in the order client login, federation, load test, admin screens | Only a few days are available, and the source makes Jabber conditional on finishing the core | ✓ Good — Phase 10 |
-| Backend in Python + FastAPI with PostgreSQL | User's choice | — Pending |
-| Frontend as a React + TypeScript single-page app | User's choice | — Pending |
+| Backend in Python + FastAPI with PostgreSQL | User's choice | ✓ Good — v1.0 |
+| Frontend as a React + TypeScript single-page app | User's choice | ✓ Good — v1.0 |
 | Password reset mail through a mail catcher by default, real SMTP by environment variables | Reviewers run it with no mail account | ✓ Phase 1 |
-| "Done" is judged by reviewers running `docker compose up` and clicking through the requirements | The jam's submission rule | — Pending |
+| "Done" is judged by reviewers running `docker compose up` and clicking through the requirements | The jam's submission rule | — Pending (jam review) |
 | Jabber runs on ejabberd as a separate container, with the slixmpp Python library for the load test and bridge | Research found no usable XMPP server written in Python; the user accepted this reading of "use a Jabber library" | ✓ Good — Phase 10 |
 | Jabber scope: client login, one-to-one messaging, public rooms as multi-user chats, federation, load test, admin screens, and a time-boxed web-to-Jabber bridge | User's choice; research rates the bridge as the largest scope risk, so it may be dropped with the level stated in the README | ✓ Good — Phase 10 (bridge shipped for personal dialogs) |
 | Personal messages from Jabber clients obey the friends-only and ban rules | User's choice; otherwise Jabber bypasses sections 2.3.5 and 2.3.6 | ✓ Good — Phase 9 |
 | The site admin for the Jabber screens is an account seeded from environment variables | The source defines only room admins | ✓ Good — Phase 10 |
-| Layout follows the wireframe: rooms and contacts on the left, room members on the right | The source text and wireframe disagree; the user chose the wireframe | — Pending |
-| A deleted user's messages in other rooms and personal dialogs stay, shown as "deleted user" | The source is silent; user's choice | — Pending |
-| Demo data is created only by a documented command or flag | User's choice | — Pending |
-| Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | — Pending |
-| One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | — Pending |
+| Layout follows the wireframe: rooms and contacts on the left, room members on the right | The source text and wireframe disagree; the user chose the wireframe | ✓ Good — Phase 2 |
+| A deleted user's messages in other rooms and personal dialogs stay, shown as "deleted user" | The source is silent; user's choice | ✓ Good — Phase 8 |
+| Demo data is created only by a documented command or flag | User's choice | ✓ Good — Phase 8 |
+| Extras beyond the source: typing indicators, unread count in the tab title, drag-and-drop upload | User's choice | ✓ Good — Phases 3–5 |
+| One backend process with an in-process connection hub; server-side session rows instead of JWT | Research: 300 users fit one process, and the sessions screen needs revocable sessions | ✓ Good — Phase 8 capacity check; ⚠️ Revisit the 256-frame queue under a 300-socket simultaneous reconnect |
 | A quote is read live from the original message and never copied; when the original is deleted the reply shows "message deleted" | A deleted message's text must not survive in replies | ✓ Good — Phase 3 |
 | Typing signals are relayed and never stored: the client sends at most one every 3 s and receivers drop a name 6 s after its last signal | No stop message and no history are needed | ✓ Good — Phase 3 |
 | Older history pages keep the rows on screen in place through react-virtuoso with `skipAnimationFrameInResizeObserver`; a shift of 42 px that stays on about 1 in 80 wheel-scrolled pages under host load is accepted | The remaining correction depends on a 50 ms scroll-direction window inside the library; a fix that does not is ROADMAP backlog 999.1 | ⚠️ Revisit — Phase 3 |
@@ -167,7 +152,7 @@ A reviewer runs `docker compose up` in the repository root and every core requir
 | Sessions are server-side rows keyed by the SHA-256 digest of an opaque HttpOnly SameSite=Lax cookie; Keep me signed in (checked by default) gives the cookie a 30-day Max-Age, unchecked makes it end with the browser | The Sessions screen needs revocable sessions, and the database never holds a usable token | ✓ Phase 1 |
 | A password reset logs out every session and a password change keeps the others; the reset link works once, expires in 60 minutes and carries its token in the URL fragment | The source's session rules; a fragment never reaches the server in a request | ✓ Phase 1 |
 | nginx is the only published port and overwrites X-Forwarded-For with $remote_addr; the Mailpit inbox is served under /mailpit/ on the same origin | One origin for cookies, the API and the inbox; a client cannot spoof the address shown on the Sessions screen | ✓ Phase 1 |
-| Backend code follows `.claude/rules/fastapi-service-architecture.md` and the `building-fastapi-services` skill; where the layout or code samples in `.planning/research/` differ, the rule file wins | The rule file carries the house conventions and its templates were run on the pinned stack; the research sketches were not | — Pending |
+| Backend code follows `.claude/rules/fastapi-service-architecture.md` and the `building-fastapi-services` skill; where the layout or code samples in `.planning/research/` differ, the rule file wins | The rule file carries the house conventions and its templates were run on the pinned stack; the research sketches were not | ✓ Good — v1.0 |
 | Ban and Remove from room share one route and service; the cause travels only in the membership.revoked event and is never stored | Removal by an admin is a ban (MOD-05), so one path keeps the two identical | ✓ Good — Phase 6 |
 | The owner's admin role is pinned by a composite foreign key (fk_rooms_owner_admin), not only by service checks | MOD-01 must hold for every writer, including scripts and future paths | ✓ Good — Phase 6 |
 | Room delete unlinks file blobs after the commit; a failed unlink is logged and the startup sweep removes leftovers | A file-system error must not roll back a delete that ROOM-08 requires to be permanent | ✓ Good — Phase 6 |
@@ -200,4 +185,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-30 after Phase 10*
+*Last updated: 2026-11-30 after v1.0 milestone*

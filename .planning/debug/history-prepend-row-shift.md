@@ -3,6 +3,10 @@ status: diagnosed
 trigger: "history-prepend-row-shift: Pages of 50 load as the top is approached, no visible jump or flicker, quotes render, the top row ends with 'Beginning of #long-history'."
 created: 2026-11-29T07:56:24.962Z
 updated: 2026-11-29T08:18:37.646Z
+audit_acknowledged:
+  milestone: v1.0
+  at: 2026-11-30
+  status: diagnosed
 ---
 
 ## Current Focus
