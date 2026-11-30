@@ -1,5 +1,3 @@
-from collections.abc import Mapping
-
 from alembic import context
 from sqlalchemy import create_engine
 
@@ -10,7 +8,7 @@ from app.db.base import Base
 target_metadata = Base.metadata
 
 
-def include_name(name: str | None, type_: str, parent_names: Mapping[str, str | None]) -> bool:
+def include_name(name: str | None, type_: str, parent_names: object) -> bool:
     return type_ != "table" or name in target_metadata.tables
 
 
