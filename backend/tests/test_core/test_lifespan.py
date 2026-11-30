@@ -177,3 +177,12 @@ async def test_lifespan_starts_the_bridge_once_and_stops_it_on_shutdown(bridge_c
         assert bridge_calls == [("start", deliver_jabber_message)]
 
     assert bridge_calls == [("start", deliver_jabber_message), ("stop", None)]
+
+
+async def test_lifespan_leaves_the_bridge_off_when_the_xmpp_api_is_disabled(
+    bridge_calls, monkeypatch
+):
+    monkeypatch.setattr(settings, "XMPP_API_ENABLED", False)
+
+    async with lifespan(app):
+        assert bridge_calls == []

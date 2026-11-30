@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.core.config import settings
 from app.db.base import SessionLocal
 from app.realtime.presence import presence
 from app.services.attachment import attachment_service
@@ -30,7 +31,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     sweep.add_done_callback(log_worker_exit)
     reconcile = asyncio.create_task(xmpp_sync.run(), name="xmpp-reconcile")
     reconcile.add_done_callback(log_worker_exit)
-    xmpp_bridge.start(on_message=deliver_jabber_message)
+    if settings.XMPP_API_ENABLED:
+        xmpp_bridge.start(on_message=deliver_jabber_message)
     yield
     await xmpp_bridge.stop()
     sweep.cancel()
