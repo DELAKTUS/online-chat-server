@@ -91,6 +91,8 @@ Rooms: browse `conference.a.chat.test` to see every public web room under its na
 
 Contacts: your Jabber contacts are your web friends. Add and remove friends in the web app. Add contact in a Jabber client is refused, and accounts cannot be registered from Jabber.
 
+Web and Jabber bridge: in a Jabber client, web user alice appears as `alice@gw.a.chat.test`, while her own Jabber login stays `alice@a.chat.test`. Only personal dialogs between friends are bridged: a web message reaches the friend's Jabber client from `<username>@gw.a.chat.test`, and a Jabber message sent to `<username>@gw.a.chat.test` lands in that web dialog. Only text crosses, and a file arrives as its text plus `[attachment: <file name>]`. Edits, deletes and replies are not passed on, and rooms are not bridged.
+
 Demo users log in as `alice@a.chat.test`, `bob@a.chat.test` and so on with `demo-pass`, after the demo data command above has run.
 
 `docker compose ps` shows whether ejabberd is healthy. `docker compose run --rm xmpp-smoke` checks login, friend messages and presence, joining a public room and the ban rules against the running stack, and exits non-zero if any check fails.
@@ -151,7 +153,7 @@ Sign in to the web app as the site admin (`admin@chat.test`) and open **Admin** 
 | Public web rooms joined as multi-user chats | supported |
 | Messages kept for offline contacts | supported |
 | Messages between a.chat.test and b.chat.test | supported |
-| Web and Jabber messages are bridged | not supported |
+| Web and Jabber messages are bridged | supported (personal dialogs only) |
 | Adding a contact on another server from the web app | not supported |
 | Rooms across servers | not supported |
 | Message archive, carbons, stream resumption and typing states as supported features | not supported, see Interpretations |
