@@ -195,3 +195,18 @@ async def test_a_refusal_raised_by_send_is_mapped_to_its_xmpp_condition(
     await deliver_jabber_message(stanza(stream, "hi"))
 
     assert error_of(stream)[0] == condition
+
+
+async def test_an_unexpected_failure_in_send_answers_internal_server_error(
+    db, user, bob, stream, monkeypatch
+):
+    await befriend(db, user, bob)
+
+    async def fail(*args, **kwargs):
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(message_service, "send", fail)
+
+    await deliver_jabber_message(stanza(stream, "hi"))
+
+    assert error_of(stream)[0] == "internal-server-error"

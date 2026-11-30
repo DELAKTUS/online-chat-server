@@ -5,7 +5,6 @@ from pydantic import ValidationError
 from slixmpp.stanza import Message
 from slixmpp.stanza.error import Error
 
-from app import policy
 from app.core.config import settings
 from app.db.base import SessionLocal
 from app.repositories.dm_pair import dm_pair_repository
@@ -51,9 +50,7 @@ async def deliver_jabber_message(msg: Message) -> None:
         dialog = await dm_pair_repository.get(
             db, (min(sender.id, recipient.id), max(sender.id, recipient.id))
         )
-        if dialog is None or await policy.post_refusal(
-            db, user_id=sender.id, chat_id=dialog.chat_id
-        ):
+        if dialog is None:
             refuse(msg, "policy-violation", STRANGER_REFUSAL)
             return
         try:
@@ -66,3 +63,6 @@ async def deliver_jabber_message(msg: Message) -> None:
             else:
                 logger.warning("Bridged message failed: %s %s", exc.status_code, exc.detail)
                 refuse(msg, "internal-server-error", "The message could not be delivered")
+        except Exception:
+            logger.exception("Bridged message failed")
+            refuse(msg, "internal-server-error", "The message could not be delivered")
