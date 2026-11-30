@@ -145,7 +145,7 @@ Requirements for the jam submission. Each maps to roadmap phases. The source doc
 - [x] **XMPP-08**: The site admin can open a connection dashboard that lists the connected Jabber clients and the server-to-server links
 - [x] **XMPP-09**: The site admin can view federation traffic statistics taken from real measurements
 - [x] **XMPP-10**: The Jabber server is ejabberd running as a container, and the load test and bridge code use the slixmpp Python library
-- [ ] **XMPP-11**: A message sent from the web interface reaches the recipient's Jabber client, and a message sent from a Jabber client appears in the web interface (time-boxed attempt; if it is dropped, the README states the supported level)
+- [x] **XMPP-11**: A message sent from the web interface reaches the recipient's Jabber client, and a message sent from a Jabber client appears in the web interface (time-boxed attempt; if it is dropped, the README states the supported level)
 
 ## v2 Requirements
 
@@ -300,7 +300,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | XMPP-08 | Phase 10 | Complete |
 | XMPP-09 | Phase 10 | Complete |
 | XMPP-10 | Phase 9 | Complete |
-| XMPP-11 | Phase 10 | Pending |
+| XMPP-11 | Phase 10 | Complete |
 
 PRES-01 is split across two phases: Phase 4 delivers presence for every room member, and Phase 7 delivers presence for every contact together with FRND-01.
 
